@@ -1,0 +1,11 @@
+{
+  "name": "k18os-pwa",
+  "version": "4.5.1",
+  "private": true,
+  "description": "K18OS Persian-first local-first installable PWA",
+  "scripts": {
+    "check": "node --check core.js && node --check charts.js && node --check app.js && node --check settings.js && node --check sw.js",
+    "test": "node --test tests/*.test.cjs",
+    "verify": "npm run check && npm test"
+  }
+}
