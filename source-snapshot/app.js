@@ -101,6 +101,7 @@
   }
 
   let state = loadState();
+  let localRevision = 0, cloudEtag = null, cloudReady = false, cloudSyncTimer = null, cloudSyncBusy = false;
   let activeView = 'home';
   let taskFilter = 'all';
   let projectFilter = 'all';
@@ -149,12 +150,119 @@
     toastTimer = setTimeout(() => element.classList.remove('show'), 2600);
   }
 
+  function setCloudStatus(message, detail = message) {
+    const status = $('#storageStatus'), info = $('#cloudSyncDetail');
+    if (status) status.textContent = message;
+    if (info) info.textContent = detail;
+  }
+
+  function hasUserData(value) {
+    return ['tasks','projects','domains','events','reviews','notes'].some(key => Array.isArray(value?.[key]) && value[key].length > 0) ||
+      Boolean(value?.exam?.target || value?.exam?.date || value?.exam?.subjects?.length || value?.exam?.studyLogs?.length);
+  }
+
+  function applyCloudState(remote) {
+    if (!remote || typeof remote !== 'object') return false;
+    state = Core.normaliseState(remote, defaultState);
+    selectedDomain = state.domains[0]?.id || '';
+    visibleTeams = new Set(state.teams.map(team => team.id));
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    catch (error) { console.warn('K18OS: cloud data loaded but local cache failed.', error); }
+    render();
+    return true;
+  }
+
+  async function readCloudState() {
+    const response = await fetch('/api/state', { method: 'GET', cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    if (response.status === 404) return { state: null, etag: null };
+    if (!response.ok) throw new Error('Cloud read failed: HTTP ' + response.status);
+    const payload = await response.json();
+    return { state: payload.state, etag: response.headers.get('ETag') || payload.etag || null };
+  }
+
+  async function writeCloudState(snapshot, etag, attempt = 0) {
+    const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+    if (etag) headers['If-Match'] = etag;
+    else headers['If-None-Match'] = '*';
+    const response = await fetch('/api/state', {
+      method: 'PUT', cache: 'no-store', credentials: 'same-origin',
+      headers, body: JSON.stringify({ state: snapshot })
+    });
+    if (response.status === 409 && attempt < 2) {
+      const latest = await readCloudState();
+      if (latest.state && Date.parse(latest.state.updatedAt || 0) > Date.parse(snapshot.updatedAt || 0)) {
+        cloudEtag = latest.etag;
+        applyCloudState(latest.state);
+        setCloudStatus('آخرین نسخهٔ ابری دریافت شد', 'تغییر جدید دستگاه دیگر دریافت شد.');
+        return true;
+      }
+      cloudEtag = latest.etag;
+      return writeCloudState(snapshot, cloudEtag, attempt + 1);
+    }
+    if (!response.ok) throw new Error('Cloud write failed: HTTP ' + response.status);
+    const result = await response.json();
+    cloudEtag = response.headers.get('ETag') || result.etag || cloudEtag;
+    return true;
+  }
+
+  async function syncCloudState() {
+    if (cloudSyncBusy || !navigator.onLine) return;
+    cloudSyncBusy = true;
+    const revisionAtStart = localRevision;
+    const localSnapshot = safeClone(state);
+    try {
+      const remote = await readCloudState();
+      if (revisionAtStart !== localRevision) {
+        cloudEtag = remote.etag;
+        cloudReady = true;
+        queueCloudSync();
+        return;
+      }
+      cloudEtag = remote.etag;
+      if (!remote.state) {
+        cloudReady = true;
+        if (hasUserData(localSnapshot)) await writeCloudState(localSnapshot, cloudEtag);
+        setCloudStatus('همگام‌سازی فعال', 'فضای ابری خصوصی آماده است؛ اطلاعات این دستگاه بارگذاری شد.');
+      } else if (!hasUserData(localSnapshot) || Date.parse(remote.state.updatedAt || 0) >= Date.parse(localSnapshot.updatedAt || 0)) {
+        applyCloudState(remote.state);
+        setCloudStatus('همگام‌سازی فعال', 'آخرین اطلاعات مشترک از فضای ابری دریافت شد.');
+        cloudReady = true;
+      } else {
+        cloudReady = true;
+        await writeCloudState(localSnapshot, cloudEtag);
+        setCloudStatus('همگام‌سازی فعال', 'اطلاعات جدیدتر این دستگاه در فضای ابری ذخیره شد.');
+      }
+    } catch (error) {
+      console.warn('K18OS: cloud sync unavailable; local data remains safe.', error);
+      setCloudStatus('ذخیرهٔ محلی فعال', 'اتصال ابری برقرار نشد؛ اطلاعات روی همین دستگاه محفوظ است و با اتصال دوباره تلاش می‌شود.');
+    } finally {
+      cloudSyncBusy = false;
+    }
+  }
+
+  function queueCloudSync() {
+    if (!cloudReady) return;
+    clearTimeout(cloudSyncTimer);
+    setCloudStatus('در صف همگام‌سازی…', 'تغییرات ابتدا محلی ذخیره شده‌اند.');
+    cloudSyncTimer = setTimeout(async () => {
+      if (!navigator.onLine) { setCloudStatus('ذخیرهٔ محلی فعال', 'آفلاین هستی؛ همگام‌سازی پس از اتصال انجام می‌شود.'); return; }
+      try {
+        await writeCloudState(safeClone(state), cloudEtag);
+        setCloudStatus('همگام‌سازی فعال', 'آخرین تغییرات با فضای ابری خصوصی همگام شد.');
+      } catch (error) {
+        console.warn('K18OS: cloud write queued for retry.', error);
+        setCloudStatus('ذخیرهٔ محلی فعال', 'ارسال ابری ناموفق بود؛ با اتصال بعدی دوباره تلاش می‌شود.');
+      }
+    }, 650);
+  }
+
   function persist(showError = true) {
     state.updatedAt = new Date().toISOString();
+    localRevision++;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      const status = $('#storageStatus');
-      if (status) status.textContent = 'ذخیره شد';
+      if (cloudReady) queueCloudSync();
+      else setCloudStatus('ذخیرهٔ محلی فعال', 'در حال آماده‌سازی همگام‌سازی ابری…');
       return true;
     } catch (error) {
       console.error('K18OS: save failed.', error);
@@ -1433,6 +1541,11 @@
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register('./sw.js').catch(error => console.warn('K18OS offline cache unavailable:', error));
   }
+  syncCloudState();
+  window.addEventListener('online', syncCloudState);
+  window.addEventListener('focus', syncCloudState);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncCloudState(); });
+  $('#syncNow')?.addEventListener('click', () => { syncCloudState(); toast('درخواست همگام‌سازی ارسال شد.', 'info'); });
 
   // A tiny diagnostic surface used by the included automated smoke tests.
   window.K18OS = {
