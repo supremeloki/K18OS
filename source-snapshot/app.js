@@ -180,12 +180,15 @@
     for (const key of CLOUD_LOCAL_KEYS) {
       try { if (Object.prototype.hasOwnProperty.call(localData, key)) localStorage.setItem(key, localData[key]); } catch {}
     }
+    const syncedTheme = localData['k18os-theme'];
+    if (syncedTheme && ['turquoise','midnight','lime','light'].includes(syncedTheme)) document.documentElement.dataset.theme = syncedTheme;
     state = Core.normaliseState(incoming, defaultState);
     selectedDomain = state.domains[0]?.id || '';
     visibleTeams = new Set(state.teams.map(team => team.id));
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
     catch (error) { console.warn('K18OS: cloud data loaded but local cache failed.', error); }
     render();
+    window.K18NotificationsUI?.reloadFromStorage?.();
     return true;
   }
 
