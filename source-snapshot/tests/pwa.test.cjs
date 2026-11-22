@@ -12,6 +12,7 @@ const buildScript = read('../vercel-build.sh');
 const sw = read('sw.js');
 const manifest = JSON.parse(read('manifest.webmanifest'));
 const styles = read('styles.css');
+const designSystem = read('design-system.css');
 
 test('mobile navigation contains exactly five usable main destinations', () => {
   const mobileNav = html.match(/<nav class="mobile-nav"[\s\S]*?<\/nav>/)?.[0] || '';
@@ -83,9 +84,9 @@ test('weekly planner covers all 24 hours and renders a seven-day detail agenda',
 
 test('weekly calendar uses one consistent 24-hour geometry for its grid and event positions', () => {
   assert.ok(app.includes('const SLOT_HEIGHT = 44;'));
-  assert.ok(styles.includes('--week-hour:44px;'));
-  assert.ok(styles.includes('--week-hours:24;'));
-  assert.ok(styles.includes('height:calc(var(--week-hour)*var(--week-hours))'));
+  assert.ok(designSystem.includes('--week-hour:44px;'));
+  assert.ok(designSystem.includes('--week-hours:24;'));
+  assert.ok(designSystem.includes('height:calc(var(--week-hour)*var(--week-hours))'));
   assert.ok(app.includes('WEEK_START_HOUR = 0'));
   assert.ok(app.includes('WEEK_END_HOUR = 24'));
 });
@@ -96,7 +97,7 @@ test('weekly calendar supports keyboard entry and external-link errors are attac
   assert.match(app, /addEventListener\('keydown', handleCalendarKeyDown\)/);
   assert.match(app, /aria-describedby/);
   assert.match(app, /field-error/);
-  assert.match(styles, /\.field-error/);
+  assert.match(designSystem, /\.field-error/);
 });
 
 test('all ten domain shortcuts reference existing SVG symbols', () => {
@@ -111,12 +112,12 @@ test('all ten domain shortcuts reference existing SVG symbols', () => {
 
 
 test('the remaining app sections share solid surfaces, a consistent palette and accessible motion preferences', () => {
-  for (const selector of ['.hub-directory-card{','.notification-dialog{','.exam-countdown{','.search-dialog{']) assert.ok(styles.includes(selector));
-  assert.ok(styles.includes('background:var(--surface)'));
-  assert.match(styles, /@media\(prefers-reduced-motion:reduce\)/);
-  assert.match(styles, /@media\(prefers-reduced-transparency:reduce\)/);
-  assert.ok(styles.includes('min-height:44px'));
-  assert.ok(styles.includes('font-size:17px'));
+  for (const selector of ['.hub-directory-card{','.notification-dialog{','.exam-countdown{','.search-dialog{']) assert.ok(designSystem.includes(selector));
+  assert.ok(designSystem.includes('background:var(--surface)'));
+  assert.match(designSystem, /@media\(prefers-reduced-motion:reduce\)/);
+  assert.match(designSystem, /@media\(prefers-reduced-transparency:reduce\)/);
+  assert.ok(designSystem.includes('min-height:44px'));
+  assert.ok(designSystem.includes('font-size:17px'));
 });
 
 test('initial splash uses the ThinkingOrbs Composing canvas and stays visible for at least ten seconds', () => {
@@ -137,7 +138,7 @@ test('initial splash uses the ThinkingOrbs Composing canvas and stays visible fo
   assert.ok(buildScript.includes("grep -q 'id=") && buildScript.includes("thinkingOrb"), 'production build must assert the orb canvas is shipped');
   assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 10000' public/orb-loader.js"));
 
-  assert.ok(sw.includes('v5-3-1-apple-guideline-polish'));
+  assert.ok(sw.includes('v5-3-1-design-system'));
   assert.match(orbLoader, /MIN_VISIBLE_MS = 10000/);
   assert.match(orbLoader, /performance\.now\(\) - splashStartedAt/);
   assert.match(orbLoader, /Math\.max\(0, MIN_VISIBLE_MS - elapsed\)/);
@@ -172,7 +173,7 @@ test('manifest is installable and uses subpath-safe relative URLs', () => {
 });
 
 test('all app-shell resources required by the service worker exist', () => {
-  for (const asset of ['index.html','styles.css','orb-loader.js','core.js','charts.js','app.js','settings.js','manifest.webmanifest','icon.svg','icon-192.webp','icon-512.webp']) {
+  for (const asset of ['index.html','styles.css','design-system.css','orb-loader.js','core.js','charts.js','app.js','settings.js','manifest.webmanifest','icon.svg','icon-192.webp','icon-512.webp']) {
     assert.ok(fs.existsSync(path.join(root, asset)), `missing ${asset}`);
     assert.ok(sw.includes(`'./${asset}'`), `service worker does not precache ${asset}`);
   }
