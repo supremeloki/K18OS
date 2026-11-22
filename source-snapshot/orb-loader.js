@@ -18,7 +18,7 @@
   const LANES = 12, SEGS = 44, GHOSTS = 38, MID = (LANES - 1) / 2;
   const BASE_RADIUS = 1.1 * 0.85, DEPTH_RADIUS = 1.7 * 0.85;
   const REDUCED = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const MIN_VISIBLE_MS = 4000;
+  const MIN_VISIBLE_MS = 10000;
   const splashStartedAt = performance.now();
   let raf = 0, startedAt = 0, finished = false, finishing = false, finishTimer = 0;
   const fibonacci = (i, n) => {
