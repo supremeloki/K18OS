@@ -6,6 +6,7 @@ const root = path.resolve(__dirname, '..');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const html = read('index.html');
 const app = read('app.js');
+const orbLoader = read('orb-loader.js');
 const sw = read('sw.js');
 const manifest = JSON.parse(read('manifest.webmanifest'));
 
@@ -46,6 +47,22 @@ test('hub categories filter user-created domains without seeding sample records'
   assert.ok(app.includes("const domainsSeed = []"));
 });
 
+
+test('initial splash uses the ThinkingOrbs Composing canvas and closes after app boot', () => {
+  assert.match(html, /id="appSplash"/);
+  assert.match(html, /id="thinkingOrb"/);
+  assert.match(html, /PERSONAL OPERATING SYSTEM/);
+  assert.match(html, /در حال آماده‌سازی فضای کاری/);
+  assert.match(html, /orb-loader\\.js/);
+  assert.match(orbLoader, /LANES = 12/);
+  assert.match(orbLoader, /SEGS = 44/);
+  assert.match(orbLoader, /GHOSTS = 38/);
+  assert.match(orbLoader, /prefers-reduced-motion/);
+  assert.match(app, /window\\.K18Splash\\?\\.finish\\(\\)/);
+  assert.match(sw, /orb-loader\\.js/);
+  assert.match(sw, /v4-6-2-composing-splash/);
+});
+
 test('manifest is installable and uses subpath-safe relative URLs', () => {
   assert.equal(manifest.display, 'standalone');
   assert.equal(manifest.start_url, './index.html');
@@ -58,7 +75,7 @@ test('manifest is installable and uses subpath-safe relative URLs', () => {
 });
 
 test('all app-shell resources required by the service worker exist', () => {
-  for (const asset of ['index.html','styles.css','core.js','charts.js','app.js','settings.js','manifest.webmanifest','icon.svg','icon-192.webp','icon-512.webp']) {
+  for (const asset of ['index.html','styles.css','orb-loader.js','core.js','charts.js','app.js','settings.js','manifest.webmanifest','icon.svg','icon-192.webp','icon-512.webp']) {
     assert.ok(fs.existsSync(path.join(root, asset)), `missing ${asset}`);
     assert.ok(sw.includes(`'./${asset}'`), `service worker does not precache ${asset}`);
   }
