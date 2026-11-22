@@ -325,3 +325,31 @@ body{font-size:15px;line-height:1.7;letter-spacing:0}
   .hub-directory-card{min-height:126px}
   .notification-timing-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+/* Higher-contrast preference: preserve semantic colors while strengthening boundaries. */
+@media(prefers-contrast:more){
+  :root{
+    --line:color-mix(in srgb,var(--text) 42%,var(--surface));
+    --muted:color-mix(in srgb,var(--text) 76%,var(--surface));
+    --dim:color-mix(in srgb,var(--text) 68%,var(--surface));
+  }
+  .panel,.stat,.focus-card,.review-box,.setting-card,.analytics-panel,.visualization-panel,
+  .exam-hero,.exam-countdown,.exam-note-panel,.calendar,.calendar-side,.calendar-week-panel,
+  .week-calendar-panel,.notification-dialog,.search-dialog,.project-card,.domain-card,
+  .hub-directory-card,.note-card,.task-row,.inbox-item,.week-agenda-day{
+    border-color:var(--line);
+  }
+  .field input,.field select,.field textarea,.exam-fields input,.study-log-form input,
+  .study-log-form select,.exam-note-panel textarea,.notification-timing-grid input[type=time]{
+    border-color:var(--line);
+  }
+  .resource-link,.filter,.nav-domain-link,.nav-btn{border-color:var(--line)}
+  .resource-link:focus-visible,.filter:focus-visible,.nav-domain-link:focus-visible,
+  .nav-btn:focus-visible{outline:2px solid var(--focus-ring);outline-offset:3px}
+}
+@media(hover:none){
+  button:active:not(:disabled),.hub-directory-card:active,.domain-card:active{
+    transition:transform 80ms ease-out;
+  }
+}
