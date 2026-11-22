@@ -20,18 +20,30 @@ test('mobile navigation contains exactly five usable main destinations', () => {
   assert.match(app, /const valid = \[[^\]]*'hub'/);
 });
 
-test('the main hub links to projects, life domains, graduate exam, and reviews', () => {
+test('the central hub is a ten-category directory with no project names', () => {
   const hubStart = html.indexOf('<section class="view" id="view-hub">');
   const nextView = html.indexOf('<section class="view" id="view-review">', hubStart);
   const hub = hubStart >= 0 && nextView > hubStart ? html.slice(hubStart, nextView) : '';
   assert.ok(hub, 'central hub section should exist');
-  for (const target of ['projects', 'domains', 'exam', 'review']) {
-    assert.match(hub, new RegExp(`data-(?:go|view)="${target}"`));
-  }
-  assert.equal((hub.match(/class="hub-section"/g) || []).length, 3);
-  assert.match(hub, /hubProjectCount/);
-  assert.match(hub, /hubNotesMeta/);
+  const categoryIds = ['technology','career','education','skills','research','health','relationships','legal','finance','life'];
+  assert.equal((hub.match(/data-hub-category="/g) || []).length, 10);
+  for (const id of categoryIds) assert.ok(hub.includes('data-hub-category="' + id + '"'));
+  assert.match(hub, /hub-directory-grid/);
+  assert.match(hub, /data-hub-all-domains/);
+  assert.doesNotMatch(hub, /hub-section|hubProjectCount|hubNotesMeta/);
+  assert.doesNotMatch(hub, /FAVA|SL-AstraCore|NutriPro/i);
   assert.match(html, /اتاق فرمان کنکور کارشناسی ارشد/);
+});
+
+test('hub categories filter user-created domains without seeding sample records', () => {
+  assert.match(app, /const HUB_CATEGORIES = \[/);
+  assert.match(app, /function domainCategoryFor/);
+  assert.match(app, /selectedHubCategory/);
+  assert.match(app, /data-hub-category/);
+  assert.match(app, /data-domain-all/);
+  assert.match(html, /id="domainContext"/);
+  assert.ok(app.includes("field('جایگاه در هاب','category'"));
+  assert.ok(app.includes("const domainsSeed = []"));
 });
 
 test('manifest is installable and uses subpath-safe relative URLs', () => {
