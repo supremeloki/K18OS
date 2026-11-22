@@ -42,7 +42,17 @@
  <div class="content">
  <section class="view active" id="view-home">
   <div class="heading"><div><div class="date-line" id="todayDate"></div><div class="eyebrow">مرکز فرماندهی / شخصی</div><h1>مرکز فرماندهی</h1><p>تصویر واقعی از وضعیتت؛ بعد تصمیم، بعد اجرا.</p></div><button type="button" class="btn primary" id="newTask"><svg><use href="#i-plus"/></svg> ثبت ورودی جدید</button></div>
-  <div class="hero-grid">
+  <div class="analytics-grid">
+<section class="panel analytics-panel analytics-panel--donut">
+    <div class="panel-head"><div><div class="eyebrow">WORKLOAD ANALYTICS</div><h2>توزیع جریان کار</h2></div><span class="muted-chip">وضعیت فعلی</span></div>
+    <div id="taskDistribution" class="distribution-chart"></div>
+   </section>
+<section class="panel analytics-panel analytics-panel--donut">
+    <div class="panel-head"><div><div class="eyebrow">PROJECT PORTFOLIO</div><h2>ترکیب سبد پروژه‌ها</h2></div><span class="muted-chip">پروژه‌ها</span></div>
+    <div id="projectDistribution" class="project-analytics"></div>
+   </section>
+</div>
+<div class="hero-grid">
    <div class="hero-card"><div class="eyebrow">حالت اجرایی امروز</div><h2>تمرکز، نه پراکندگی.</h2><p>همه‌چیز لازم نیست امروز جلو بره. فقط کارهایی که واقعاً حرکت ایجاد می‌کنن.</p><div class="hero-bottom"><div class="hero-metric"><strong id="nowMetric">۰/۳</strong><span>ظرفیت تمرکز</span></div><div class="hero-divider"></div><div class="hero-metric"><strong id="doneMetric">۰</strong><span>انجام‌شده امروز</span></div><div class="hero-divider"></div><div class="hero-metric"><strong id="inboxMetric">۰</strong><span>ورودی بررسی‌نشده</span></div></div></div>
    <div class="focus-card"><div><h3>شاخص اجرای امروز</h3><p>نسبت کارهای انجام‌شده به ظرفیت انتخاب‌شده</p></div><div class="focus-number" id="focusPercent">۰٪</div><div class="progress"><span id="focusBar"></span></div></div>
   </div>
@@ -52,25 +62,17 @@
    <div class="stat"><div class="stat-label">حوزه‌های نیازمند توجه</div><div class="stat-value" id="statDomains">۰</div><div class="stat-note">بر اساس اولویت فعلی</div></div>
    <div class="stat"><div class="stat-label">یادداشت‌های ثبت‌شده</div><div class="stat-value" id="statNotes">۰</div><div class="stat-note">تصمیم‌ها و زمینه‌ها</div></div>
   </div>
-  <div class="analytics-grid">
-   <section class="panel analytics-panel">
-    <div class="panel-head"><div><div class="eyebrow">WORKLOAD ANALYTICS</div><h2>توزیع جریان کار</h2></div><span class="muted-chip">وضعیت فعلی</span></div>
-    <div id="taskDistribution" class="distribution-chart"></div>
-   </section>
-   <section class="panel analytics-panel">
-    <div class="panel-head"><div><div class="eyebrow">PROJECT PORTFOLIO</div><h2>ترکیب سبد پروژه‌ها</h2></div><span class="muted-chip">پروژه‌ها</span></div>
-    <div id="projectDistribution" class="project-analytics"></div>
-   </section>
-   <section class="panel analytics-panel">
+  <div class="insight-grid">
+<section class="panel analytics-panel">
     <div class="panel-head"><div><div class="eyebrow">UPCOMING / DEADLINES</div><h2>فشار زمانی پیش‌رو</h2></div><button type="button" class="link-btn" data-go="calendar">تقویم ←</button></div>
     <div id="upcomingAnalytics" class="upcoming-analytics"></div>
    </section>
-   <section class="panel analytics-panel">
+<section class="panel analytics-panel">
     <div class="panel-head"><div><div class="eyebrow">LIFE BALANCE</div><h2>نقشه اولویت حوزه‌ها</h2></div><button type="button" class="link-btn" data-go="domains">حوزه‌ها ←</button></div>
     <div id="domainAnalytics" class="domain-analytics"></div>
    </section>
-  </div>
-  <div class="visualization-grid">
+</div>
+<div class="visualization-grid">
    <section class="panel visualization-panel heatmap-panel">
     <div class="panel-head"><div><div class="eyebrow">فعالیت روزانه / تقویم شمسی</div><h2>نقشه فعالیت روزانه</h2><p class="chart-subtitle">شدت فعالیت ثبت‌شده در ۱۸۲ روز اخیر؛ کارهای تکمیل‌شده و مطالعه</p></div><span class="muted-chip" id="heatmapRangeLabel">شش ماه اخیر</span></div>
     <div id="heatmapLegend" class="chart-legend" aria-label="راهنمای شدت فعالیت"></div>
@@ -106,12 +108,12 @@
   <div id="taskBoard"></div>
  </section>
  <section class="view" id="view-projects">
-  <div class="heading"><div><div class="eyebrow">سبد پروژه‌ها و سیستم‌ها</div><h1>پروژه‌ها و سیستم‌ها</h1><p>پروژه خروجی مشخص دارد؛ سیستم، یک قابلیت تکرارشونده می‌سازد.</p></div><button type="button" class="btn primary" id="newProject"><svg><use href="#i-plus"/></svg> پروژه جدید</button></div>
+  <div class="heading"><div><div class="eyebrow">سبد پروژه‌ها و سیستم‌ها</div><h1>پروژه‌ها و سیستم‌ها</h1><p>پروژه خروجی مشخص دارد؛ سیستم، یک قابلیت تکرارشونده می‌سازد.</p></div><div class="heading-actions"><button type="button" class="btn ghost small" data-go="hub">هاب مرکزی</button><button type="button" class="btn primary" id="newProject"><svg><use href="#i-plus"/></svg> پروژه جدید</button></div></div>
   <div class="toolbar"><div class="filters" id="projectFilters"><button type="button" class="filter active" data-pfilter="all">همه</button><button type="button" class="filter" data-pfilter="active">فعال</button><button type="button" class="filter" data-pfilter="paused">متوقف</button><button type="button" class="filter" data-pfilter="idea">ایده</button></div></div>
   <div class="project-grid" id="projectBoard"></div>
  </section>
  <section class="view" id="view-domains">
-  <div class="heading"><div><div class="eyebrow">معماری حوزه‌های زندگی</div><h1>حوزه‌های زندگی</h1><p>این‌ها دسته‌بندی تزئینی نیستند؛ هر حوزه مالک وضعیت، تصمیم، یادداشت و اقدام خودش است.</p></div></div>
+  <div class="heading"><div><div class="eyebrow">PERSONAL DOMAINS</div><h1>حوزه‌های شخصی</h1><p>فقط حوزه‌هایی که خودت ثبت می‌کنی در این فهرست و تحلیل‌ها دیده می‌شوند.</p></div><div class="heading-actions"><button type="button" class="btn ghost small" data-go="hub">هاب مرکزی</button><button type="button" class="btn primary" id="newDomain">افزودن حوزه</button></div></div>
   <div class="area-layout"><div class="area-list" id="domainList"></div><div class="area-detail" id="domainDetail"></div></div>
  </section>
  <section class="view" id="view-calendar">
@@ -129,7 +131,7 @@
   <section id="monthCalendarView" class="month-calendar-view" hidden><div class="calendar-layout"><div class="calendar"><div class="cal-head"><button type="button" class="btn small" id="prevMonth">ماه قبل</button><strong id="calTitle"></strong><button type="button" class="btn small" id="nextMonth">ماه بعد</button></div><div class="cal-grid" id="calGrid"></div></div><aside class="calendar-side"><h3 id="selectedDateTitle">رویدادها</h3><div id="dayEvents"></div><button type="button" class="btn primary" id="addDeadline" style="width:100%;justify-content:center;margin-top:15px">افزودن موعد</button></aside></div></section>
  </section>
  <section class="view" id="view-exam">
-  <div class="heading"><div><div class="eyebrow">GRADUATE ENTRANCE EXAM / CONTROL ROOM</div><h1>اتاق فرمان کنکور کارشناسی ارشد</h1><p>آمادگی آزمون را مثل یک پروژه قابل‌اندازه‌گیری مدیریت کن؛ از منابع تا تحلیل آزمون.</p></div><span class="status-chip">ماژول مستقل آموزشی</span></div>
+  <div class="heading"><div><div class="eyebrow">GRADUATE ENTRANCE EXAM / CONTROL ROOM</div><h1>اتاق فرمان کنکور کارشناسی ارشد</h1><p>آمادگی آزمون را مثل یک پروژه قابل‌اندازه‌گیری مدیریت کن؛ از منابع تا تحلیل آزمون.</p></div><div class="heading-actions"><button type="button" class="btn ghost small" data-go="hub">هاب مرکزی</button><span class="status-chip">ماژول آموزشی</span></div></div>
   <div class="exam-hero-grid">
    <section class="exam-hero panel"><div class="eyebrow">TARGET CONFIGURATION</div><h2>هدف‌گذاری آزمون</h2><div class="exam-fields">
     <label class="field"><span>رشته هدف</span><input id="examTarget" placeholder="مثلاً مهندسی کامپیوتر"></label>
@@ -150,17 +152,28 @@
   <section class="panel exam-note-panel"><div class="panel-head"><div><div class="eyebrow">EXAM STRATEGY</div><h2>استراتژی و یادداشت‌های کنکور</h2></div></div><textarea id="examNotes" rows="3" placeholder="منابع اصلی، وضعیت ثبت‌نام، آزمون‌های آزمایشی و نکات مهم..."></textarea><button type="button" class="btn primary" id="saveExamNotes">ذخیره یادداشت‌ها</button></section>
  </section>
  <section class="view" id="view-hub">
-  <div class="heading"><div><div class="eyebrow">SYSTEM HUB / NAVIGATION</div><h1>هاب اصلی</h1><p>تمام بخش‌های K18OS از اینجا در دسترس‌اند؛ منوی اصلی را سبک نگه دار.</p></div></div>
-  <div class="hub-grid">
-   <button type="button" class="hub-card" data-go="projects"><span class="hub-icon"><svg><use href="#i-layers"/></svg></span><b>پروژه‌ها و سیستم‌ها</b><small>محصول‌ها، پروژه‌های فعال و ایده‌ها</small><span class="hub-arrow">←</span></button>
-   <button type="button" class="hub-card" data-go="domains"><span class="hub-icon"><svg><use href="#i-briefcase"/></svg></span><b>حوزه‌های زندگی</b><small>۱۲ حوزه و وضعیت هرکدام</small><span class="hub-arrow">←</span></button>
-   <button type="button" class="hub-card" data-view="exam"><span class="hub-icon"><svg><use href="#i-book"/></svg></span><b>کنکور کارشناسی ارشد</b><small>هدف، منابع، درس‌ها و ساعت مطالعه</small><span class="hub-arrow">←</span></button>
-   <button type="button" class="hub-card" data-go="review"><span class="hub-icon"><svg><use href="#i-notes"/></svg></span><b>مرور و تصمیم‌ها</b><small>مرور هفتگی، یادداشت‌ها و تصمیم‌ها</small><span class="hub-arrow">←</span></button>
-  </div>
-  <section class="panel hub-quick"><div class="panel-head"><h2>دسترسی سریع</h2><small>ابزارهای پرکاربرد</small></div><div class="hub-actions"><button type="button" class="btn" data-go="projects">مدیریت پروژه‌ها</button><button type="button" class="btn" data-go="domains">بازبینی حوزه‌ها</button><button type="button" class="btn" data-go="exam">ثبت مطالعه کنکور</button><button type="button" class="btn" data-go="review">ثبت مرور</button></div></section>
- </section>
- <section class="view" id="view-review">
-  <div class="heading"><div><div class="eyebrow">بازبینی سیستم / مرور هفتگی</div><h1>مرور و تصمیم‌ها</h1><p>مرور برای اصلاح مسیر است، نه تولید یک برنامه سنگین دیگر.</p></div><button type="button" class="btn primary" id="saveReview">ذخیره مرور</button></div>
+   <div class="heading hub-heading"><div><div class="eyebrow">SYSTEM DIRECTORY / K18OS</div><h1>هاب مرکزی</h1><p>ماژول‌ها بر اساس نقش‌شان دسته‌بندی شده‌اند؛ هر مسیر یک ورودی روشن دارد.</p></div><span class="hub-version">K18OS / MODULE DIRECTORY</span></div>
+   <div class="hub-summary">
+    <div class="hub-summary-item"><b id="hubProjectCount">۰</b><span>پروژه ثبت‌شده</span></div>
+    <div class="hub-summary-item"><b id="hubDomainCount">۰</b><span>حوزهٔ شخصی ثبت‌شده</span></div>
+    <div class="hub-summary-item"><b id="hubExamCount">۰</b><span>درس تعریف‌شده</span></div>
+    <div class="hub-summary-item"><b id="hubNoteCount">۰</b><span>یادداشت و مرور</span></div>
+   </div>
+   <section class="hub-section"><div class="hub-section-head"><span class="hub-section-index">01</span><div><h2>ساختار و مدیریت</h2><p>پروژه‌ها و معماری حوزه‌های شخصی</p></div></div>
+    <div class="hub-grid">
+     <button type="button" class="hub-card" data-go="projects"><span class="hub-card-top"><span class="hub-card-code">WORKSPACE / 01</span><i class="hub-arrow">↙</i></span><span class="hub-card-copy"><b>پروژه‌ها و سیستم‌ها</b><small>مدیریت پروژه‌های واقعی، وضعیت و اقدام بعدی</small></span><span class="hub-card-bottom"><small id="hubProjectsMeta">هنوز پروژه‌ای ثبت نشده</small></span></button>
+     <button type="button" class="hub-card" data-go="domains"><span class="hub-card-top"><span class="hub-card-code">LIFE AREAS / 02</span><i class="hub-arrow">↙</i></span><span class="hub-card-copy"><b>حوزه‌های شخصی</b><small>تعریف حوزه، اولویت و وضعیت؛ بدون مقدار پیش‌فرض ساختگی</small></span><span class="hub-card-bottom"><small id="hubDomainsMeta">هنوز حوزه‌ای ثبت نشده</small></span></button>
+    </div>
+   </section>
+   <section class="hub-section"><div class="hub-section-head"><span class="hub-section-index">02</span><div><h2>یادگیری و توسعه</h2><p>کنترل مسیر تحصیلی و آمادگی آزمون</p></div></div>
+    <div class="hub-grid hub-grid-single"><button type="button" class="hub-card" data-go="exam"><span class="hub-card-top"><span class="hub-card-code">GRADUATE EXAM / 03</span><i class="hub-arrow">↙</i></span><span class="hub-card-copy"><b>کنکور کارشناسی ارشد</b><small>هدف آزمون، درس‌ها، منابع و ثبت جلسات مطالعه</small></span><span class="hub-card-bottom"><small id="hubExamMeta">هنوز درسی تعریف نشده</small></span></button></div>
+   </section>
+   <section class="hub-section"><div class="hub-section-head"><span class="hub-section-index">03</span><div><h2>دانش و تصمیم</h2><p>حافظه کاری و بازبینی مسیر</p></div></div>
+    <div class="hub-grid hub-grid-single"><button type="button" class="hub-card" data-go="review"><span class="hub-card-top"><span class="hub-card-code">REVIEW & NOTES / 04</span><i class="hub-arrow">↙</i></span><span class="hub-card-copy"><b>مرور و یادداشت‌ها</b><small>مرور هفتگی، ثبت تصمیم و بازیابی یادداشت‌ها</small></span><span class="hub-card-bottom"><small id="hubNotesMeta">هنوز یادداشتی ثبت نشده</small></span></button></div>
+   </section>
+  </section>
+<section class="view" id="view-review">
+  <div class="heading"><div><div class="eyebrow">بازبینی سیستم / مرور هفتگی</div><h1>مرور و تصمیم‌ها</h1><p>مرور برای اصلاح مسیر است، نه تولید یک برنامه سنگین دیگر.</p></div><div class="heading-actions"><button type="button" class="btn ghost small" data-go="hub">هاب مرکزی</button><button type="button" class="btn primary" id="saveReview">ذخیره مرور</button></div></div>
   <div class="review-grid">
    <div class="review-box"><h3>چه چیزی واقعاً جلو رفت؟</h3><textarea class="notes" id="reviewWins" placeholder="خروجی‌های واقعی، نه صرفاً مشغولیت..."></textarea></div>
    <div class="review-box"><h3>چه چیزی گیر کرده و چرا؟</h3><textarea class="notes" id="reviewBlocks" placeholder="مانع، وابستگی، تصمیم عقب‌افتاده..."></textarea></div>
