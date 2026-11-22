@@ -152,28 +152,42 @@
     return '<a class="resource-link" href="' + escapeHTML(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHTML(label) + '</a>';
   }
 
-  function safeLinkFields(data) {
+  function safeLinkFields(data, form) {
+    let firstInvalid = null;
     for (const key of ['url','repositoryUrl','demoUrl']) {
       const raw = String(data[key] || '').trim();
+      const input = form?.elements?.namedItem(key);
+      const field = input?.closest('.field');
+      const errorId = key + '-error';
       if (raw && !safeExternalHref(raw)) {
-        toast('لینک معتبر نیست؛ فقط آدرس کامل http یا https پذیرفته می‌شود.', 'error');
-        return false;
+        if (input) {
+          input.setAttribute('aria-invalid','true');
+          input.setAttribute('aria-describedby',errorId);
+          if (field && !field.querySelector('.field-error')) {
+            const error = document.createElement('small');
+            error.className = 'field-error';
+            error.id = errorId;
+            error.setAttribute('role','alert');
+            error.textContent = 'آدرس باید با http:// یا https:// شروع شود.';
+            field.appendChild(error);
+          }
+          firstInvalid ||= input;
+        }
+        continue;
       }
+      input?.removeAttribute('aria-invalid');
+      if (input?.getAttribute('aria-describedby') === errorId) input.removeAttribute('aria-describedby');
+      field?.querySelector('.field-error')?.remove();
       data[key] = raw ? safeExternalHref(raw) : '';
+    }
+    if (firstInvalid) {
+      firstInvalid.focus();
+      return false;
     }
     return true;
   }
 
-  function eventOccursOn(event, isoDate) {
-    if (!event || !event.date || isoDate < event.date) return false;
-    if (isoDate === event.date) return true;
-    if (event.repeat !== 'weekly' || (event.repeatUntil && isoDate > event.repeatUntil)) return false;
-    const start = Date.parse(event.date + 'T00:00:00Z');
-    const current = Date.parse(isoDate + 'T00:00:00Z');
-    if (!Number.isFinite(start) || !Number.isFinite(current)) return false;
-    const days = Math.round((current - start) / 86400000);
-    return days > 0 && days % 7 === 0;
-  }
+  const eventOccursOn = Core.eventOccursOn;
 
   function renderWeeklyAgenda(days) {
     let totalMinutes = 0;
@@ -1163,7 +1177,7 @@
       visibleEvents = visibleEvents.concat(events);
       visibleTasks = visibleTasks.concat(tasks);
       const laidOut = Core.layoutOverlappingEvents(events);
-      let dayMarkup = `<div class="week-day-column ${date === localISO() ? 'today' : ''}" data-week-date="${date}" role="gridcell" aria-label="${jalaliDate(day)}">`;
+      let dayMarkup = `<div class="week-day-column ${date === localISO() ? 'today' : ''}" data-week-date="${date}" role="gridcell" tabindex="0" aria-label="${jalaliDate(day)}؛ برای افزودن رویداد، Enter را بزن">`;
       for (const event of laidOut) {
         const pos = eventPosition(event);
         if (!pos) continue;
@@ -1354,7 +1368,7 @@
     const data = Object.fromEntries(new FormData(event.currentTarget).entries());
     const now = new Date().toISOString();
     if (!String(data.title || data.name || '').trim()) { toast('عنوان را وارد کن.', 'error'); return; }
-    if (!safeLinkFields(data)) return;
+    if (!safeLinkFields(data, event.currentTarget)) return;
     if (formType === 'event') {
       data.duration = Math.max(15, Math.min(720, Math.round((Number(data.duration) || 60) / 15) * 15));
       data.repeat = data.repeat === 'weekly' ? 'weekly' : 'none';
@@ -1438,6 +1452,16 @@
     const rawMinutes = WEEK_START_HOUR * 60 + ratio * WEEK_HOURS * 60;
     const snapped = Math.max(WEEK_START_HOUR * 60, Math.min(WEEK_END_HOUR * 60 - 15, Math.round(rawMinutes / 15) * 15));
     return Core.formatTime(snapped);
+  }
+
+  function handleCalendarKeyDown(event) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const dayColumn = event.target.closest('[data-week-date]');
+    if (!dayColumn || event.target.closest('[data-week-event],[data-edit-task]')) return;
+    event.preventDefault();
+    selectedDay = dayColumn.dataset.weekDate;
+    eventDraftTime = '09:00';
+    openModal('event');
   }
 
   function handleCalendarClick(event) {
@@ -1606,6 +1630,7 @@
     $('#prevMonth').addEventListener('click', () => { calDate = Core.addDays(Core.jalaliMonthDays(calDate).first,-1); renderMonthCalendar(); });
     $('#nextMonth').addEventListener('click', () => { calDate = Core.addDays(Core.jalaliMonthDays(calDate).first,40); renderMonthCalendar(); });
     $('#weekGrid').addEventListener('click', handleCalendarClick);
+    $('#weekGrid').addEventListener('keydown', handleCalendarKeyDown);
     $('#weekGrid').addEventListener('dragstart', handleDragStart);
     $('#weekGrid').addEventListener('dragover', event => { if (event.target.closest('[data-week-date]')) event.preventDefault(); });
     $('#weekGrid').addEventListener('drop', handleDrop);

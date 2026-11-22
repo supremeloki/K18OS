@@ -13,6 +13,7 @@ test -s source-snapshot/sw.js
 mkdir -p public
 cp source-snapshot/index.html \
    source-snapshot/styles.css \
+   source-snapshot/design-system.css \
    source-snapshot/orb-loader.js \
    source-snapshot/core.js \
    source-snapshot/charts.js \
@@ -28,11 +29,12 @@ cp source-snapshot/index.html \
 
 # Verify the exact production artifact, not only the canonical source tree.
 test -s public/index.html
+test -s public/design-system.css
 test -s public/orb-loader.js
 test -s api/state.js
 test -s package.json
 node --check api/state.js
-grep -q 'K18OS V5.3.0' public/index.html
+grep -q 'K18OS V5.3.1' public/index.html
 grep -q 'id="appSplash"' public/index.html
 grep -q 'id="thinkingOrb"' public/index.html
 grep -q 'orb-loader.js' public/index.html
