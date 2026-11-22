@@ -9,9 +9,9 @@
   const localISO = Core.localISO;
   const STORAGE_KEY = 'k18os.v4';
   const LEGACY_KEYS = ['k18os.v3'];
-  const WEEK_START_HOUR = 6;
+  const WEEK_START_HOUR = 0;
   const WEEK_END_HOUR = 24;
-  const SLOT_HEIGHT = 52;
+  const SLOT_HEIGHT = 44;
   const WEEK_HOURS = WEEK_END_HOUR - WEEK_START_HOUR;
 
   const HUB_CATEGORIES = [
@@ -134,6 +134,89 @@
 
   function escapeHTML(value = '') {
     return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  }
+
+
+  function safeExternalHref(value = '') {
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+    try {
+      const parsed = new URL(raw);
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : '';
+    } catch { return ''; }
+  }
+
+  function externalAnchor(value, label) {
+    const href = safeExternalHref(value);
+    if (!href) return '';
+    return '<a class="resource-link" href="' + escapeHTML(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHTML(label) + '</a>';
+  }
+
+  function safeLinkFields(data) {
+    for (const key of ['url','repositoryUrl','demoUrl']) {
+      const raw = String(data[key] || '').trim();
+      if (raw && !safeExternalHref(raw)) {
+        toast('لینک معتبر نیست؛ فقط آدرس کامل http یا https پذیرفته می‌شود.', 'error');
+        return false;
+      }
+      data[key] = raw ? safeExternalHref(raw) : '';
+    }
+    return true;
+  }
+
+  function eventOccursOn(event, isoDate) {
+    if (!event || !event.date || isoDate < event.date) return false;
+    if (isoDate === event.date) return true;
+    if (event.repeat !== 'weekly' || (event.repeatUntil && isoDate > event.repeatUntil)) return false;
+    const start = Date.parse(event.date + 'T00:00:00Z');
+    const current = Date.parse(isoDate + 'T00:00:00Z');
+    if (!Number.isFinite(start) || !Number.isFinite(current)) return false;
+    const days = Math.round((current - start) / 86400000);
+    return days > 0 && days % 7 === 0;
+  }
+
+  function renderWeeklyAgenda(days) {
+    let totalMinutes = 0;
+    const markup = days.map(day => {
+      const iso = localISO(day);
+      const events = state.events.filter(item => eventOccursOn(item, iso) && visibleTeams.has(item.teamId))
+        .sort((a,b) => Core.parseTime(a.time) - Core.parseTime(b.time));
+      const tasks = state.tasks.filter(item => item.due === iso && !item.done)
+        .sort((a,b) => Core.parseTime(a.time || '09:00') - Core.parseTime(b.time || '09:00'));
+      totalMinutes += events.reduce((sum,item) => sum + (Number(item.duration) || 0), 0);
+      const items = [];
+      events.forEach(item => {
+        const team = teamById(item.teamId);
+        const link = externalAnchor(item.url, 'بازکردن لینک');
+        items.push({time:item.time || '09:00', html:
+          '<article class="week-agenda-item week-agenda-event"><div class="week-agenda-time">' + escapeHTML(faDigits(item.time || '09:00')) + '</div>' +
+          '<div class="week-agenda-copy"><b>' + escapeHTML(item.title) + '</b><small>' + fa(item.duration || 60) + ' دقیقه · ' + escapeHTML(team.name) + (item.repeat === 'weekly' ? ' · تکرار هفتگی' : '') + '</small>' +
+          (item.location ? '<span>' + escapeHTML(item.location) + '</span>' : '') +
+          (item.description ? '<p>' + escapeHTML(item.description) + '</p>' : '') +
+          (link ? '<div class="resource-links">' + link + '</div>' : '') +
+          '</div><button class="mini-icon" type="button" data-edit-event="' + escapeHTML(item.id) + '">ویرایش</button></article>'});
+      });
+      tasks.forEach(item => {
+        const link = externalAnchor(item.url, 'بازکردن منبع');
+        const domain = domainById(item.area);
+        items.push({time:item.time || '09:00', html:
+          '<article class="week-agenda-item week-agenda-task"><div class="week-agenda-time">' + escapeHTML(faDigits(item.time || '09:00')) + '</div>' +
+          '<div class="week-agenda-copy"><b>' + escapeHTML(item.title) + '</b><small>موعد کار · ' + escapeHTML(domain ? domain.name : 'بدون حوزه') + ' · ' + escapeHTML(String(item.lane || 'inbox').toUpperCase()) + '</small>' +
+          (item.description ? '<p>' + escapeHTML(item.description) + '</p>' : '') +
+          (link ? '<div class="resource-links">' + link + '</div>' : '') +
+          '</div><button class="mini-icon" type="button" data-edit-task="' + escapeHTML(item.id) + '">ویرایش</button></article>'});
+      });
+      items.sort((a,b) => Core.parseTime(a.time) - Core.parseTime(b.time));
+      const parts = Core.jalaliParts(day);
+      const weekday = new Intl.DateTimeFormat('fa-IR',{weekday:'long'}).format(day);
+      return '<section class="week-agenda-day"><header><div><b>' + escapeHTML(weekday) + '</b><small>' + fa(parts.day) + ' · ' + escapeHTML(getJalaliMonthLabel(day)) + '</small></div><span>' +
+        fa(events.length) + ' رویداد · ' + fa(tasks.length) + ' موعد</span></header><div class="week-agenda-items">' +
+        (items.length ? items.map(item => item.html).join('') : empty('برنامه‌ای ثبت نشده','برای افزودن رویداد، از دکمهٔ ثبت رویداد استفاده کن.')) +
+        '</div></section>';
+    }).join('');
+    const hours = Math.floor(totalMinutes/60), minutes = totalMinutes%60;
+    $('#weekHours').textContent = fa(hours) + ' ساعت و ' + fa(minutes) + ' دقیقه زمان‌بندی‌شده';
+    $('#weekAgenda').innerHTML = markup;
   }
 
   function jalaliDate(date) {
@@ -964,6 +1047,7 @@
     $('#domainList').innerHTML = visibleDomains.map(item => `<button type="button" class="area-select ${item.id===domain.id?'active':''}" data-domain="${escapeHTML(item.id)}"><span>${escapeHTML(item.name)}</span><span aria-hidden="true">›</span></button>`).join('');
     $('#domainDetail').innerHTML = `
       <div class="eyebrow">${escapeHTML(category?.title || 'PERSONAL DOMAIN')}</div><h2>${escapeHTML(domain.name)}</h2><p>${escapeHTML(domain.desc||'توضیحی ثبت نشده است.')}</p>
+      <div class="resource-links">${externalAnchor(domain.url,'بازکردن وب‌سایت / مرجع حوزه')}</div>
       <div class="area-info"><div class="info-box"><small>دامنه مسئولیت</small><b>${escapeHTML(domain.scope||'ثبت نشده')}</b></div>
       <div class="info-box"><small>وضعیت فعلی</small><b>${escapeHTML(domain.status||'ثبت نشده')}</b></div>
       <div class="info-box"><small>اولویت</small><b>${escapeHTML(domain.priority||'تعیین نشده')}</b></div>
@@ -994,7 +1078,7 @@
     for (let i = 0; i < offset; i++) cells += '<div class="cal-date muted" aria-hidden="true"></div>';
     const today = localISO();
     month.days.forEach(item => {
-      const hasEvents = state.events.some(event => event.date === item.iso && visibleTeams.has(event.teamId));
+      const hasEvents = state.events.some(event => eventOccursOn(event, item.iso) && visibleTeams.has(event.teamId));
       const hasTasks = state.tasks.some(task => task.due === item.iso && !task.done);
       cells += `<button type="button" class="cal-date ${item.iso === today ? 'today' : ''} ${item.iso === selectedDay ? 'selected' : ''}" data-day="${item.iso}" aria-label="${faDigits(item.day)} ${getJalaliMonthLabel(item.date)}" aria-pressed="${String(item.iso === selectedDay)}">${fa(item.day)}${hasEvents || hasTasks ? '<i class="cal-marker"></i>' : ''}</button>`;
     });
@@ -1005,11 +1089,11 @@
   function renderDayEvents() {
     const date = Core.fromISO(selectedDay) || new Date();
     $('#selectedDateTitle').textContent = jalaliDate(date);
-    const events = state.events.filter(event => event.date === selectedDay && visibleTeams.has(event.teamId));
+    const events = state.events.filter(event => eventOccursOn(event, selectedDay) && visibleTeams.has(event.teamId));
     const tasks = state.tasks.filter(task => task.due === selectedDay && !task.done);
     const eventHTML = events.sort((a,b) => Core.parseTime(a.time) - Core.parseTime(b.time)).map(event => {
       const team = teamById(event.teamId);
-      return `<div class="event"><button class="event-edit" type="button" data-edit-event="${escapeHTML(event.id)}"><b>${escapeHTML(event.title)}</b></button><small>${escapeHTML(faDigits(event.time))} · ${escapeHTML(team.name)} · ${fa(event.duration)} دقیقه</small></div>`;
+      return `<div class="event"><button class="event-edit" type="button" data-edit-event="${escapeHTML(event.id)}"><b>${escapeHTML(event.title)}</b></button><small>${escapeHTML(faDigits(event.time))} · ${escapeHTML(team.name)} · ${fa(event.duration)} دقیقه${event.repeat === 'weekly' ? ' · هر هفته' : ''}</small>${event.location ? `<small>${escapeHTML(event.location)}</small>` : ''}${event.description ? `<p>${escapeHTML(event.description)}</p>` : ''}${externalAnchor(event.url,'بازکردن لینک')}</div>`;
     }).join('');
     const taskHTML = tasks.map(task => `<div class="event task-event"><button class="event-edit" type="button" data-edit-task="${escapeHTML(task.id)}"><b>${escapeHTML(task.title)}</b></button><small>موعد کار · ${escapeHTML(task.lane.toUpperCase())}</small></div>`).join('');
     $('#dayEvents').innerHTML = eventHTML + taskHTML || empty('برای این روز چیزی ثبت نشده');
@@ -1072,7 +1156,7 @@
     let visibleTasks = [];
     days.forEach(day => {
       const date = localISO(day);
-      const events = state.events.filter(event => event.date === date && visibleTeams.has(event.teamId));
+      const events = state.events.filter(event => eventOccursOn(event, date) && visibleTeams.has(event.teamId));
       const tasks = state.tasks.filter(task => task.due === date && !task.done);
       visibleEvents = visibleEvents.concat(events);
       visibleTasks = visibleTasks.concat(tasks);
@@ -1084,7 +1168,7 @@
         const team = teamById(event.teamId);
         const width = 100 / event.laneCount;
         const inlineStart = event.lane * width;
-        dayMarkup += `<button type="button" class="week-event team-${escapeHTML(team.color)}" draggable="true" data-week-event="${escapeHTML(event.id)}" style="top:${pos.top+2}px;height:${pos.height-4}px;inset-inline-start:${inlineStart}%;width:${width}%" aria-label="${escapeHTML(event.title)}؛ ${escapeHTML(faDigits(event.time))}؛ ${escapeHTML(team.name)}"><strong>${escapeHTML(event.title)}</strong><small>${escapeHTML(faDigits(event.time))} · ${escapeHTML(team.name)}</small></button>`;
+        dayMarkup += `<button type="button" class="week-event team-${escapeHTML(team.color)}" draggable="${event.repeat === 'weekly' ? 'false' : 'true'}" data-week-event="${escapeHTML(event.id)}" style="top:${pos.top+2}px;height:${pos.height-4}px;inset-inline-start:${inlineStart}%;width:${width}%" aria-label="${escapeHTML(event.title)}؛ ${escapeHTML(faDigits(event.time))}؛ ${escapeHTML(team.name)}"><strong>${escapeHTML(event.title)}</strong><small>${escapeHTML(faDigits(event.time))} · ${escapeHTML(team.name)}</small></button>`;
       }
       tasks.forEach(task => {
         const dueMinutes = Core.parseTime(task.time || '09:00');
@@ -1103,6 +1187,7 @@
     $('#weekEventCount').textContent = fa(visibleEvents.length);
     $('#weekTaskCount').textContent = fa(visibleTasks.length);
     $('#weekTeamCount').textContent = fa(new Set(visibleEvents.map(event => event.teamId)).size);
+    renderWeeklyAgenda(days);
     renderUpcomingOccasions();
   }
 
@@ -1189,6 +1274,8 @@
       html += field('جایگاه در صف','lane',object.lane || 'inbox','select',[['inbox','ورودی'],['now','NOW'],['next','NEXT'],['someday','SOMEDAY']]);
       html += field('اولویت','priority',object.priority || 'متوسط','select',[['بالا','بالا'],['متوسط','متوسط'],['پایین','پایین']]);
       html += field('موعد','due',object.due || '','date');
+      html += field('ساعت موعد','time',object.time || '09:00','time');
+      html += field('لینک مرتبط','url',object.url,'url',null,true);
       html += field('توضیح','description',object.description,'textarea',null,true);
     } else if (isProject) {
       html += field('نام پروژه','name',object.name,'text',null,true,true);
@@ -1197,6 +1284,9 @@
       html += field('حوزه','area',object.area || 'products','select',state.domains.map(domain => [domain.id,domain.name]));
       html += field('شرح','desc',object.desc,'textarea',null,true);
       html += field('فناوری‌ها / برچسب‌ها','stack',object.stack,'text',null,true);
+      html += field('مخزن کد / GitHub','repositoryUrl',object.repositoryUrl,'url',null,true);
+      html += field('دمو / نسخهٔ آنلاین','demoUrl',object.demoUrl,'url',null,true);
+      html += field('وب‌سایت پروژه','url',object.url,'url',null,true);
       html += field('اقدام بعدی','next',object.next,'text',null,true);
     } else if (isEvent) {
       const teamId = object.teamId || 'work';
@@ -1205,8 +1295,12 @@
       html += field('تاریخ','date',object.date || selectedDay,'date',null,false,true);
       html += field('ساعت شروع','time',object.time || eventDraftTime || '09:00','time',null,false,true);
       html += `<div class="field full"><span class="field-label">تیم / حوزه</span><div class="team-pills">${pills}</div></div>`;
-      html += field('مدت','duration',String(object.duration || 60),'select',[['15','۱۵ دقیقه'],['30','۳۰ دقیقه'],['45','۴۵ دقیقه'],['60','۱ ساعت'],['90','۱ ساعت و ۳۰ دقیقه'],['120','۲ ساعت'],['180','۳ ساعت'],['240','۴ ساعت'],['360','۶ ساعت']]);
-      html += field('توضیح','description',object.description,'textarea',null,true);
+      html += '<div class="field"><label for="duration">مدت (دقیقه)</label><input id="duration" name="duration" type="number" min="15" max="720" step="15" value="' + escapeHTML(String(object.duration || 60)) + '" required></div>';
+      html += field('مکان / محل','location',object.location,'text');
+      html += field('تکرار','repeat',object.repeat || 'none','select',[['none','بدون تکرار'],['weekly','هر هفته']]);
+      html += field('تکرار تا تاریخ (اختیاری)','repeatUntil',object.repeatUntil || '','date');
+      html += field('لینک جلسه / منبع','url',object.url,'url',null,true);
+      html += field('توضیح و جزئیات','description',object.description,'textarea',null,true);
     } else if (isDomain) {
       html += field('نام حوزه','name',object.name,'text',null,true,true);
       html += field('جایگاه در هاب','category',object.category || domainCategoryFor(object) || (id ? '' : selectedHubCategory),'select',[['','بدون دسته‌بندی'],...HUB_CATEGORIES.map(category=>[category.id,category.title])],true);
@@ -1214,12 +1308,17 @@
       html += field('دامنه مسئولیت','scope',object.scope,'text',null,true);
       html += field('وضعیت فعلی','status',object.status,'text',null,true);
       html += field('اولویت','priority',object.priority || '','select',[['','تعیین نشده'],['بالا','بالا'],['متوسط','متوسط'],['پایین','پایین']]);
+      html += field('لینک مرجع حوزه','url',object.url,'url',null,true);
       html += field('یادداشت','notes',object.notes,'textarea',null,true);
     } else if (isNote) {
-      html += field('عنوان یادداشت','title',object.title,'text',null,true,true);
+      html += field('عنوان منبع / مقاله','title',object.title,'text',null,true,true);
+      html += field('نوع منبع','resourceType',object.resourceType || 'note','select',[['note','یادداشت'],['article','مقاله'],['paper','مقالهٔ علمی'],['book','کتاب'],['course','دوره'],['document','سند']]);
+      html += field('لینک اصلی / DOI','url',object.url,'url',null,true);
+      html += field('نویسنده / پدیدآور','authors',object.authors,'text',null,true);
+      html += field('سال انتشار','year',object.year,'number');
       html += field('حوزه مرتبط','area',object.area || '','select',[['','بدون حوزه'],...state.domains.map(domain => [domain.id,domain.name])]);
       html += field('برچسب‌ها','tags',object.tags,'text',null,true);
-      html += field('متن یادداشت','content',object.content,'textarea',null,true,true);
+      html += field('متن، چکیده یا یادداشت','content',object.content,'textarea',null,true,true);
     }
 
     if (id && isEvent) html += `<div class="field full"><button type="button" class="btn danger" data-delete-event="${escapeHTML(id)}">حذف رویداد</button></div>`;
@@ -1248,6 +1347,15 @@
     const data = Object.fromEntries(new FormData(event.currentTarget).entries());
     const now = new Date().toISOString();
     if (!String(data.title || data.name || '').trim()) { toast('عنوان را وارد کن.', 'error'); return; }
+    if (!safeLinkFields(data)) return;
+    if (formType === 'event') {
+      data.duration = Math.max(15, Math.min(720, Math.round((Number(data.duration) || 60) / 15) * 15));
+      data.repeat = data.repeat === 'weekly' ? 'weekly' : 'none';
+      if (data.repeat === 'weekly' && data.repeatUntil && data.repeatUntil < data.date) {
+        toast('تاریخ پایان تکرار نمی‌تواند قبل از شروع رویداد باشد.', 'error'); return;
+      }
+      if (data.repeat !== 'weekly') data.repeatUntil = '';
+    }
 
     if (formType === 'task') {
       if (data.lane === 'now' && state.tasks.filter(task => task.lane === 'now' && !task.done && task.id !== editId).length >= 3) { toast('ظرفیت NOW پر است؛ ابتدا یک مورد را جابه‌جا کن.', 'error'); return; }
@@ -1260,7 +1368,6 @@
       if (existing) Object.assign(existing, data, {updated:localISO()});
       else state.projects.unshift({id:makeId('project'), ...data, updated:localISO()});
     } else if (formType === 'event') {
-      data.duration = Math.max(15, Math.min(720, Number(data.duration) || 60));
       const existing = editId ? state.events.find(item => item.id === editId) : null;
       if (existing) Object.assign(existing, data, {updatedAt:now});
       else state.events.push({id:makeId('event'), ...data, createdAt:now});
@@ -1341,7 +1448,7 @@
 
   function handleDragStart(event) {
     const button = event.target.closest('[data-week-event]');
-    if (!button || !event.dataTransfer) return;
+    if (!button || button.draggable === false || !event.dataTransfer) return;
     event.dataTransfer.setData('text/plain', button.dataset.weekEvent);
     event.dataTransfer.effectAllowed = 'move';
   }
@@ -1442,8 +1549,18 @@
   }
 
   function bind() {
-    $$('[data-view]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.view)));
-    $$('[data-go]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.go)));
+    $('[data-view]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.view)));
+    $('[data-go]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.go)));
+    $('[data-hub-nav]').forEach(button => button.addEventListener('click', () => {
+      selectedHubCategory = button.dataset.hubNav;
+      selectedDomain = state.domains.find(item => domainCategoryFor(item) === selectedHubCategory)?.id || '';
+      navigate('domains');
+    }));
+    $('[data-hub-category]').forEach(button => button.addEventListener('click', () => {
+      selectedHubCategory = button.dataset.hubCategory;
+      selectedDomain = state.domains.find(item => domainCategoryFor(item) === selectedHubCategory)?.id || '';
+      navigate('domains');
+    }));
 
     ['newTask','newTask2','quickBtn'].forEach(id => { const element = $('#'+id); if (element) element.addEventListener('click', () => openModal('task')); });
     $('#newProject').addEventListener('click', () => openModal('project'));
