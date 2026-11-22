@@ -161,9 +161,26 @@
       Boolean(value?.exam?.target || value?.exam?.date || value?.exam?.subjects?.length || value?.exam?.studyLogs?.length);
   }
 
+  const CLOUD_LOCAL_KEYS = ['k18os.notifications.v1','k18os.notification-preferences.v1','k18os.daily-checkins.v1','k18os-theme'];
+
+  function cloudSnapshot() {
+    const snapshot = safeClone(state);
+    snapshot.__k18osLocalData = {};
+    for (const key of CLOUD_LOCAL_KEYS) {
+      try { const value = localStorage.getItem(key); if (value !== null) snapshot.__k18osLocalData[key] = value; } catch {}
+    }
+    return snapshot;
+  }
+
   function applyCloudState(remote) {
     if (!remote || typeof remote !== 'object') return false;
-    state = Core.normaliseState(remote, defaultState);
+    const incoming = safeClone(remote);
+    const localData = incoming.__k18osLocalData || {};
+    delete incoming.__k18osLocalData;
+    for (const key of CLOUD_LOCAL_KEYS) {
+      try { if (Object.prototype.hasOwnProperty.call(localData, key)) localStorage.setItem(key, localData[key]); } catch {}
+    }
+    state = Core.normaliseState(incoming, defaultState);
     selectedDomain = state.domains[0]?.id || '';
     visibleTeams = new Set(state.teams.map(team => team.id));
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
@@ -209,7 +226,7 @@
     if (cloudSyncBusy || !navigator.onLine) return;
     cloudSyncBusy = true;
     const revisionAtStart = localRevision;
-    const localSnapshot = safeClone(state);
+    const localSnapshot = cloudSnapshot();
     try {
       const remote = await readCloudState();
       if (revisionAtStart !== localRevision) {
@@ -247,7 +264,7 @@
     cloudSyncTimer = setTimeout(async () => {
       if (!navigator.onLine) { setCloudStatus('ذخیرهٔ محلی فعال', 'آفلاین هستی؛ همگام‌سازی پس از اتصال انجام می‌شود.'); return; }
       try {
-        await writeCloudState(safeClone(state), cloudEtag);
+        await writeCloudState(cloudSnapshot(), cloudEtag);
         setCloudStatus('همگام‌سازی فعال', 'آخرین تغییرات با فضای ابری خصوصی همگام شد.');
       } catch (error) {
         console.warn('K18OS: cloud write queued for retry.', error);
