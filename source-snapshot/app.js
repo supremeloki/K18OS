@@ -922,11 +922,11 @@
     const noteCount=state.notes.length+state.reviews.length;
     const put=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
     put('hubProjectCount',fa(state.projects.length));
-    put('hubDomainCount',fa(configured.length));
+    put('hubDomainCount',fa(state.domains.length));
     put('hubExamCount',fa(subjects.length));
     put('hubNoteCount',fa(noteCount));
     put('hubProjectsMeta',state.projects.length?`${fa(state.projects.length)} پروژه ثبت‌شده`:'هنوز پروژه‌ای ثبت نشده');
-    put('hubDomainsMeta',configured.length?`${fa(configured.length)} حوزه پیکربندی‌شده`:'هنوز حوزه‌ای ثبت نشده');
+    put('hubDomainsMeta',state.domains.length?`${fa(state.domains.length)} حوزه ثبت‌شده`:'هنوز حوزه‌ای ثبت نشده');
     put('hubExamMeta',subjects.length?`${fa(subjects.length)} درس · ${fa(logs.length)} جلسه مطالعه`:'هنوز درسی تعریف نشده');
     put('hubNotesMeta',noteCount?`${fa(noteCount)} یادداشت یا مرور`:'هنوز یادداشتی ثبت نشده');
   }
