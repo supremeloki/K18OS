@@ -187,16 +187,7 @@
     return true;
   }
 
-  function eventOccursOn(event, isoDate) {
-    if (!event || !event.date || isoDate < event.date) return false;
-    if (isoDate === event.date) return true;
-    if (event.repeat !== 'weekly' || (event.repeatUntil && isoDate > event.repeatUntil)) return false;
-    const start = Date.parse(event.date + 'T00:00:00Z');
-    const current = Date.parse(isoDate + 'T00:00:00Z');
-    if (!Number.isFinite(start) || !Number.isFinite(current)) return false;
-    const days = Math.round((current - start) / 86400000);
-    return days > 0 && days % 7 === 0;
-  }
+  const eventOccursOn = Core.eventOccursOn;
 
   function renderWeeklyAgenda(days) {
     let totalMinutes = 0;
