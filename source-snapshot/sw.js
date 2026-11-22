@@ -1,7 +1,7 @@
 'use strict';
-const CACHE_NAME = 'k18os-v5-3-1-apple-guideline-polish';
+const CACHE_NAME = 'k18os-v5-3-1-design-system';
 const APP_SHELL = [
-  './', './index.html', './styles.css', './orb-loader.js', './core.js', './charts.js', './app.js', './notifications.js', './settings.js',
+  './', './index.html', './styles.css', './design-system.css', './orb-loader.js', './core.js', './charts.js', './app.js', './notifications.js', './settings.js',
   './manifest.webmanifest', './icon.svg', './icon-192.webp', './icon-512.webp'
 ];
 self.addEventListener('install', event => {
