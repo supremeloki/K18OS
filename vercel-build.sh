@@ -13,6 +13,7 @@ test -s source-snapshot/sw.js
 mkdir -p public
 cp source-snapshot/index.html \
    source-snapshot/styles.css \
+   source-snapshot/orb-loader.js \
    source-snapshot/core.js \
    source-snapshot/charts.js \
    source-snapshot/app.js \
