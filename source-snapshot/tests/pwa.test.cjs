@@ -10,6 +10,7 @@ const orbLoader = read('orb-loader.js');
 const buildScript = read('../vercel-build.sh');
 const sw = read('sw.js');
 const manifest = JSON.parse(read('manifest.webmanifest'));
+const styles = read('styles.css');
 
 test('mobile navigation contains exactly five usable main destinations', () => {
   const mobileNav = html.match(/<nav class="mobile-nav"[\s\S]*?<\/nav>/)?.[0] || '';
@@ -75,6 +76,35 @@ test('weekly planner covers all 24 hours and renders a seven-day detail agenda',
   assert.match(html, /id="weekHours"/);
   assert.ok(app.includes("['weekly','هر هفته']"));
   assert.ok(app.includes('eventOccursOn(event, date)'));
+});
+
+
+test('weekly calendar uses one consistent 24-hour geometry for its grid and event positions', () => {
+  assert.ok(app.includes('const SLOT_HEIGHT = 44;'));
+  assert.ok(styles.includes('--week-hour:44px;'));
+  assert.ok(styles.includes('--week-hours:24;'));
+  assert.ok(styles.includes('height:calc(var(--week-hour)*var(--week-hours))'));
+  assert.ok(app.includes('WEEK_START_HOUR = 0'));
+  assert.ok(app.includes('WEEK_END_HOUR = 24'));
+});
+
+test('weekly calendar supports keyboard entry and external-link errors are attached to their fields', () => {
+  assert.match(app, /function handleCalendarKeyDown/);
+  assert.ok(app.includes('tabindex="0"'));
+  assert.match(app, /addEventListener\('keydown', handleCalendarKeyDown\)/);
+  assert.match(app, /aria-describedby/);
+  assert.match(app, /field-error/);
+  assert.match(styles, /\.field-error/);
+});
+
+test('all ten domain shortcuts reference existing SVG symbols', () => {
+  const navStart = html.indexOf('<div class="nav-domain-grid">');
+  const navEnd = html.indexOf('</div>', navStart);
+  const shortcuts = navStart >= 0 && navEnd > navStart ? html.slice(navStart, navEnd) : '';
+  const ids = new Set([...html.matchAll(/<symbol id="(i-[^"]+)"/g)].map(match => match[1]));
+  const icons = [...shortcuts.matchAll(/<use href="#(i-[^"]+)"/g)].map(match => match[1]);
+  assert.equal(icons.length, 10);
+  for (const icon of icons) assert.ok(ids.has(icon), 'missing SVG symbol: ' + icon);
 });
 
 test('initial splash uses the ThinkingOrbs Composing canvas and stays visible for at least ten seconds', () => {
