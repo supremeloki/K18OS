@@ -29,7 +29,7 @@ cp source-snapshot/index.html \
 # Verify the exact production artifact, not only the canonical source tree.
 test -s public/index.html
 test -s public/orb-loader.js
-grep -q 'K18OS V5.0.0' public/index.html
+grep -q 'K18OS V5.1.0' public/index.html
 grep -q 'id="appSplash"' public/index.html
 grep -q 'id="thinkingOrb"' public/index.html
 grep -q 'orb-loader.js' public/index.html
