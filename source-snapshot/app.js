@@ -335,7 +335,7 @@
   }
 
   async function readCloudState() {
-    const response = await fetch('/api/state', { method: 'GET', cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    const response = await fetch('/api/state', { method: 'GET', cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
     if (response.status === 404) return { state: null, etag: null };
     if (!response.ok) throw new Error('Cloud read failed: HTTP ' + response.status);
     const payload = await response.json();
