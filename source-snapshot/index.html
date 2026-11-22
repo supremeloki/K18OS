@@ -3,10 +3,17 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080d10"><meta name="color-scheme" content="dark"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="icon.svg"><meta name="description" content="K18OS — سیستم مدیریت شخصی و اجرایی؛ داشبورد، برنامه‌ریزی، پروژه‌ها و کنکور کارشناسی ارشد">
-<title>K18OS V4.6.1 — سیستم‌عامل شخصی</title>
+<title>K18OS V4.6.2 — سیستم‌عامل شخصی</title>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet"><script>try{document.documentElement.dataset.theme=localStorage.getItem("k18os-theme")||"turquoise"}catch(e){document.documentElement.dataset.theme="turquoise"}</script><link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<div class="app-splash" id="appSplash" role="status" aria-live="polite" aria-label="در حال آماده‌سازی K18OS">
+ <div class="splash-orb-wrap"><canvas id="thinkingOrb" width="600" height="600" aria-hidden="true"></canvas></div>
+ <div class="splash-brand"><span class="splash-brand-k">K18</span><span class="splash-brand-os">OS</span></div>
+ <div class="splash-kicker">PERSONAL OPERATING SYSTEM</div>
+ <p class="splash-caption">در حال آماده‌سازی فضای کاری</p>
+ <div class="splash-footer"><span>LOCAL-FIRST</span><span>VERSION 4.6.2</span></div>
+</div>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
 <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
@@ -44,7 +51,7 @@
  </nav>
  <div class="nav-spacer"></div>
  <div class="sidebar-rule"><div class="rule-kicker">اصل اجرایی</div><div class="rule-text">جراح، نه سامورایی.</div><div class="rule-meta"><span>NOW 03</span><span>NEXT 05</span><span>FOCUS</span></div></div>
- <div class="sidebar-foot">K18OS / نسخهٔ ۴.۶.۱</div>
+ <div class="sidebar-foot">K18OS / نسخهٔ ۴.۶.۲</div>
 </aside>
 <main class="main">
  <header class="topbar"><div class="crumb">K18OS <b>/</b> <span id="crumb">نمای کلی</span></div><div class="top-actions"><span class="local-state"><i class="dot"></i> <span id="storageStatus">ذخیره روی همین دستگاه</span></span><button type="button" class="icon-btn" id="searchBtn" aria-label="جست‌وجو"><svg><use href="#i-search"/></svg></button><button type="button" class="icon-btn" id="quickBtn" aria-label="ثبت سریع"><svg><use href="#i-plus"/></svg></button><div class="avatar"><img src="icon-192.webp" alt="نشان K18OS" width="34" height="34"></div></div></header>
@@ -257,6 +264,7 @@
 <div class="modal-backdrop" id="modal" aria-hidden="true"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalHelp"><div class="modal-head"><div><h2 id="modalTitle">ثبت مورد جدید</h2><p id="modalHelp" class="modal-help">فیلدهای موردنیاز را تکمیل کن و ذخیره را بزن.</p></div><button type="button" class="btn small ghost" id="closeModal">بستن</button></div><form id="entityForm"><div id="formFields" class="form-grid"></div><div class="modal-actions"><button type="submit" class="btn primary">ذخیره</button><button type="button" class="btn ghost" id="cancelModal">انصراف</button></div></form></div></div>
 <div class="search-backdrop" id="searchOverlay" hidden><section class="search-dialog" role="dialog" aria-modal="true" aria-labelledby="searchTitle"><div class="search-head"><h2 id="searchTitle">جست‌وجوی K18OS</h2><button type="button" class="btn small ghost" id="searchClose">بستن</button></div><input id="searchInput" type="search" autocomplete="off" placeholder="نام کار، پروژه، رویداد، یادداشت یا حوزه..." aria-label="جست‌وجو در همه اطلاعات"><div id="searchResults" class="search-results"></div></section></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="orb-loader.js" defer></script>
 <script src="core.js" defer></script><script src="charts.js" defer></script><script src="app.js" defer></script><script src="settings.js" defer></script>
 <noscript><div class="noscript-note">برای استفاده از K18OS، اجرای JavaScript را در مرورگر فعال کن.</div></noscript>
 </body></html>

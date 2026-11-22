@@ -31,3 +31,8 @@ npm run verify
 - Untouched generic domain templates and placeholder projects from earlier builds are removed during migration; user-edited domains and projects are retained.
 - Dashboard charts use local saved records only. No fake percentage, sample activity or fabricated progress is generated.
 - No artificial loading screen, skeleton placeholder or forced waiting animation is used.
+
+
+## Third-party visual component
+
+The initial boot screen uses a browser Canvas adaptation of the **Composing** geometry from [ThinkingOrbs](https://github.com/haplollc/ThinkingOrbs), by Haplo LLC, based on the original thinking-orbs designs and engine by Jakub Antalik. The reference repository is MIT-licensed; the required notices are preserved in `THIRD_PARTY_NOTICES.md`. The K18OS adaptation is local/offline-capable and does not load a remote GIF or Swift runtime.
