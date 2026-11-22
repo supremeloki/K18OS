@@ -178,6 +178,9 @@
       merged[key] = mergeRecords(preferred[key] || [], secondary[key] || []);
     }
     merged.exam = { ...(secondary.exam || {}), ...(preferred.exam || {}) };
+    for (const key of ['target','track','date','rank','notes']) {
+      if (!merged.exam[key] && secondary.exam?.[key]) merged.exam[key] = secondary.exam[key];
+    }
     merged.exam.subjects = mergeRecords(preferred.exam?.subjects || [], secondary.exam?.subjects || []);
     merged.exam.studyLogs = mergeRecords(preferred.exam?.studyLogs || [], secondary.exam?.studyLogs || []);
     const preferredLocal = preferred.__k18osLocalData || {};
