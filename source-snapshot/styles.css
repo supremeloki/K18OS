@@ -581,3 +581,15 @@ html,body{background:var(--bg);color:var(--text)}
  .modal{max-height:92dvh;padding:16px}
 }
 @media(prefers-reduced-motion:reduce){.view.active{animation:none}.hub-directory-card,.btn,.filter,.nav-domain-link{transition:none}}
+
+
+/* Splash edge tint is reversed: the center exactly matches the app canvas. */
+.app-splash{
+ background:radial-gradient(ellipse at 50% 43%,var(--bg) 0%,var(--bg) 52%,color-mix(in srgb,var(--accent) 5%,var(--bg)) 100%)!important;
+ color:var(--text)!important;
+}
+.app-splash::before{opacity:.035}
+.splash-orb-wrap::before{opacity:.035;filter:blur(58px)}
+.splash-brand-k{color:var(--text)}
+.splash-caption{color:var(--muted)}
+.splash-footer{color:var(--dim)}
