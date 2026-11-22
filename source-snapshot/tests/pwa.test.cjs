@@ -164,6 +164,15 @@ test('initial splash uses the ThinkingOrbs Composing canvas and stays visible fo
   assert.match(orbLoader, /Math\.max\(0, MIN_VISIBLE_MS - elapsed\)/);
 });
 
+test('Vercel cloud state API uses the supported Web Fetch export contract', () => {
+  const api = read('../api/state.js');
+  const rootPackage = JSON.parse(fs.readFileSync(path.resolve(root, '../package.json'), 'utf8'));
+  assert.equal(rootPackage.type, 'module');
+  assert.match(api, /export default\\s*\\{\\s*fetch:\\s*handler\\s*\\}/);
+  assert.doesNotMatch(api, /module\\.exports\\s*=/);
+  assert.match(api, /new Response\\(/);
+});
+
 test('workspace sync uses private cloud storage and preserves local-first writes', () => {
   assert.match(app, /async function syncCloudState\(\)/);
   assert.match(app, /function cloudSnapshot\(\)/);
