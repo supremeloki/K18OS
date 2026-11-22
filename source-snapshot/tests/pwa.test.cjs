@@ -153,7 +153,7 @@ test('initial splash uses the ThinkingOrbs Composing canvas and stays visible fo
   assert.ok(buildScript.includes("grep -q 'id=") && buildScript.includes("thinkingOrb"), 'production build must assert the orb canvas is shipped');
   assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 1800' public/orb-loader.js"));
 
-  assert.ok(sw.includes('v5-3-2-boot-recovery'));
+  assert.ok(sw.includes('v5-3-3-api-fetch'));
   assert.match(orbLoader, /MIN_VISIBLE_MS = 1800/);
   assert.match(orbLoader, /BOOT_TIMEOUT_MS = 12000/);
   assert.match(orbLoader, /splashRecovery/);
@@ -162,6 +162,15 @@ test('initial splash uses the ThinkingOrbs Composing canvas and stays visible fo
   assert.match(read('styles.css'), /\.splash-card/);
   assert.match(orbLoader, /performance\.now\(\) - splashStartedAt/);
   assert.match(orbLoader, /Math\.max\(0, MIN_VISIBLE_MS - elapsed\)/);
+});
+
+test('Vercel cloud state API uses the supported Web Fetch export contract', () => {
+  const api = read('../api/state.js');
+  const rootPackage = JSON.parse(fs.readFileSync(path.resolve(root, '../package.json'), 'utf8'));
+  assert.equal(rootPackage.type, 'module');
+  assert.ok(api.includes('export default { fetch: handler };'));
+  assert.ok(!api.includes('module.exports ='));
+  assert.ok(api.includes('new Response('));
 });
 
 test('workspace sync uses private cloud storage and preserves local-first writes', () => {

@@ -1,6 +1,6 @@
 {
   "name": "k18os-cloud-api",
-  "version": "5.3.2",
+  "version": "5.3.3",
   "private": true,
   "description": "Private cloud persistence API for K18OS PWA",
   "engines": {
@@ -11,5 +11,6 @@
   },
   "scripts": {
     "verify": "node --check api/state.js && (cd source-snapshot && npm run verify)"
-  }
+  },
+  "type": "module"
 }
