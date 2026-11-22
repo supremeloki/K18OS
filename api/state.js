@@ -72,7 +72,7 @@ module.exports = async function handler(request) {
       const blob = await put(STATE_PATH, JSON.stringify(payload.state), options);
       return json({ ok: true, etag: blob.etag }, 200, { ETag: blob.etag });
     } catch (error) {
-      if (error?.name === 'BlobPreconditionFailedError' || error?.status === 412 || error?.statusCode === 412) {
+      if (error?.name === 'BlobPreconditionFailedError' || error?.name === 'BlobAlreadyExistsError' || error?.status === 409 || error?.statusCode === 409 || error?.status === 412 || error?.statusCode === 412) {
         return json({ error: 'Workspace changed on another device; reload before writing' }, 409);
       }
       throw error;
