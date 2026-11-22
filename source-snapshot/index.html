@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080d10"><meta name="color-scheme" content="dark"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="icon.svg"><meta name="description" content="K18OS — سیستم مدیریت شخصی و اجرایی؛ داشبورد، برنامه‌ریزی، پروژه‌ها و کنکور کارشناسی ارشد">
-<title>K18OS V4.6 — سیستم‌عامل شخصی</title>
+<title>K18OS V4.6.1 — سیستم‌عامل شخصی</title>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet"><script>try{document.documentElement.dataset.theme=localStorage.getItem("k18os-theme")||"turquoise"}catch(e){document.documentElement.dataset.theme="turquoise"}</script><link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -21,6 +21,15 @@
 <symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v2h4v-2"/></symbol>
 <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 4h16l2 12h-6l-2 3h-4l-2-3H2L4 4Z"/><path d="M2 16h6l2 3h4l2-3h6"/></symbol>
 <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v18H6.5A2.5 2.5 0 0 0 4 22V4.5Z"/><path d="M4 18a2.5 2.5 0 0 1 2.5-2.5H20"/></symbol>
+<symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 9h6v6H9zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+<symbol id="i-graduation" viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5-10-5Z"/><path d="M6 11v5c3.5 2.5 8.5 2.5 12 0v-5M22 9v6"/></symbol>
+<symbol id="i-award" viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="m8.5 14-1 8 4.5-2.5 4.5 2.5-1-8M9.5 9l1.7 1.7L14.5 7.5"/></symbol>
+<symbol id="i-microscope" viewBox="0 0 24 24"><path d="m8 3 5 5M6 5l5-3 3 3-5 3-3-3ZM12 8l-3 3M14 11l3 3M8 13a6 6 0 0 0 10 4M5 21h15M13 17h5"/></symbol>
+<symbol id="i-heart-pulse" viewBox="0 0 24 24"><path d="M20.8 8.6c0 5.1-8.8 11-8.8 11s-8.8-5.9-8.8-11A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.5Z"/><path d="M3.5 12h4l2-3.2 3.1 6.1 2.1-3h5.8"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6.8M17.5 14a5.5 5.5 0 0 1 4 5.3"/></symbol>
+<symbol id="i-landmark" viewBox="0 0 24 24"><path d="m2 9 10-6 10 6H2ZM4 10v9M9 10v9M15 10v9M20 10v9M2 21h20M2 19h20"/></symbol>
+<symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 6h15a2 2 0 0 1 2 2v12H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3h13v4"/><path d="M21 11h-6a2 2 0 0 0 0 4h6M16 13h.01"/></symbol>
+<symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.1 5-4.9 2 2-4.9 5-2.1Z"/></symbol>
 </svg>
 <div class="app">
 <aside class="sidebar">
@@ -35,7 +44,7 @@
  </nav>
  <div class="nav-spacer"></div>
  <div class="sidebar-rule"><div class="rule-kicker">اصل اجرایی</div><div class="rule-text">جراح، نه سامورایی.</div><div class="rule-meta"><span>NOW 03</span><span>NEXT 05</span><span>FOCUS</span></div></div>
- <div class="sidebar-foot">K18OS / نسخهٔ ۴.۵.۱</div>
+ <div class="sidebar-foot">K18OS / نسخهٔ ۴.۶.۱</div>
 </aside>
 <main class="main">
  <header class="topbar"><div class="crumb">K18OS <b>/</b> <span id="crumb">نمای کلی</span></div><div class="top-actions"><span class="local-state"><i class="dot"></i> <span id="storageStatus">ذخیره روی همین دستگاه</span></span><button type="button" class="icon-btn" id="searchBtn" aria-label="جست‌وجو"><svg><use href="#i-search"/></svg></button><button type="button" class="icon-btn" id="quickBtn" aria-label="ثبت سریع"><svg><use href="#i-plus"/></svg></button><div class="avatar"><img src="icon-192.webp" alt="نشان K18OS" width="34" height="34"></div></div></header>
@@ -114,6 +123,7 @@
  </section>
  <section class="view" id="view-domains">
   <div class="heading"><div><div class="eyebrow">PERSONAL DOMAINS</div><h1>حوزه‌های شخصی</h1><p>فقط حوزه‌هایی که خودت ثبت می‌کنی در این فهرست و تحلیل‌ها دیده می‌شوند.</p></div><div class="heading-actions"><button type="button" class="btn ghost small" data-go="hub">هاب مرکزی</button><button type="button" class="btn primary" id="newDomain">افزودن حوزه</button></div></div>
+  <div class="domain-context" id="domainContext" hidden></div>
   <div class="area-layout"><div class="area-list" id="domainList"></div><div class="area-detail" id="domainDetail"></div></div>
  </section>
  <section class="view" id="view-calendar">
@@ -152,26 +162,65 @@
   <section class="panel exam-note-panel"><div class="panel-head"><div><div class="eyebrow">EXAM STRATEGY</div><h2>استراتژی و یادداشت‌های کنکور</h2></div></div><textarea id="examNotes" rows="3" placeholder="منابع اصلی، وضعیت ثبت‌نام، آزمون‌های آزمایشی و نکات مهم..."></textarea><button type="button" class="btn primary" id="saveExamNotes">ذخیره یادداشت‌ها</button></section>
  </section>
  <section class="view" id="view-hub">
-   <div class="heading hub-heading"><div><div class="eyebrow">SYSTEM DIRECTORY / K18OS</div><h1>هاب مرکزی</h1><p>ماژول‌ها بر اساس نقش‌شان دسته‌بندی شده‌اند؛ هر مسیر یک ورودی روشن دارد.</p></div><span class="hub-version">K18OS / MODULE DIRECTORY</span></div>
-   <div class="hub-summary">
-    <div class="hub-summary-item"><b id="hubProjectCount">۰</b><span>پروژه ثبت‌شده</span></div>
-    <div class="hub-summary-item"><b id="hubDomainCount">۰</b><span>حوزهٔ شخصی ثبت‌شده</span></div>
-    <div class="hub-summary-item"><b id="hubExamCount">۰</b><span>درس تعریف‌شده</span></div>
-    <div class="hub-summary-item"><b id="hubNoteCount">۰</b><span>یادداشت و مرور</span></div>
-   </div>
-   <section class="hub-section"><div class="hub-section-head"><span class="hub-section-index">01</span><div><h2>ساختار و مدیریت</h2><p>پروژه‌ها و معماری حوزه‌های شخصی</p></div></div>
-    <div class="hub-grid">
-     <button type="button" class="hub-card" data-go="projects"><span class="hub-card-top"><span class="hub-card-code">WORKSPACE / 01</span><i class="hub-arrow">↙</i></span><span class="hub-card-copy"><b>پروژه‌ها و سیستم‌ها</b><small>مدیریت پروژه‌های واقعی، وضعیت و اقدام بعدی</small></span><span class="hub-card-bottom"><small id="hubProjectsMeta">هنوز پروژه‌ای ثبت نشده</small></span></button>
-     <button type="button" class="hub-card" data-go="domains"><span class="hub-card-top"><span class="hub-card-code">LIFE AREAS / 02</span><i class="hub-arrow">↙</i></span><span class="hub-card-copy"><b>حوزه‌های شخصی</b><small>تعریف حوزه، اولویت و وضعیت؛ بدون مقدار پیش‌فرض ساختگی</small></span><span class="hub-card-bottom"><small id="hubDomainsMeta">هنوز حوزه‌ای ثبت نشده</small></span></button>
-    </div>
-   </section>
-   <section class="hub-section"><div class="hub-section-head"><span class="hub-section-index">02</span><div><h2>یادگیری و توسعه</h2><p>کنترل مسیر تحصیلی و آمادگی آزمون</p></div></div>
-    <div class="hub-grid hub-grid-single"><button type="button" class="hub-card" data-go="exam"><span class="hub-card-top"><span class="hub-card-code">GRADUATE EXAM / 03</span><i class="hub-arrow">↙</i></span><span class="hub-card-copy"><b>کنکور کارشناسی ارشد</b><small>هدف آزمون، درس‌ها، منابع و ثبت جلسات مطالعه</small></span><span class="hub-card-bottom"><small id="hubExamMeta">هنوز درسی تعریف نشده</small></span></button></div>
-   </section>
-   <section class="hub-section"><div class="hub-section-head"><span class="hub-section-index">03</span><div><h2>دانش و تصمیم</h2><p>حافظه کاری و بازبینی مسیر</p></div></div>
-    <div class="hub-grid hub-grid-single"><button type="button" class="hub-card" data-go="review"><span class="hub-card-top"><span class="hub-card-code">REVIEW & NOTES / 04</span><i class="hub-arrow">↙</i></span><span class="hub-card-copy"><b>مرور و یادداشت‌ها</b><small>مرور هفتگی، ثبت تصمیم و بازیابی یادداشت‌ها</small></span><span class="hub-card-bottom"><small id="hubNotesMeta">هنوز یادداشتی ثبت نشده</small></span></button></div>
-   </section>
-  </section>
+  <div class="heading hub-heading">
+   <div><div class="eyebrow">SYSTEM DIRECTORY / K18OS</div><h1>هاب مرکزی</h1><p>ده حوزهٔ اصلی برای مدیریت یکپارچهٔ کار، یادگیری و زندگی.</p></div>
+   <div class="heading-actions"><button type="button" class="btn ghost small" data-hub-all-domains><svg><use href="#i-layers"></use></svg> همهٔ حوزه‌ها</button><span class="hub-version">10 CORE DOMAINS</span></div>
+  </div>
+  <div class="hub-directory-grid" aria-label="ده حوزهٔ اصلی">
+
+  <button type="button" class="hub-card hub-directory-card" data-hub-category="technology" aria-label="ورود به حوزه هوش و فناوری">
+   <span class="hub-card-top"><span class="hub-card-code">01 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg><use href="#i-cpu"></use></svg></span></span>
+   <span class="hub-card-copy"><b>هوش و فناوری</b><small>فناوری‌های نو، سیستم‌های هوشمند و توسعهٔ فنی</small></span>
+   <span class="hub-card-bottom"><small data-hub-category-count="technology"></small><span class="hub-card-open">ورود <i aria-hidden="true">↙</i></span></span>
+  </button>
+  <button type="button" class="hub-card hub-directory-card" data-hub-category="career" aria-label="ورود به حوزه مسیر شغلی">
+   <span class="hub-card-top"><span class="hub-card-code">02 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg><use href="#i-briefcase"></use></svg></span></span>
+   <span class="hub-card-copy"><b>مسیر شغلی</b><small>کار، رشد حرفه‌ای، فرصت‌ها و شبکه‌سازی شغلی</small></span>
+   <span class="hub-card-bottom"><small data-hub-category-count="career"></small><span class="hub-card-open">ورود <i aria-hidden="true">↙</i></span></span>
+  </button>
+  <button type="button" class="hub-card hub-directory-card" data-hub-category="education" aria-label="ورود به حوزه دانشگاه و تحصیل">
+   <span class="hub-card-top"><span class="hub-card-code">03 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg><use href="#i-graduation"></use></svg></span></span>
+   <span class="hub-card-copy"><b>دانشگاه و تحصیل</b><small>درس‌ها، برنامهٔ آموزشی و مسیر دانشگاهی</small></span>
+   <span class="hub-card-bottom"><small data-hub-category-count="education"></small><span class="hub-card-open">ورود <i aria-hidden="true">↙</i></span></span>
+  </button>
+  <button type="button" class="hub-card hub-directory-card" data-hub-category="skills" aria-label="ورود به حوزه مهارت و رقابت">
+   <span class="hub-card-top"><span class="hub-card-code">04 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg><use href="#i-award"></use></svg></span></span>
+   <span class="hub-card-copy"><b>مهارت و رقابت</b><small>تمرین مهارت، مسابقه و سنجش توانایی</small></span>
+   <span class="hub-card-bottom"><small data-hub-category-count="skills"></small><span class="hub-card-open">ورود <i aria-hidden="true">↙</i></span></span>
+  </button>
+  <button type="button" class="hub-card hub-directory-card" data-hub-category="research" aria-label="ورود به حوزه پژوهش و توسعه علمی">
+   <span class="hub-card-top"><span class="hub-card-code">05 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg><use href="#i-microscope"></use></svg></span></span>
+   <span class="hub-card-copy"><b>پژوهش و توسعه علمی</b><small>تحقیق، مقاله، منابع و گواهی‌های علمی</small></span>
+   <span class="hub-card-bottom"><small data-hub-category-count="research"></small><span class="hub-card-open">ورود <i aria-hidden="true">↙</i></span></span>
+  </button>
+  <button type="button" class="hub-card hub-directory-card" data-hub-category="health" aria-label="ورود به حوزه سلامت و عملکرد">
+   <span class="hub-card-top"><span class="hub-card-code">06 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg><use href="#i-heart-pulse"></use></svg></span></span>
+   <span class="hub-card-copy"><b>سلامت و عملکرد</b><small>سلامت جسم و ذهن، تمرین و ریکاوری</small></span>
+   <span class="hub-card-bottom"><small data-hub-category-count="health"></small><span class="hub-card-open">ورود <i aria-hidden="true">↙</i></span></span>
+  </button>
+  <button type="button" class="hub-card hub-directory-card" data-hub-category="relationships" aria-label="ورود به حوزه روابط و ارتباطات">
+   <span class="hub-card-top"><span class="hub-card-code">07 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg><use href="#i-users"></use></svg></span></span>
+   <span class="hub-card-copy"><b>روابط و ارتباطات</b><small>روابط شخصی، خانواده و ارتباطات اجتماعی</small></span>
+   <span class="hub-card-bottom"><small data-hub-category-count="relationships"></small><span class="hub-card-open">ورود <i aria-hidden="true">↙</i></span></span>
+  </button>
+  <button type="button" class="hub-card hub-directory-card" data-hub-category="legal" aria-label="ورود به حوزه امور اداری و حقوقی">
+   <span class="hub-card-top"><span class="hub-card-code">08 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg><use href="#i-landmark"></use></svg></span></span>
+   <span class="hub-card-copy"><b>امور اداری و حقوقی</b><small>اسناد، مکاتبات، پرونده‌ها و پیگیری‌ها</small></span>
+   <span class="hub-card-bottom"><small data-hub-category-count="legal"></small><span class="hub-card-open">ورود <i aria-hidden="true">↙</i></span></span>
+  </button>
+  <button type="button" class="hub-card hub-directory-card" data-hub-category="finance" aria-label="ورود به حوزه مالی و دارایی">
+   <span class="hub-card-top"><span class="hub-card-code">09 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg><use href="#i-wallet"></use></svg></span></span>
+   <span class="hub-card-copy"><b>مالی و دارایی</b><small>درآمد، هزینه، بودجه و مدیریت دارایی</small></span>
+   <span class="hub-card-bottom"><small data-hub-category-count="finance"></small><span class="hub-card-open">ورود <i aria-hidden="true">↙</i></span></span>
+  </button>
+  <button type="button" class="hub-card hub-directory-card" data-hub-category="life" aria-label="ورود به حوزه زندگی و برنامه‌ریزی">
+   <span class="hub-card-top"><span class="hub-card-code">10 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg><use href="#i-compass"></use></svg></span></span>
+   <span class="hub-card-copy"><b>زندگی و برنامه‌ریزی</b><small>زندگی روزمره، تصمیم‌ها، هدف‌ها و تعادل</small></span>
+   <span class="hub-card-bottom"><small data-hub-category-count="life"></small><span class="hub-card-open">ورود <i aria-hidden="true">↙</i></span></span>
+  </button>
+  </div>
+  <div class="hub-directory-footer"><span>هر حوزه مستقل است؛ پروژه‌ها و ابزارها درون حوزهٔ مرتبط خودشان مدیریت می‌شوند.</span></div>
+ </section>
 <section class="view" id="view-review">
   <div class="heading"><div><div class="eyebrow">بازبینی سیستم / مرور هفتگی</div><h1>مرور و تصمیم‌ها</h1><p>مرور برای اصلاح مسیر است، نه تولید یک برنامه سنگین دیگر.</p></div><div class="heading-actions"><button type="button" class="btn ghost small" data-go="hub">هاب مرکزی</button><button type="button" class="btn primary" id="saveReview">ذخیره مرور</button></div></div>
   <div class="review-grid">
