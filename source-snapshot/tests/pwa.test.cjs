@@ -121,3 +121,14 @@ test('V4.6 domain create, edit and delete actions are wired', () => {
   assert.match(app, /data-edit-domain/);
   assert.match(app, /data-delete-domain/);
 });
+
+
+test('notification center exposes seven categories, check-in and settings', () => {
+  const engine = read('notifications.js');
+  for (const id of ['critical','reminders','daily','insights','progress','reviews','strategic']) assert.ok(engine.includes("id:'" + id + "'"));
+  for (const id of ['notificationCenter','notificationBell','notificationCategories','dailyCheckinTime','quietHoursEnabled','checkinForm']) assert.ok(html.includes('id="' + id + '"'));
+  assert.ok(sw.includes("'./notifications.js'"));
+  assert.ok(html.includes('src="notifications.js"'));
+  assert.match(engine, /deduplicationKey/);
+  assert.match(engine, /todayCheckin/);
+});
