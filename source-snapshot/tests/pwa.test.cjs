@@ -67,10 +67,27 @@ test('initial splash uses the ThinkingOrbs Composing canvas and stays visible fo
   assert.ok(buildScript.includes("grep -q 'id=") && buildScript.includes("thinkingOrb"), 'production build must assert the orb canvas is shipped');
   assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 10000' public/orb-loader.js"));
 
-  assert.ok(sw.includes('v5-1-0-notification-engine'));
-  assert.match(orbLoader, /MIN_VISIBLE_MS = 4000/);
+  assert.ok(sw.includes('v5-2-0-cloud-sync'));
+  assert.match(orbLoader, /MIN_VISIBLE_MS = 10000/);
   assert.match(orbLoader, /performance\.now\(\) - splashStartedAt/);
   assert.match(orbLoader, /Math\.max\(0, MIN_VISIBLE_MS - elapsed\)/);
+});
+
+test('workspace sync uses private cloud storage and preserves local-first writes', () => {
+  assert.match(app, /async function syncCloudState\(\)/);
+  assert.match(app, /function cloudSnapshot\(\)/);
+  assert.match(app, /CLOUD_LOCAL_KEYS/);
+  assert.match(app, /If-Match/);
+  assert.match(app, /If-None-Match/);
+  assert.match(app, /window.addEventListener\('online', syncCloudState\)/);
+  assert.match(app, /window.addEventListener\('focus', syncCloudState\)/);
+  assert.match(sw, /pathname\.startsWith\('\/api\/'\)/);
+  const api = read('../api/state.js');
+  assert.match(api, /access: 'private'/);
+  assert.match(api, /useCache: false/);
+  assert.match(api, /BlobPreconditionFailedError/);
+  assert.match(api, /MAX_BYTES/);
+  assert.match(html, /فضای ابری خصوصی K18OS/);
 });
 
 test('manifest is installable and uses subpath-safe relative URLs', () => {
