@@ -14,29 +14,11 @@
   const SLOT_HEIGHT = 52;
   const WEEK_HOURS = WEEK_END_HOUR - WEEK_START_HOUR;
 
-  const domainsSeed = [
-    {id:'career',name:'مسیر حرفه‌ای و شغل',desc:'مهارت، فرصت شغلی، رزومه، برند حرفه‌ای و شبکه‌سازی',scope:'هویت حرفه‌ای، درآمد، فرصت‌ها و رشد شغلی',status:'در حال برنامه‌ریزی',priority:'بالا',notes:'هدف‌ها، فرصت‌ها و اقدام‌های حرفه‌ای را با خروجی قابل‌اندازه‌گیری ثبت کن.'},
-    {id:'ai',name:'مهندسی هوش مصنوعی',desc:'یادگیری ماشین کاربردی، معماری، زیرساخت، عامل‌ها و تحقیق و توسعه',scope:'مهارت، معماری، پیاده‌سازی و انتشار محصول هوشمند',status:'در جریان',priority:'بالا',notes:'برای هر کار، مسئله، معیار ارزیابی و خروجی قابل‌تکرار مشخص کن.'},
-    {id:'products',name:'محصولات و کسب‌وکارها',desc:'محصول‌ها، پروژه‌ها، ایده‌ها و همکاری‌ها',scope:'محصول، مشتری، تیم، تحویل و عملیات',status:'در جریان',priority:'بالا',notes:'هر پروژه باید مسئله، کاربر، خروجی قابل‌تحویل و معیار موفقیت روشن داشته باشد.'},
-    {id:'education',name:'دانشگاه و پژوهش',desc:'درس‌ها، پژوهش، مقاله، کنفرانس و نقشه یادگیری',scope:'تحصیل، مبانی، مقاله، کنفرانس و گواهی',status:'در جریان',priority:'متوسط',notes:'وضعیت درس‌ها، منابع، مهلت‌ها و خروجی‌های پژوهشی را ثبت کن.'},
-    {id:'legal',name:'امور حقوقی و اداری',desc:'اسناد، مکاتبات، مهلت‌ها و پیگیری‌های اداری',scope:'ثبت مدارک، موعدها، مکاتبات و اقدامات رسمی',status:'قابل پیگیری',priority:'متوسط',notes:'هر اقدام را به سند، تاریخ، مرجع و مهلت مرتبط کن.'},
-    {id:'health',name:'سلامت و آمادگی جسمانی',desc:'فعالیت، تغذیه، خواب، ریکاوری و عادت‌های سلامت',scope:'سلامت عمومی، آمادگی، انرژی و پیگیری حرفه‌ای',status:'قابل برنامه‌ریزی',priority:'متوسط',notes:'عادت‌ها و فعالیت‌های سلامت را به‌شکل منظم و قابل‌اندازه‌گیری ثبت کن.'},
-    {id:'finance',name:'مالی و دارایی',desc:'درآمد، هزینه، تعهدات، پس‌انداز و تصمیم‌های مالی',scope:'جریان نقدی، بدهی، بودجه و دارایی',status:'نیازمند ساختار',priority:'متوسط',notes:'اطلاعات مالی را فقط با عدد و سند ثبت کن؛ تخمین را از واقعیت جدا نگه دار.'},
-    {id:'relationships',name:'روابط و خانواده',desc:'خانواده، دوستان، ارتباطات و مرزبندی‌ها',scope:'کیفیت ارتباط، گفت‌وگو، تعهد و زمان مشترک',status:'شخصی',priority:'متوسط',notes:'برای ارتباطات مهم، کیفیت تعامل و تصمیم‌های روشن را ثبت کن.'},
-    {id:'personal',name:'زندگی شخصی و ذهن',desc:'تصمیم‌ها، ارزش‌ها، عادت‌ها و تعادل فردی',scope:'جهت زندگی، آرامش، عادت‌ها و تصمیم‌های فردی',status:'در جریان',priority:'بالا',notes:'ساختار باید تصمیم‌گیری و اجرا را ساده‌تر کند.'},
-    {id:'network',name:'شبکه و حضور دیجیتال',desc:'GitHub، LinkedIn، X، Telegram، Portfolio و ارتباطات',scope:'اعتبار حرفه‌ای، انتشار، ارتباط و جامعه',status:'در حال توسعه',priority:'متوسط',notes:'هویت منسجم و خروجی قابل مشاهده؛ کیفیت پروژه‌ها مقدم بر تزئین پروفایل.'},
-    {id:'learning',name:'یادگیری و گواهی‌ها',desc:'دوره‌ها، مسیرهای تخصصی و مدارک حرفه‌ای',scope:'برنامه یادگیری، ارزیابی مهارت و شواهد توانمندی',status:'جاری',priority:'متوسط',notes:'مدرک باید خروجی و مهارت را اثبات کند، نه صرفاً تعداد گواهی‌ها را زیاد کند.'},
-    {id:'operations',name:'زندگی روزمره و عملیات',desc:'کارهای خانه، خرید، امور جاری، قرارها و نگهداری',scope:'کارهای کوچک، تکرارشونده و تعهدهای روزانه',status:'پشتیبان',priority:'پایین',notes:'کارهای ریز باید سریع ثبت و دسته‌ای انجام شوند تا تمرکز اصلی را نخورند.'}
-  ];
+  const domainsSeed = [];
+  const LEGACY_DOMAIN_SEEDS = new Map([{"id":"career","name":"مسیر حرفه‌ای و شغل","desc":"مهارت، فرصت شغلی، رزومه، برند حرفه‌ای و شبکه‌سازی","scope":"هویت حرفه‌ای، درآمد، فرصت‌ها و رشد شغلی","status":"در حال برنامه‌ریزی","priority":"بالا","notes":"هدف‌ها، فرصت‌ها و اقدام‌های حرفه‌ای را با خروجی قابل‌اندازه‌گیری ثبت کن."},{"id":"ai","name":"مهندسی هوش مصنوعی","desc":"یادگیری ماشین کاربردی، معماری، زیرساخت، عامل‌ها و تحقیق و توسعه","scope":"مهارت، معماری، پیاده‌سازی و انتشار محصول هوشمند","status":"در جریان","priority":"بالا","notes":"برای هر کار، مسئله، معیار ارزیابی و خروجی قابل‌تکرار مشخص کن."},{"id":"products","name":"محصولات و کسب‌وکارها","desc":"محصول‌ها، پروژه‌ها، ایده‌ها و همکاری‌ها","scope":"محصول، مشتری، تیم، تحویل و عملیات","status":"در جریان","priority":"بالا","notes":"هر پروژه باید مسئله، کاربر، خروجی قابل‌تحویل و معیار موفقیت روشن داشته باشد."},{"id":"education","name":"دانشگاه و پژوهش","desc":"درس‌ها، پژوهش، مقاله، کنفرانس و نقشه یادگیری","scope":"تحصیل، مبانی، مقاله، کنفرانس و گواهی","status":"در جریان","priority":"متوسط","notes":"وضعیت درس‌ها، منابع، مهلت‌ها و خروجی‌های پژوهشی را ثبت کن."},{"id":"legal","name":"امور حقوقی و اداری","desc":"اسناد، مکاتبات، مهلت‌ها و پیگیری‌های اداری","scope":"ثبت مدارک، موعدها، مکاتبات و اقدامات رسمی","status":"قابل پیگیری","priority":"متوسط","notes":"هر اقدام را به سند، تاریخ، مرجع و مهلت مرتبط کن."},{"id":"health","name":"سلامت و آمادگی جسمانی","desc":"فعالیت، تغذیه، خواب، ریکاوری و عادت‌های سلامت","scope":"سلامت عمومی، آمادگی، انرژی و پیگیری حرفه‌ای","status":"قابل برنامه‌ریزی","priority":"متوسط","notes":"عادت‌ها و فعالیت‌های سلامت را به‌شکل منظم و قابل‌اندازه‌گیری ثبت کن."},{"id":"finance","name":"مالی و دارایی","desc":"درآمد، هزینه، تعهدات، پس‌انداز و تصمیم‌های مالی","scope":"جریان نقدی، بدهی، بودجه و دارایی","status":"نیازمند ساختار","priority":"متوسط","notes":"اطلاعات مالی را فقط با عدد و سند ثبت کن؛ تخمین را از واقعیت جدا نگه دار."},{"id":"relationships","name":"روابط و خانواده","desc":"خانواده، دوستان، ارتباطات و مرزبندی‌ها","scope":"کیفیت ارتباط، گفت‌وگو، تعهد و زمان مشترک","status":"شخصی","priority":"متوسط","notes":"برای ارتباطات مهم، کیفیت تعامل و تصمیم‌های روشن را ثبت کن."},{"id":"personal","name":"زندگی شخصی و ذهن","desc":"تصمیم‌ها، ارزش‌ها، عادت‌ها و تعادل فردی","scope":"جهت زندگی، آرامش، عادت‌ها و تصمیم‌های فردی","status":"در جریان","priority":"بالا","notes":"ساختار باید تصمیم‌گیری و اجرا را ساده‌تر کند."},{"id":"network","name":"شبکه و حضور دیجیتال","desc":"GitHub، LinkedIn، X، Telegram، Portfolio و ارتباطات","scope":"اعتبار حرفه‌ای، انتشار، ارتباط و جامعه","status":"در حال توسعه","priority":"متوسط","notes":"هویت منسجم و خروجی قابل مشاهده؛ کیفیت پروژه‌ها مقدم بر تزئین پروفایل."},{"id":"learning","name":"یادگیری و گواهی‌ها","desc":"دوره‌ها، مسیرهای تخصصی و مدارک حرفه‌ای","scope":"برنامه یادگیری، ارزیابی مهارت و شواهد توانمندی","status":"جاری","priority":"متوسط","notes":"مدرک باید خروجی و مهارت را اثبات کند، نه صرفاً تعداد گواهی‌ها را زیاد کند."},{"id":"operations","name":"زندگی روزمره و عملیات","desc":"کارهای خانه، خرید، امور جاری، قرارها و نگهداری","scope":"کارهای کوچک، تکرارشونده و تعهدهای روزانه","status":"پشتیبان","priority":"پایین","notes":"کارهای ریز باید سریع ثبت و دسته‌ای انجام شوند تا تمرکز اصلی را نخورند."}].map(item => [item.id,item]));
 
-  const projectSeed = [
-    {id:'data-product',name:'سامانه تحلیل داده',kind:'محصول سازمانی',status:'active',area:'products',desc:'محصولی برای پردازش، تحلیل و ارائه بینش از داده‌های سازمانی.',stack:'Data Platform · Analytics · AI',next:'تعریف خروجی MVP و معیار پذیرش',updated:localISO()},
-    {id:'dev-tool',name:'ابزار هوشمند توسعه',kind:'ابزار توسعه‌دهنده',status:'active',area:'ai',desc:'ابزاری برای تحلیل ساختار نرم‌افزار و افزایش بهره‌وری توسعه.',stack:'Python · AI · Testing',next:'تعیین سنجه‌های ارزیابی و تست‌های قابل‌تکرار',updated:localISO()},
-    {id:'wellness-product',name:'محصول سلامت دیجیتال',kind:'محصول سلامت',status:'paused',area:'products',desc:'محصولی برای مدیریت اطلاعات و فعالیت‌های سلامت.',stack:'Data · UX · AI',next:'بازبینی دامنه و وضعیت داده‌ها',updated:localISO()},
-    {id:'tech-radar',name:'رادار فناوری',kind:'سامانه پایش',status:'idea',area:'ai',desc:'پایش انتشارها، ابزارها، پژوهش‌ها و روندهای فناوری.',stack:'Monitoring · Research · Automation',next:'تعریف منابع و اولویت‌های پایش',updated:localISO()},
-    {id:'k18',name:'K18OS',kind:'سیستم شخصی',status:'active',area:'personal',desc:'سیستم مرکزی برای مدیریت تصمیم‌ها، پروژه‌ها، حوزه‌های زندگی و اجرا.',stack:'Local-first · PWA · Data Architecture',next:'تکمیل تست نصب و پایداری موبایل',updated:localISO()},
-    {id:'recommender-research',name:'پژوهش سیستم توصیه‌گر',kind:'پژوهش',status:'idea',area:'education',desc:'ارزیابی روش‌های توصیه‌گر و مقایسه رویکردهای مختلف.',stack:'Python · Dataset · Evaluation',next:'صورت‌بندی پرسش پژوهش و پروتکل ارزیابی',updated:localISO()}
-  ];
+
+  const projectSeed = [];
 
   const DEFAULT_TEAMS = [
     {id:'work',name:'کار',color:'work'},
@@ -69,7 +51,23 @@
       if (!raw) return safeClone(defaultState);
       const parsed = JSON.parse(raw);
       const result = Core.normaliseState(parsed, defaultState);
-      if (migrated) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(result)); } catch (migrationError) { console.warn('K18OS: legacy data loaded but could not be migrated yet.', migrationError); } }
+      const beforeCleanup = JSON.stringify({projects:result.projects,domains:result.domains});
+      const demoProjectIds = new Set(['data-product','dev-tool','wellness-product','tech-radar','k18','recommender-research']);
+      result.projects = result.projects.filter(project => !demoProjectIds.has(project.id));
+      result.domains = result.domains.flatMap(domain => {
+        const seed = LEGACY_DOMAIN_SEEDS.get(domain.id);
+        if (!seed) return [domain];
+        const untouched = domain.name === seed.name && domain.desc === seed.desc && domain.scope === seed.scope &&
+          (domain.status || '') === seed.status && (domain.priority || '') === seed.priority && (domain.notes || '') === seed.notes;
+        if (untouched) return [];
+        const clean = {...domain};
+        if (clean.status === seed.status) clean.status = '';
+        if (clean.priority === seed.priority) clean.priority = '';
+        if (clean.notes === seed.notes) clean.notes = '';
+        return [clean];
+      });
+      const cleanupChanged = beforeCleanup !== JSON.stringify({projects:result.projects,domains:result.domains});
+      if (migrated || cleanupChanged) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(result)); } catch (migrationError) { console.warn('K18OS: legacy data loaded but could not be migrated yet.', migrationError); } }
       return result;
     } catch (error) {
       console.warn('K18OS: local data could not be read.', error);
@@ -199,18 +197,19 @@
     const inbox = open.filter(task => task.lane === 'inbox');
     const doneToday = state.tasks.filter(task => task.done && task.completedAt === today).length;
     const activeProjects = state.projects.filter(project => project.status === 'active');
-    const focus = Math.min(100, Math.round(doneToday / 3 * 100));
+    const focusBase = doneToday + nowTasks.length;
+    const focus = focusBase ? Math.min(100, Math.round(doneToday / focusBase * 100)) : null;
 
     $('#todayDate').textContent = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {weekday:'long', year:'numeric', month:'long', day:'numeric'}).format(new Date());
     $('#nowMetric').textContent = `${fa(nowTasks.length)}/۳`;
     $('#doneMetric').textContent = fa(doneToday);
     $('#inboxMetric').textContent = fa(inbox.length);
-    $('#focusPercent').textContent = `${fa(focus)}٪`;
-    $('#focusBar').style.width = `${focus}%`;
+    $('#focusPercent').textContent = focus === null ? '—' : `${fa(focus)}٪`;
+    $('#focusBar').style.width = `${focus || 0}%`;
     $('#statProjects').textContent = fa(activeProjects.length);
     $('#statTasks').textContent = fa(open.length);
-    $('#statDomains').textContent = fa(state.domains.filter(domain => domain.priority === 'بالا').length);
-    $('#statNotes').textContent = fa(state.notes.length + state.reviews.length + state.domains.filter(domain => String(domain.notes || '').trim()).length);
+    $('#statDomains').textContent = fa(state.domains.filter(domain => String(domain.status || '').trim() || String(domain.priority || '').trim() || String(domain.notes || '').trim()).length);
+    $('#statNotes').textContent = fa(state.notes.length + state.reviews.length);
     $('#homeNow').innerHTML = nowTasks.length ? nowTasks.map(taskCard).join('') : empty('هنوز اولویتی برای امروز انتخاب نشده', 'از میز اجرا حداکثر سه کار را به NOW منتقل کن.');
     $('#homeInbox').innerHTML = inbox.length ? inbox.slice(0,4).map(task => `<div class="inbox-item"><span>${escapeHTML(task.title)}</span><small>${escapeHTML(domainById(task.area)?.name || 'عمومی')}</small></div>`).join('') : empty('ورودی بررسی‌نشده‌ای نداری', 'ذهن آزادتر، تصمیم دقیق‌تر.');
     $('#inboxCount').textContent = `${fa(inbox.length)} مورد`;
@@ -223,32 +222,40 @@
     renderHomeAnalytics(today);
   }
 
-  function renderHomeAnalytics(today) {
-    const lanes = [
-      ['inbox','ورودی','inbox'],['now','NOW','now'],['next','NEXT','next'],
-      ['someday','SOMEDAY','someday'],['done','انجام‌شده','done']
-    ];
-    const total = Math.max(1, state.tasks.length);
-    $('#taskDistribution').innerHTML = lanes.map(([key,label,tone]) => {
-      const count = state.tasks.filter(t => key === 'done' ? t.done : !t.done && t.lane === key).length;
-      const pct = Math.round(count / total * 100);
-      return `<div class="distribution-row"><div class="distribution-label"><span><i class="tone-${tone}"></i>${label}</span><b>${fa(count)}</b></div><div class="distribution-track"><span class="tone-${tone}" style="width:${pct}%"></span></div><small>${fa(pct)}٪ از کل</small></div>`;
+  function renderDonut(target,segments,emptyMessage) {
+    const total=segments.reduce((sum,item)=>sum+item.value,0);
+    let cursor=0;
+    const active=segments.filter(item=>item.value>0);
+    const gradient=total ? `conic-gradient(${active.map(item=>{const start=cursor;cursor+=item.value/total*100;return `${item.color} ${start.toFixed(2)}% ${cursor.toFixed(2)}%`;}).join(', ')})` : 'var(--surface2)';
+    const legend=segments.map(item=>{
+      const pct=total?Math.round(item.value/total*100):null;
+      return `<div class="donut-legend-row"><span class="donut-legend-name"><i style="--legend-color:${item.color}"></i>${escapeHTML(item.label)}</span><b>${fa(item.value)}</b><small>${pct===null?'—':fa(pct)+'٪'}</small></div>`;
     }).join('');
-    const statuses = [['active','فعال'],['paused','متوقف'],['idea','ایده'],['done','تمام‌شده']];
-    const projectTotal = Math.max(1,state.projects.length);
-    $('#projectDistribution').innerHTML = statuses.map(([key,label]) => {
-      const count=state.projects.filter(p=>p.status===key).length, pct=Math.round(count/projectTotal*100);
-      return `<div class="project-status-row"><span>${label}</span><div class="distribution-track"><span style="width:${pct}%"></span></div><b>${fa(count)}</b></div>`;
-    }).join('') || empty('هنوز پروژه‌ای ثبت نشده');
-    const dueTasks=state.tasks.filter(t=>!t.done&&t.due&&t.due>=today).sort((a,b)=>a.due.localeCompare(b.due)).slice(0,4);
-    const upcomingEvents=state.events.filter(e=>e.date>=today).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)).slice(0,4);
-    const items=[
-      ...dueTasks.map(t=>({date:t.due,title:t.title,kind:'موعد کار'})),
-      ...upcomingEvents.map(e=>({date:e.date,title:e.title,kind:'رویداد'}))
-    ].sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5);
-    $('#upcomingAnalytics').innerHTML=items.length?items.map(x=>`<div class="upcoming-row"><span class="upcoming-date">${escapeHTML(jalaliDate(Core.fromISO(x.date)||new Date()))}</span><span class="upcoming-title">${escapeHTML(x.title)}</span><small>${x.kind}</small></div>`).join(''):empty('تعهد زمان‌دار پیش‌رو ثبت نشده','موعد کارها و رویدادها اینجا یکجا دیده می‌شوند.');
-    const high=state.domains.filter(d=>d.priority==='بالا');
-    $('#domainAnalytics').innerHTML=state.domains.slice().sort((a,b)=>({بالا:0,متوسط:1,پایین:2}[a.priority]??3)-({بالا:0,متوسط:1,پایین:2}[b.priority]??3)).slice(0,6).map(d=>`<div class="domain-priority-row"><span>${escapeHTML(d.name)}</span><i class="priority-dot ${d.priority==='بالا'?'high':d.priority==='متوسط'?'medium':'low'}"></i><small>${escapeHTML(d.priority||'تعریف‌نشده')}</small></div>`).join('');
+    const node=document.getElementById(target);
+    if(!node)return;
+    node.innerHTML=`<div class="donut-layout">
+      <div class="donut-ring ${total?'':'is-empty'}" style="background:${gradient}" role="img" aria-label="${total?'مجموع '+fa(total)+' مورد ثبت‌شده':'داده‌ای ثبت نشده'}">
+       <div class="donut-center"><b>${fa(total)}</b><small>مورد واقعی</small></div>
+      </div><div class="donut-legend">${legend}</div>
+     </div><p class="donut-footnote">${total?'محاسبه از داده‌های ذخیره‌شده روی همین دستگاه':escapeHTML(emptyMessage)}</p>`;
+  }
+
+  function renderHomeAnalytics(today) {
+    const lanes=[['inbox','ورودی','var(--chart-6)'],['now','NOW','var(--chart-1)'],['next','NEXT','var(--chart-2)'],['someday','SOMEDAY','var(--chart-4)'],['done','انجام‌شده','var(--chart-5)']];
+    renderDonut('taskDistribution',lanes.map(([key,label,color])=>({label,color,value:state.tasks.filter(task=>key==='done'?task.done:!task.done&&task.lane===key).length})),
+      'هنوز کاری ثبت نشده؛ نمودار بعد از ثبت اولین کار شکل می‌گیرد.');
+    const statuses=[['active','فعال','var(--chart-1)'],['paused','متوقف','var(--chart-3)'],['idea','ایده','var(--chart-2)'],['done','تمام‌شده','var(--chart-5)']];
+    renderDonut('projectDistribution',statuses.map(([key,label,color])=>({label,color,value:state.projects.filter(project=>project.status===key).length})),
+      'هنوز پروژه‌ای ثبت نشده؛ هیچ پروژه نمونه‌ای نمایش داده نمی‌شود.');
+    const dueTasks=state.tasks.filter(task=>!task.done&&task.due&&task.due>=today).sort((a,b)=>a.due.localeCompare(b.due)).slice(0,4);
+    const events=state.events.filter(event=>event.date>=today).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)).slice(0,4);
+    const upcoming=[...dueTasks.map(task=>({date:task.due,title:task.title,kind:'موعد کار'})),...events.map(event=>({date:event.date,title:event.title,kind:'رویداد'}))]
+      .sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5);
+    $('#upcomingAnalytics').innerHTML=upcoming.length?upcoming.map(item=>`<div class="upcoming-row"><span class="upcoming-date">${escapeHTML(jalaliDate(Core.fromISO(item.date)||new Date()))}</span><span class="upcoming-title">${escapeHTML(item.title)}</span><small>${item.kind}</small></div>`).join(''):empty('تعهد زمان‌دار ثبت نشده','موعدها پس از ثبت کار یا رویداد نمایش داده می‌شوند.');
+    const configured=state.domains.filter(domain=>String(domain.status||'').trim()||String(domain.priority||'').trim()||String(domain.notes||'').trim());
+    const order={بالا:0,متوسط:1,پایین:2};
+    configured.sort((a,b)=>(order[a.priority]??3)-(order[b.priority]??3));
+    $('#domainAnalytics').innerHTML=configured.length?configured.slice(0,6).map(domain=>`<div class="domain-priority-row"><span>${escapeHTML(domain.name)}</span><i class="priority-dot ${domain.priority==='بالا'?'high':domain.priority==='متوسط'?'medium':'low'}"></i><small>${escapeHTML(domain.priority||domain.status||'بدون اولویت')}</small></div>`).join(''):empty('حوزه‌ای پیکربندی نشده','حوزه‌ها فقط بعد از ثبت خودت وارد تحلیل می‌شوند.');
     renderHomeVisualizations(today);
   }
 
@@ -381,10 +388,16 @@
     const counts = state.domains.map(domain => ({
       domain,
       total: days.reduce((sum, date) => sum + (activityMap.get(localISO(date))?.byDomain?.[domain.id] || 0), 0)
-    }));
+    })).filter(item => item.total > 0);
     const priorityWeight = {بالا:0,متوسط:1,پایین:2};
     counts.sort((a,b) => b.total - a.total || (priorityWeight[a.domain.priority] ?? 3) - (priorityWeight[b.domain.priority] ?? 3));
     const rows = counts.slice(0,8);
+    if (!rows.length) {
+      matrixHeatmapModel = null;
+      $('#activityMatrixPlot').innerHTML = empty('هنوز فعالیت حوزه‌ای ثبت نشده');
+      $('#matrixStatus').textContent = 'داده‌ای برای نمایش وجود ندارد.';
+      return;
+    }
     const columnHeaders = days.map(date => {
       const day = Core.jalaliParts(date).day;
       const weekday = (date.getDay() + 1) % 7;
@@ -603,13 +616,21 @@
 
   function renderHomeVisualizations(today) {
     const activityMap = window.K18Charts.buildActivityMap(state.tasks, state.exam?.studyLogs || []);
-    heatmapCalendarModel = window.K18Charts.buildHeatmapCalendar(Core.fromISO(today) || new Date(), 182, activityMap);
-    if (!heatmapActiveDate || !Core.fromISO(heatmapActiveDate) || heatmapActiveDate < localISO(heatmapCalendarModel.start) || heatmapActiveDate > localISO(heatmapCalendarModel.end)) {
-      heatmapActiveDate = localISO(heatmapCalendarModel.end);
+    if (!activityMap.size) {
+      heatmapCalendarModel = null;
+      $('#heatmapLegend').innerHTML = '';
+      $('#activityHeatmapPlot').innerHTML = empty('هنوز فعالیتی ثبت نشده','پس از تکمیل کار یا ثبت مطالعه، این نمودار از داده واقعی ساخته می‌شود.');
+      $('#heatmapStatus').textContent = 'داده‌ای برای نمایش وجود ندارد.';
     }
-    $('#heatmapRangeLabel').textContent = `${fa(182)} روز اخیر`;
-    renderHeatmapLegend();
-    renderActivityHeatmap();
+    if (activityMap.size) {
+      heatmapCalendarModel = window.K18Charts.buildHeatmapCalendar(Core.fromISO(today) || new Date(), 182, activityMap);
+      if (!heatmapActiveDate || !Core.fromISO(heatmapActiveDate) || heatmapActiveDate < localISO(heatmapCalendarModel.start) || heatmapActiveDate > localISO(heatmapCalendarModel.end)) {
+        heatmapActiveDate = localISO(heatmapCalendarModel.end);
+      }
+      $('#heatmapRangeLabel').textContent = `${fa(182)} روز اخیر`;
+      renderHeatmapLegend();
+      renderActivityHeatmap();
+    }
     renderMatrixLegend();
     renderMatrixHeatmap(activityMap);
     sankeyFullModel = window.K18Charts.buildSankeyModel({domains:state.domains,tasks:state.tasks,projects:state.projects});
@@ -710,25 +731,29 @@
   }
 
   function renderDomains() {
-    const domain = domainById(selectedDomain) || state.domains[0];
-    if (!domain) return;
-    $('#domainList').innerHTML = state.domains.map(item => `<button type="button" class="area-select ${item.id === domain.id ? 'active' : ''}" data-domain="${escapeHTML(item.id)}"><span>${escapeHTML(item.name)}</span><span aria-hidden="true">›</span></button>`).join('');
-    $('#domainDetail').innerHTML = `
-      <div class="eyebrow">حوزه زندگی / ${escapeHTML(domain.id.toUpperCase())}</div><h2>${escapeHTML(domain.name)}</h2><p>${escapeHTML(domain.desc)}</p>
-      <div class="area-info"><div class="info-box"><small>دامنه مسئولیت</small><b>${escapeHTML(domain.scope)}</b></div>
-      <div class="info-box"><small>وضعیت فعلی</small><b>${escapeHTML(domain.status)}</b></div>
-      <div class="info-box"><small>اولویت</small><b>${escapeHTML(domain.priority)}</b></div>
-      <div class="info-box"><small>پروژه‌های مرتبط</small><b>${fa(state.projects.filter(project => project.area === domain.id).length)}</b></div></div>
-      <div class="domain-edit-grid"><div class="field"><label for="domainStatus">وضعیت فعلی</label><input id="domainStatus" value="${escapeHTML(domain.status || '')}" maxlength="90"></div>
-      <div class="field"><label for="domainPriority">اولویت</label><select id="domainPriority"><option ${domain.priority==='بالا'?'selected':''}>بالا</option><option ${domain.priority==='متوسط'?'selected':''}>متوسط</option><option ${domain.priority==='پایین'?'selected':''}>پایین</option></select></div></div>
-      <h3 class="section-title">یادداشت و زمینه این حوزه</h3><textarea class="notes" id="domainNotes" aria-label="یادداشت حوزه">${escapeHTML(domain.notes || '')}</textarea>
-      <div class="domain-save-row"><button class="btn primary small" id="saveDomain" type="button">ذخیره تغییرات حوزه</button></div>
-      <h3 class="section-title">پروژه‌های مرتبط</h3><div class="project-grid">${state.projects.filter(project => project.area === domain.id).map(projectCard).join('') || empty('پروژه‌ای متصل نیست')}</div>`;
-    $('#saveDomain').onclick = () => {
-      domain.notes = $('#domainNotes').value;
-      domain.status = $('#domainStatus').value.trim();
-      domain.priority = $('#domainPriority').value;
-      persist(); renderDomains(); renderHome(); toast('تغییرات حوزه ذخیره شد');
+    const domain=domainById(selectedDomain)||state.domains[0];
+    if(!domain){
+      $('#domainList').innerHTML=empty('هنوز حوزه‌ای ثبت نشده','اولین حوزه را بر اساس ساختار واقعی خودت اضافه کن.');
+      $('#domainDetail').innerHTML=`<div class="domain-empty"><div class="eyebrow">LIFE AREAS / EMPTY STATE</div><h2>معماری حوزه‌های شخصی</h2><p>هیچ حوزه، اولویت یا وضعیت نمونه‌ای از قبل ساخته نشده است.</p><button class="btn primary" type="button" data-add-domain>افزودن اولین حوزه</button></div>`;
+      return;
+    }
+    $('#domainList').innerHTML=state.domains.map(item=>`<button type="button" class="area-select ${item.id===domain.id?'active':''}" data-domain="${escapeHTML(item.id)}"><span>${escapeHTML(item.name)}</span><span aria-hidden="true">›</span></button>`).join('');
+    $('#domainDetail').innerHTML=`
+      <div class="eyebrow">PERSONAL DOMAIN</div><h2>${escapeHTML(domain.name)}</h2><p>${escapeHTML(domain.desc||'توضیحی ثبت نشده است.')}</p>
+      <div class="area-info"><div class="info-box"><small>دامنه مسئولیت</small><b>${escapeHTML(domain.scope||'ثبت نشده')}</b></div>
+      <div class="info-box"><small>وضعیت فعلی</small><b>${escapeHTML(domain.status||'ثبت نشده')}</b></div>
+      <div class="info-box"><small>اولویت</small><b>${escapeHTML(domain.priority||'تعیین نشده')}</b></div>
+      <div class="info-box"><small>پروژه‌های مرتبط</small><b>${fa(state.projects.filter(project=>project.area===domain.id).length)}</b></div></div>
+      <div class="domain-edit-grid"><div class="field"><label for="domainStatus">وضعیت فعلی</label><input id="domainStatus" value="${escapeHTML(domain.status||'')}" maxlength="90" placeholder="وضعیت واقعی"></div>
+      <div class="field"><label for="domainPriority">اولویت</label><select id="domainPriority"><option value="" ${!domain.priority?'selected':''}>تعیین نشده</option><option value="بالا" ${domain.priority==='بالا'?'selected':''}>بالا</option><option value="متوسط" ${domain.priority==='متوسط'?'selected':''}>متوسط</option><option value="پایین" ${domain.priority==='پایین'?'selected':''}>پایین</option></select></div></div>
+      <h3 class="section-title">یادداشت و زمینه</h3><textarea class="notes" id="domainNotes" placeholder="یادداشت شخصی این حوزه...">${escapeHTML(domain.notes||'')}</textarea>
+      <div class="domain-save-row"><button class="btn primary small" id="saveDomain" type="button">ذخیره تغییرات</button><button class="btn ghost small" type="button" data-edit-domain="${escapeHTML(domain.id)}">ویرایش عنوان و شرح</button><button class="btn danger small" type="button" data-delete-domain="${escapeHTML(domain.id)}">حذف حوزه</button></div>
+      <h3 class="section-title">پروژه‌های مرتبط</h3><div class="project-grid">${state.projects.filter(project=>project.area===domain.id).map(projectCard).join('')||empty('پروژه‌ای متصل نیست')}</div>`;
+    $('#saveDomain').onclick=()=>{
+      domain.notes=$('#domainNotes').value;
+      domain.status=$('#domainStatus').value.trim();
+      domain.priority=$('#domainPriority').value;
+      persist();renderDomains();renderHome();renderHub();toast('تغییرات حوزه ذخیره شد');
     };
   }
 
@@ -884,9 +909,25 @@
     $('#notesList').innerHTML = notes.length ? notes.map(note => `<article class="note-card"><div><h3>${escapeHTML(note.title)}</h3><p>${escapeHTML((note.content || '').slice(0,210))}${String(note.content || '').length > 210 ? '…' : ''}</p><small>${escapeHTML(domainById(note.area)?.name || 'بدون حوزه')} · ${escapeHTML(note.updatedLabel || note.createdLabel || '')}${note.tags ? ` · ${escapeHTML(note.tags)}` : ''}</small></div><div class="note-actions"><button type="button" class="mini-icon" data-edit-note="${escapeHTML(note.id)}">ویرایش</button><button type="button" class="mini-icon danger-link" data-delete-note="${escapeHTML(note.id)}">حذف</button></div></article>`).join('') : empty('یادداشتی پیدا نشد');
   }
 
+  function renderHub() {
+    const configured=state.domains.filter(domain=>String(domain.status||'').trim()||String(domain.priority||'').trim()||String(domain.notes||'').trim());
+    const subjects=state.exam?.subjects||[],logs=state.exam?.studyLogs||[];
+    const noteCount=state.notes.length+state.reviews.length;
+    const put=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+    put('hubProjectCount',fa(state.projects.length));
+    put('hubDomainCount',fa(configured.length));
+    put('hubExamCount',fa(subjects.length));
+    put('hubNoteCount',fa(noteCount));
+    put('hubProjectsMeta',state.projects.length?`${fa(state.projects.length)} پروژه ثبت‌شده`:'هنوز پروژه‌ای ثبت نشده');
+    put('hubDomainsMeta',configured.length?`${fa(configured.length)} حوزه پیکربندی‌شده`:'هنوز حوزه‌ای ثبت نشده');
+    put('hubExamMeta',subjects.length?`${fa(subjects.length)} درس · ${fa(logs.length)} جلسه مطالعه`:'هنوز درسی تعریف نشده');
+    put('hubNotesMeta',noteCount?`${fa(noteCount)} یادداشت یا مرور`:'هنوز یادداشتی ثبت نشده');
+  }
+
   function render() {
     if (activeView === 'home') renderHome();
     if (activeView === 'execution') renderTasks();
+    if (activeView === 'hub') renderHub();
     if (activeView === 'projects') renderProjects();
     if (activeView === 'domains') renderDomains();
     if (activeView === 'calendar') {
@@ -912,14 +953,15 @@
     formType = type;
     editId = id;
     modalReturnFocus = document.activeElement;
-    const list = type === 'task' ? state.tasks : type === 'project' ? state.projects : type === 'event' ? state.events : state.notes;
+    const list = type === 'task' ? state.tasks : type === 'project' ? state.projects : type === 'event' ? state.events : type === 'domain' ? state.domains : state.notes;
     const object = id ? list.find(item => item.id === id) : {};
     if (id && !object) { toast('مورد موردنظر پیدا نشد.', 'error'); return; }
     const isTask = type === 'task';
     const isProject = type === 'project';
     const isEvent = type === 'event';
     const isNote = type === 'note';
-    const headings = {task:id?'ویرایش کار':'ثبت کار یا ورودی',project:id?'ویرایش پروژه':'پروژه جدید',event:id?'ویرایش رویداد':'ثبت رویداد',note:id?'ویرایش یادداشت':'یادداشت جدید'};
+    const isDomain = type === 'domain';
+    const headings = {task:id?'ویرایش کار':'ثبت کار یا ورودی',project:id?'ویرایش پروژه':'پروژه جدید',event:id?'ویرایش رویداد':'ثبت رویداد',note:id?'ویرایش یادداشت':'یادداشت جدید',domain:id?'ویرایش حوزه':'حوزه جدید'};
     $('#modalTitle').textContent = headings[type] || 'ثبت مورد جدید';
     let html = '';
 
@@ -947,6 +989,13 @@
       html += `<div class="field full"><span class="field-label">تیم / حوزه</span><div class="team-pills">${pills}</div></div>`;
       html += field('مدت','duration',String(object.duration || 60),'select',[['15','۱۵ دقیقه'],['30','۳۰ دقیقه'],['45','۴۵ دقیقه'],['60','۱ ساعت'],['90','۱ ساعت و ۳۰ دقیقه'],['120','۲ ساعت'],['180','۳ ساعت'],['240','۴ ساعت'],['360','۶ ساعت']]);
       html += field('توضیح','description',object.description,'textarea',null,true);
+    } else if (isDomain) {
+      html += field('نام حوزه','name',object.name,'text',null,true,true);
+      html += field('شرح','desc',object.desc,'text',null,true);
+      html += field('دامنه مسئولیت','scope',object.scope,'text',null,true);
+      html += field('وضعیت فعلی','status',object.status,'text',null,true);
+      html += field('اولویت','priority',object.priority || '','select',[['','تعیین نشده'],['بالا','بالا'],['متوسط','متوسط'],['پایین','پایین']]);
+      html += field('یادداشت','notes',object.notes,'textarea',null,true);
     } else if (isNote) {
       html += field('عنوان یادداشت','title',object.title,'text',null,true,true);
       html += field('حوزه مرتبط','area',object.area || '','select',[['','بدون حوزه'],...state.domains.map(domain => [domain.id,domain.name])]);
@@ -958,6 +1007,7 @@
     if (id && isTask) html += `<div class="field full"><button type="button" class="btn danger" data-delete-task="${escapeHTML(id)}">حذف کار</button></div>`;
     if (id && isProject) html += `<div class="field full"><button type="button" class="btn danger" data-delete-project="${escapeHTML(id)}">حذف پروژه</button></div>`;
     if (id && isNote) html += `<div class="field full"><button type="button" class="btn danger" data-delete-note="${escapeHTML(id)}">حذف یادداشت</button></div>`;
+    if (id && isDomain) html += `<div class="field full"><button type="button" class="btn danger" data-delete-domain="${escapeHTML(id)}">حذف حوزه</button></div>`;
 
     $('#formFields').innerHTML = html;
     $('#modal').classList.add('open');
@@ -995,6 +1045,10 @@
       const existing = editId ? state.events.find(item => item.id === editId) : null;
       if (existing) Object.assign(existing, data, {updatedAt:now});
       else state.events.push({id:makeId('event'), ...data, createdAt:now});
+    } else if (formType === 'domain') {
+      const existing = editId ? state.domains.find(item => item.id === editId) : null;
+      if (existing) Object.assign(existing,data,{updatedAt:now});
+      else { const created={id:makeId('domain'),...data,createdAt:now}; state.domains.unshift(created); selectedDomain=created.id; }
     } else if (formType === 'note') {
       const existing = editId ? state.notes.find(item => item.id === editId) : null;
       if (existing) Object.assign(existing, data, {updatedAt:now, updatedLabel:jalaliDate(new Date())});
@@ -1007,10 +1061,11 @@
   }
 
   function deleteItem(type, id) {
-    const labels = {task:'کار',project:'پروژه',event:'رویداد',note:'یادداشت'};
+    const labels = {task:'کار',project:'پروژه',event:'رویداد',note:'یادداشت',domain:'حوزه'};
     if (!confirm(`این ${labels[type]} حذف شود؟`)) return;
-    const key = {task:'tasks',project:'projects',event:'events',note:'notes'}[type];
+    const key = {task:'tasks',project:'projects',event:'events',note:'notes',domain:'domains'}[type];
     state[key] = state[key].filter(item => item.id !== id);
+    if (type === 'domain') selectedDomain = state.domains[0]?.id || '';
     persist();
     if ($('#modal').classList.contains('open')) closeModal();
     render();
@@ -1173,6 +1228,7 @@
 
     ['newTask','newTask2','quickBtn'].forEach(id => { const element = $('#'+id); if (element) element.addEventListener('click', () => openModal('task')); });
     $('#newProject').addEventListener('click', () => openModal('project'));
+    $('#newDomain')?.addEventListener('click', () => openModal('domain'));
     $('#saveExamConfig').addEventListener('click', saveExamConfig);
     $('#addExamSubject').addEventListener('click', addExamSubject);
     $('#studyLogForm').addEventListener('submit', addStudyLog);
@@ -1272,6 +1328,12 @@
       if (editNote) { openModal('note',editNote.dataset.editNote); return; }
       const deleteNote = event.target.closest('[data-delete-note]');
       if (deleteNote) { deleteItem('note',deleteNote.dataset.deleteNote); return; }
+      const deleteDomain = event.target.closest('[data-delete-domain]');
+      if (deleteDomain) { deleteItem('domain',deleteDomain.dataset.deleteDomain); return; }
+      const editDomain = event.target.closest('[data-edit-domain]');
+      if (editDomain) { openModal('domain',editDomain.dataset.editDomain); return; }
+      const addDomain = event.target.closest('[data-add-domain]');
+      if (addDomain) { openModal('domain'); return; }
       const domainButton = event.target.closest('[data-domain]');
       if (domainButton) { selectedDomain = domainButton.dataset.domain; renderDomains(); return; }
       const dayButton = event.target.closest('[data-day]');
