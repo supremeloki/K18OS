@@ -463,6 +463,7 @@
       <div class="project-top"><div><h3>${escapeHTML(project.name)}</h3><p>${escapeHTML(project.kind || 'پروژه')}</p></div><span class="pill ${status[1]}">${status[0]}</span></div>
       <p class="project-description">${escapeHTML(project.desc || 'بدون توضیح')}</p>
       <div class="project-tags">${String(project.stack || '').split('·').filter(Boolean).slice(0,5).map(item => `<span class="tag">${escapeHTML(item.trim())}</span>`).join('')}</div>
+      <div class="resource-links project-resource-links">${[externalAnchor(project.repositoryUrl,'مخزن کد'),externalAnchor(project.demoUrl,'نسخهٔ اجرا'),externalAnchor(project.url,'وب‌سایت')].filter(Boolean).join('')}</div>
       <div class="project-foot"><span>حوزه: ${escapeHTML(domain?.name || 'تعریف‌نشده')}</span><span class="project-actions"><button class="link-btn" type="button" data-edit-project="${escapeHTML(project.id)}">ویرایش</button><button class="link-btn danger-link" type="button" data-delete-project="${escapeHTML(project.id)}">حذف</button></span></div>
       <div class="project-next">اقدام بعدی: ${escapeHTML(project.next || 'تعریف نشده')}</div>
     </article>`;
@@ -473,7 +474,8 @@
     return `<article class="task-row">
       <button class="check ${task.done ? 'done' : ''}" type="button" data-complete="${escapeHTML(task.id)}" aria-label="${task.done ? 'بازگرداندن کار به صف' : 'علامت‌زدن کار به‌عنوان انجام‌شده'}" aria-pressed="${String(task.done)}">${task.done ? '<svg><use href="#i-check"></use></svg>' : ''}</button>
       <div class="task-main"><div class="task-title ${task.done ? 'completed' : ''}">${escapeHTML(task.title)}</div>
-        <div class="task-meta"><span>${escapeHTML(domain?.name || 'بدون حوزه')}</span>${task.due ? `<span>موعد: ${escapeHTML(jalaliDate(Core.fromISO(task.due) || new Date()))}</span>` : ''}<span>${({inbox:'ورودی',now:'NOW',next:'NEXT',someday:'SOMEDAY',done:'انجام‌شده'})[task.lane] || 'ورودی'}</span>${task.priority ? `<span>اولویت: ${escapeHTML(task.priority)}</span>` : ''}</div>
+        <div class="task-meta"><span>${escapeHTML(domain?.name || 'بدون حوزه')}</span>${task.due ? `<span>موعد: ${escapeHTML(jalaliDate(Core.fromISO(task.due) || new Date()))}</span>` : ''}${task.time ? `<span>${escapeHTML(faDigits(task.time))}</span>` : ''}<span>${({inbox:'ورودی',now:'NOW',next:'NEXT',someday:'SOMEDAY',done:'انجام‌شده'})[task.lane] || 'ورودی'}</span>${task.priority ? `<span>اولویت: ${escapeHTML(task.priority)}</span>` : ''}</div>
+        ${externalAnchor(task.url,'بازکردن منبع')}
       </div>
       <div class="task-actions"><button class="mini-icon" type="button" data-edit-task="${escapeHTML(task.id)}" aria-label="ویرایش ${escapeHTML(task.title)}">ویرایش</button><button class="mini-icon danger-link" type="button" data-delete-task="${escapeHTML(task.id)}" aria-label="حذف ${escapeHTML(task.title)}">حذف</button></div>
     </article>`;
@@ -1214,8 +1216,13 @@
 
   function renderNotes(query = '') {
     const normalQuery = query.trim().toLocaleLowerCase('fa');
-    const notes = state.notes.filter(note => !normalQuery || `${note.title} ${note.content} ${note.tags || ''}`.toLocaleLowerCase('fa').includes(normalQuery));
-    $('#notesList').innerHTML = notes.length ? notes.map(note => `<article class="note-card"><div><h3>${escapeHTML(note.title)}</h3><p>${escapeHTML((note.content || '').slice(0,210))}${String(note.content || '').length > 210 ? '…' : ''}</p><small>${escapeHTML(domainById(note.area)?.name || 'بدون حوزه')} · ${escapeHTML(note.updatedLabel || note.createdLabel || '')}${note.tags ? ` · ${escapeHTML(note.tags)}` : ''}</small></div><div class="note-actions"><button type="button" class="mini-icon" data-edit-note="${escapeHTML(note.id)}">ویرایش</button><button type="button" class="mini-icon danger-link" data-delete-note="${escapeHTML(note.id)}">حذف</button></div></article>`).join('') : empty('یادداشتی پیدا نشد');
+    const notes = state.notes.filter(note => !normalQuery || `${note.title} ${note.content} ${note.tags || ''} ${note.url || ''} ${note.authors || ''}`.toLocaleLowerCase('fa').includes(normalQuery));
+    const labels = {note:'یادداشت',article:'مقاله',paper:'مقالهٔ علمی',book:'کتاب',course:'دوره',document:'سند'};
+    $('#notesList').innerHTML = notes.length ? notes.map(note => {
+      const typeLabel = labels[note.resourceType] || 'یادداشت';
+      const meta = [note.authors, note.year, domainById(note.area)?.name, note.tags, note.updatedLabel || note.createdLabel].filter(Boolean).map(escapeHTML).join(' · ');
+      return `<article class="note-card"><div class="note-card-content"><div class="note-card-heading"><h3>${escapeHTML(note.title)}</h3><span class="pill">${escapeHTML(typeLabel)}</span></div><p>${escapeHTML((note.content || '').slice(0,210))}${String(note.content || '').length > 210 ? '…' : ''}</p><small>${meta}</small><div class="resource-links">${externalAnchor(note.url,'بازکردن منبع اصلی')}</div></div><div class="note-actions"><button type="button" class="mini-icon" data-edit-note="${escapeHTML(note.id)}">ویرایش</button><button type="button" class="mini-icon danger-link" data-delete-note="${escapeHTML(note.id)}">حذف</button></div></article>`;
+    }).join('') : empty('منبع یا یادداشتی پیدا نشد');
   }
 
   function renderHub() {
