@@ -11,7 +11,6 @@ const orbLoader = read('orb-loader.js');
 const buildScript = read('../vercel-build.sh');
 const sw = read('sw.js');
 const manifest = JSON.parse(read('manifest.webmanifest'));
-const styles = read('styles.css');
 const designSystem = read('design-system.css');
 
 test('mobile navigation contains exactly five usable main destinations', () => {
@@ -110,6 +109,15 @@ test('all ten domain shortcuts reference existing SVG symbols', () => {
   for (const icon of icons) assert.ok(ids.has(icon), 'missing SVG symbol: ' + icon);
 });
 
+
+test('the dedicated design system stylesheet loads after the base stylesheet', () => {
+  const baseIndex = html.indexOf('href="styles.css"');
+  const designIndex = html.indexOf('href="design-system.css"');
+  assert.ok(baseIndex >= 0 && designIndex > baseIndex);
+  assert.ok(sw.includes("'./design-system.css'"));
+  assert.ok(buildScript.includes('source-snapshot/design-system.css'));
+  assert.ok(buildScript.includes('test -s public/design-system.css'));
+});
 
 test('the remaining app sections share solid surfaces, a consistent palette and accessible motion preferences', () => {
   for (const selector of ['.hub-directory-card{','.notification-dialog{','.exam-countdown{','.search-dialog{']) assert.ok(designSystem.includes(selector));
