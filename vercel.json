@@ -1,9 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "bash vercel-build.sh",
-  "buildCommand": "echo 'K18OS V4.6 static PWA output prepared'",
+  "installCommand": "npm install --no-audit --no-fund && bash vercel-build.sh",
+  "buildCommand": "echo 'K18OS V5.2.0 static PWA and private API prepared'",
   "outputDirectory": "public",
   "cleanUrls": false,
-  "trailingSlash": false
+  "trailingSlash": false,
+  "functions": {
+    "api/state.js": {
+      "maxDuration": 15
+    }
+  }
 }
