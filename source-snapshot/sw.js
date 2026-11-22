@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME = 'k18os-v5-2-0-cloud-sync';
+const CACHE_NAME = 'k18os-v5-3-0-ux-weekly-links';
 const APP_SHELL = [
   './', './index.html', './styles.css', './orb-loader.js', './core.js', './charts.js', './app.js', './notifications.js', './settings.js',
   './manifest.webmanifest', './icon.svg', './icon-192.webp', './icon-512.webp'
