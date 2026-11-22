@@ -20,7 +20,9 @@ test('mobile navigation contains exactly five usable main destinations', () => {
     assert.match(html, new RegExp(`id="view-${view}"`));
   }
   assert.match(app, /const valid = \[[^\]]*'hub'/);
-  const shortcuts = html.match(/<div class="nav-domain-grid">([\\s\\S]*?)<\\/div>/)?.[1] || '';
+  const navStart = html.indexOf('<div class="nav-domain-grid">');
+  const navEnd = html.indexOf('</div>', navStart);
+  const shortcuts = navStart >= 0 && navEnd > navStart ? html.slice(navStart, navEnd) : '';
   assert.equal((shortcuts.match(/data-hub-nav=/g) || []).length, 10);
 });
 
@@ -55,8 +57,8 @@ test('hub categories filter user-created domains without seeding sample records'
 test('project, task, domain, event and research records support safe external links', () => {
   for (const key of ['repositoryUrl','demoUrl','url']) assert.ok(app.includes(key));
   assert.match(app, /function safeExternalHref/);
-  assert.match(app, /parsed\\.protocol === 'https:' \\|\\| parsed\\.protocol === 'http:'/);
-  assert.match(app, /rel="noopener noreferrer"/);
+  assert.ok(app.includes("parsed.protocol === 'https:' || parsed.protocol === 'http:'"));
+  assert.ok(app.includes('rel="noopener noreferrer"'));
   assert.match(app, /resourceType/);
   assert.match(app, /authors/);
   assert.match(html, /مقاله‌ها، منابع و یادداشت‌ها/);
@@ -66,13 +68,13 @@ test('weekly planner covers all 24 hours and renders a seven-day detail agenda',
   assert.match(app, /const WEEK_START_HOUR = 0/);
   assert.match(app, /const WEEK_END_HOUR = 24/);
   assert.match(app, /function eventOccursOn/);
-  assert.match(app, /event\\.repeat !== 'weekly'/);
+  assert.ok(app.includes("event.repeat !== 'weekly'"));
   assert.match(app, /repeatUntil/);
   assert.match(app, /function renderWeeklyAgenda/);
   assert.match(html, /id="weekAgenda"/);
   assert.match(html, /id="weekHours"/);
-  assert.match(html, /value="weekly"/);
-  assert.match(app, /eventOccursOn\\(event, date\\)/);
+  assert.ok(app.includes("['weekly','هر هفته']"));
+  assert.ok(app.includes('eventOccursOn(event, date)'));
 });
 
 test('initial splash uses the ThinkingOrbs Composing canvas and stays visible for at least ten seconds', () => {
