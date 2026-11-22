@@ -29,4 +29,4 @@ jobs:
           test -f source-snapshot/index.html
           test -f source-snapshot/manifest.webmanifest
           test -f source-snapshot/sw.js
-          npm --prefix source-snapshot run verify
+          bash vercel-build.sh

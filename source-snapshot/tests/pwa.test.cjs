@@ -62,6 +62,11 @@ test('initial splash uses the ThinkingOrbs Composing canvas and stays visible fo
   assert.ok(app.includes('window.K18Splash?.finish()'));
   assert.ok(sw.includes('orb-loader.js'));
   assert.ok(buildScript.includes('source-snapshot/orb-loader.js'), 'production build must copy the orb loader');
+  assert.ok(buildScript.includes("test -s public/index.html"));
+  assert.ok(buildScript.includes("test -s public/orb-loader.js"));
+  assert.ok(buildScript.includes("grep -q 'id=\\"thinkingOrb\\"' public/index.html"));
+  assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 4000' public/orb-loader.js"));
+
   assert.ok(sw.includes('v5-0-0-composing-splash'));
   assert.match(orbLoader, /MIN_VISIBLE_MS = 4000/);
   assert.match(orbLoader, /performance\.now\(\) - splashStartedAt/);
