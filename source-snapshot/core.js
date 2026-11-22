@@ -1,0 +1,165 @@
+/* K18OS Core — dependency-free date, calendar and data helpers. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  root.K18Core = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+  const jalaliFormatter = new Intl.DateTimeFormat('en-u-ca-persian-nu-latn', {
+    year: 'numeric', month: 'numeric', day: 'numeric'
+  });
+
+  function localISO(date = new Date()) {
+    const d = date instanceof Date ? date : new Date(date);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function fromISO(value) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+    if (!match) return null;
+    const [, year, month, day] = match.map(Number);
+    const date = new Date(year, month - 1, day, 12, 0, 0, 0);
+    return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
+  }
+
+  function addDays(date, count) {
+    const result = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
+    result.setDate(result.getDate() + count);
+    return result;
+  }
+
+  function jalaliParts(date) {
+    const parts = Object.fromEntries(jalaliFormatter.formatToParts(date).map(p => [p.type, p.value]));
+    return { year: Number(parts.year), month: Number(parts.month), day: Number(parts.day) };
+  }
+
+  function jalaliMonthDays(anchor) {
+    const current = jalaliParts(anchor);
+    let first = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate(), 12);
+    for (let i = 0; i < 32; i++) {
+      const previous = addDays(first, -1);
+      const p = jalaliParts(previous);
+      if (p.year !== current.year || p.month !== current.month) break;
+      first = previous;
+    }
+    const days = [];
+    for (let i = 0; i < 32; i++) {
+      const date = addDays(first, i);
+      const p = jalaliParts(date);
+      if (p.year !== current.year || p.month !== current.month) break;
+      days.push({ date, iso: localISO(date), ...p });
+    }
+    return { year: current.year, month: current.month, first, days };
+  }
+
+  function saturdayWeek(anchor) {
+    const date = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate(), 12);
+    const offset = (date.getDay() + 1) % 7;
+    const first = addDays(date, -offset);
+    return Array.from({ length: 7 }, (_, index) => addDays(first, index));
+  }
+
+  function parseTime(value) {
+    const match = /^(\d{1,2}):(\d{2})$/.exec(String(value || ''));
+    if (!match) return 9 * 60;
+    const hour = Math.max(0, Math.min(23, Number(match[1])));
+    const minute = Math.max(0, Math.min(59, Number(match[2])));
+    return hour * 60 + minute;
+  }
+
+  function formatTime(minutes) {
+    const total = Math.max(0, Math.min(1439, Math.round(Number(minutes) || 0)));
+    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  }
+
+  function faDigits(value) {
+    return String(value ?? '').replace(/\d/g, digit => PERSIAN_DIGITS[Number(digit)]);
+  }
+
+  // Assigns side-by-side lanes to intersecting events; events outside the visible
+  // time range remain in the data model and are not silently discarded.
+  function layoutOverlappingEvents(events) {
+    const sorted = events.map(event => ({ ...event, _start: parseTime(event.time), _end: parseTime(event.time) + Math.max(15, Number(event.duration) || 60) }))
+      .sort((a, b) => a._start - b._start || a._end - b._end);
+    const result = [];
+    let cursor = 0;
+    while (cursor < sorted.length) {
+      const cluster = [sorted[cursor]];
+      let clusterEnd = sorted[cursor]._end;
+      let next = cursor + 1;
+      while (next < sorted.length && sorted[next]._start < clusterEnd) {
+        cluster.push(sorted[next]);
+        clusterEnd = Math.max(clusterEnd, sorted[next]._end);
+        next++;
+      }
+      const laneEnds = [];
+      for (const event of cluster) {
+        let lane = laneEnds.findIndex(end => end <= event._start);
+        if (lane === -1) lane = laneEnds.length;
+        laneEnds[lane] = event._end;
+        result.push({ ...event, lane, laneCount: 0 });
+      }
+      const count = Math.max(1, laneEnds.length);
+      for (let i = result.length - cluster.length; i < result.length; i++) result[i].laneCount = count;
+      cursor = next;
+    }
+    return result;
+  }
+
+  function normaliseTask(task) {
+    const requestedLane = ['inbox', 'now', 'next', 'someday', 'done'].includes(task.lane) ? task.lane : 'inbox';
+    const done = Boolean(task.done || requestedLane === 'done');
+    const lane = done ? 'done' : requestedLane;
+    return { ...task, id: String(task.id || ''), title: String(task.title || '').trim(), lane, done, completedAt: task.completedAt || task.completed || null };
+  }
+
+  function normaliseEvent(event, teams = []) {
+    const validTeam = teams.some(team => team.id === event.teamId);
+    const fallbackTeam = teams.find(team => team.id === 'personal')?.id || teams[0]?.id || 'personal';
+    const duration = Math.max(15, Math.min(720, Number(event.duration) || 60));
+    return {
+      ...event,
+      id: String(event.id || ''),
+      title: String(event.title || '').trim(),
+      date: fromISO(event.date) ? event.date : localISO(),
+      time: /^\d{2}:\d{2}$/.test(String(event.time || '')) && Number(event.time.slice(0, 2)) < 24 && Number(event.time.slice(3, 5)) < 60 ? event.time : '09:00',
+      duration,
+      teamId: validTeam ? event.teamId : fallbackTeam
+    };
+  }
+
+  function normaliseState(raw, defaults) {
+    const source = raw && typeof raw === 'object' ? raw : {};
+    const teams = Array.isArray(source.teams) && source.teams.length ? source.teams : defaults.teams.map(team => ({ ...team }));
+    const merged = { ...defaults, ...source, teams };
+    merged.tasks = (Array.isArray(source.tasks) ? source.tasks : []).map(normaliseTask).filter(task => task.title);
+    // Preserve every task while repairing imported queues to the execution limits.
+    let nowCount = 0;
+    let nextCount = 0;
+    for (const task of merged.tasks) {
+      if (task.done) continue;
+      if (task.lane === 'now') {
+        if (nowCount < 3) nowCount++;
+        else if (nextCount < 5) { task.lane = 'next'; nextCount++; }
+        else task.lane = 'someday';
+      } else if (task.lane === 'next') {
+        if (nextCount < 5) nextCount++;
+        else task.lane = 'someday';
+      }
+    }
+    merged.projects = Array.isArray(source.projects) ? source.projects : defaults.projects.map(project => ({ ...project }));
+    merged.domains = Array.isArray(source.domains) ? source.domains : defaults.domains.map(domain => ({ ...domain }));
+    merged.events = (Array.isArray(source.events) ? source.events : []).map(event => normaliseEvent(event, teams)).filter(event => event.title);
+    merged.reviews = Array.isArray(source.reviews) ? source.reviews : [];
+    merged.notes = Array.isArray(source.notes) ? source.notes : [];
+    return merged;
+  }
+
+  return {
+    localISO, fromISO, addDays, jalaliParts, jalaliMonthDays, saturdayWeek,
+    parseTime, formatTime, faDigits, layoutOverlappingEvents,
+    normaliseTask, normaliseEvent, normaliseState
+  };
+});
