@@ -2,12 +2,13 @@
 (() => {
   const $ = id => document.getElementById(id);
   const themes = ['turquoise','midnight','lime','light'];
-  function setTheme(theme) {
+  function setTheme(theme, announce = false) {
     if (!themes.includes(theme)) theme = 'turquoise';
     document.documentElement.dataset.theme = theme;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = theme === 'light' ? '#f3f7f7' : theme === 'midnight' ? '#090e16' : theme === 'lime' ? '#0b100d' : '#080d10';
     try { localStorage.setItem('k18os-theme', theme); } catch {}
+    if (announce) window.dispatchEvent(new Event('k18os:localdatachange'));
     const select = $('themeSelect');
     if (select) select.value = theme;
     document.querySelectorAll('[data-theme-choice]').forEach(btn => {
@@ -20,8 +21,8 @@
     let stored = 'turquoise';
     try { stored = localStorage.getItem('k18os-theme') || 'turquoise'; } catch {}
     setTheme(stored);
-    $('themeSelect')?.addEventListener('change', e => setTheme(e.target.value));
-    document.querySelectorAll('[data-theme-choice]').forEach(btn => btn.addEventListener('click', () => setTheme(btn.dataset.themeChoice)));
+    $('themeSelect')?.addEventListener('change', e => setTheme(e.target.value, true));
+    document.querySelectorAll('[data-theme-choice]').forEach(btn => btn.addEventListener('click', () => setTheme(btn.dataset.themeChoice, true)));
     $('enableNotifications')?.addEventListener('click', async () => {
       if (!('Notification' in window) || !window.isSecureContext) { $('notificationEngineStatus').textContent='اعلان مرورگر فقط روی HTTPS و در مرورگر سازگار فعال می‌شود.'; return; }
       const permission = await Notification.requestPermission();
