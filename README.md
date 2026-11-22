@@ -1,6 +1,6 @@
 # K18OS — Personal Operating System
 
-**Release:** 4.6.1 · Persian RTL · Mobile-first · Installable PWA
+**Release:** 5.1.0 · Persian RTL · Mobile-first · Installable PWA
 
 K18OS is a local-first personal operating system for daily execution, study, projects and life tracking.
 
@@ -9,23 +9,22 @@ K18OS is a local-first personal operating system for daily execution, study, pro
 - **اجرا:** inbox, NOW (maximum 3 active items), NEXT (maximum 5 active items), SOMEDAY and completed work.
 - **هاب:** projects, life domains, weekly review and the **کنکور کارشناسی ارشد** workspace.
 - **تقویم:** Jalali month/week views, events and task deadlines.
-- **تنظیمات:** theme selection, JSON backup/restore, PWA installation guidance and browser notification preferences.
+- **تنظیمات:** theme selection, JSON backup/restore, PWA installation guidance and seven independent notification categories.
+- **Notification Center:** critical, reminders, daily check-in, insights, progress, reviews and strategic alerts; with priorities, filters, read/resolved states and quiet hours.
 
 ## Android installation
 This is a real web PWA, not an APK or a standalone HTML file. After successful HTTPS deployment, open the site in Chrome on Android and choose **Install app** or **Add to Home screen**. The manifest and service worker are deployed beside the app with same-origin relative paths.
 
-## GitHub Pages deployment
-The GitHub Actions workflow restores the complete source from ordered, hash-verified repository chunks, runs the automated tests, reads the Pages configuration, builds the production folder and deploys it.
+## CI and deployment
 
-**One-time prerequisite:** a repository administrator must open **Settings → Pages → Build and deployment → Source** and select **GitHub Actions**. The workflow cannot create a Pages site itself because the Actions `GITHUB_TOKEN` does not have the required repository-administration permission. For a private repository, GitHub Pages is available only on Pro, Team or Enterprise plans; GitHub Free supports Pages for public repositories. See [GitHub Pages availability](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages).
-
-## Alternative hosting
-A `vercel.json` build configuration is included. It reconstructs the same verified source archive into a static PWA output folder, allowing deployment from this private repository through a connected Vercel account without making the GitHub source public.
+GitHub Actions verifies the canonical source and runs the automated test suite. Vercel builds and deploys the static PWA from the private repository on commits to `main`. A successful CI run alone is not proof of a successful production deployment; verify both CI and the Vercel deployment status.
 
 ## Data, privacy and notifications
 - Tasks, projects, events and settings are stored in this browser's local storage. They are not sent to this repository or a cloud database.
 - There is no account system, cloud sync, server database or server-side encryption in this release. Use Settings → JSON backup/restore to move data between devices.
-- Due-date checks and browser notifications work while the app is open and permission has been granted. True background push while the app is fully closed is **not implemented**; it requires a push service and backend.
+- The seven-category notification engine evaluates actual local task, calendar, study and review data while the app is open. Daily Check-in defaults to 20:30 and is configurable.
+- Browser notifications require explicit permission. True background push while the app is fully closed is **not implemented**; it requires a push service and backend.
+- Notification history, preferences and daily check-ins are stored locally in this browser.
 - A deployed static site may be publicly reachable even when its source repository is private. Do not enter highly sensitive information unless site access control has been configured.
 
 ## Verify locally
