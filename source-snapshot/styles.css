@@ -593,3 +593,32 @@ html,body{background:var(--bg);color:var(--text)}
 .splash-brand-k{color:var(--text)}
 .splash-caption{color:var(--muted)}
 .splash-footer{color:var(--dim)}
+
+
+/* V5.3.2 — contained splash, stronger wordmark, and recovery affordance. */
+.splash-card{
+  position:relative;z-index:1;width:min(90vw,420px);min-height:410px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:24px 24px 30px;border:1px solid color-mix(in srgb,var(--accent) 22%,#ffffff14);
+  border-radius:26px;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--surface) 96%,#ffffff 4%),color-mix(in srgb,var(--surface2) 92%,#000 8%));
+  box-shadow:0 24px 80px #0005,inset 0 1px #ffffff0b;
+}
+.splash-brand,.brand-name{
+  font-family:'Sora',ui-sans-serif,system-ui,sans-serif;
+  font-weight:700;letter-spacing:-.065em;font-variant-ligatures:none;
+}
+.splash-brand{font-size:clamp(38px,9vw,50px);line-height:1.08;letter-spacing:-.075em}
+.splash-brand-k{color:var(--text,#f3f8f8)}
+.splash-brand-os{color:var(--accent,#35d6c3)}
+.brand-name{font-size:21px;letter-spacing:-.07em}
+.splash-kicker{font-size:8px;letter-spacing:2.1px}
+.splash-caption{margin-top:18px}
+.splash-recovery{width:100%;margin-top:22px;padding:14px;border:1px solid color-mix(in srgb,var(--orange,#dca85b) 34%,var(--line));border-radius:13px;background:color-mix(in srgb,var(--orange,#dca85b) 8%,var(--surface));text-align:center}
+.splash-recovery[hidden]{display:none}
+.splash-recovery strong{font-size:12px;color:var(--text)}
+.splash-recovery p{margin:6px 0 12px;font-size:11px;color:var(--muted);line-height:1.8}
+.splash-recovery button{min-height:42px;padding:8px 18px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);color:var(--text);font:inherit;font-size:12px;font-weight:700}
+.app-splash.boot-stalled .splash-recovery{display:block}
+@media(max-width:380px){.splash-card{min-height:370px;padding:18px}.splash-orb-wrap{width:min(68vw,250px)}}
+@media(prefers-reduced-motion:reduce){.splash-card{box-shadow:none}}

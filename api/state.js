@@ -33,12 +33,15 @@ module.exports = async function handler(request) {
     if (origin && new URL(origin).host !== new URL(request.url).host) return json({ error: 'Cross-origin writes are not allowed' }, 403);
   }
 
+  let stage = 'module-load';
   try {
     const { get, put } = await import('@vercel/blob');
 
     if (request.method === 'GET') {
+      stage = 'blob-get';
       const blob = await get(STATE_PATH, { access: 'private', useCache: false });
       if (!blob) return json({ state: null }, 404);
+      stage = 'blob-stream';
       const raw = await new Response(blob.stream).text();
       let state;
       try { state = JSON.parse(raw); } catch { return json({ error: 'Stored workspace data is invalid' }, 500); }
@@ -46,6 +49,7 @@ module.exports = async function handler(request) {
       return json({ state }, 200, { ETag: blob.blob.etag });
     }
 
+    stage = 'request-body';
     const declaredSize = Number(request.headers.get('content-length') || 0);
     if (declaredSize > MAX_BYTES) return json({ error: 'Workspace payload is too large' }, 413);
     const raw = await request.text();
@@ -79,7 +83,7 @@ module.exports = async function handler(request) {
     }
   } catch (error) {
     if (error?.name === 'BlobNotFoundError' || error?.status === 404) return json({ state: null }, 404);
-    console.error('K18OS cloud state API error:', error);
+    console.error('K18OS cloud state API error at ' + stage + ':', error);
     return json({ error: 'Cloud storage is temporarily unavailable' }, 503);
   }
 };

@@ -18,9 +18,10 @@
   const LANES = 12, SEGS = 44, GHOSTS = 38, MID = (LANES - 1) / 2;
   const BASE_RADIUS = 1.1 * 0.85, DEPTH_RADIUS = 1.7 * 0.85;
   const REDUCED = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const MIN_VISIBLE_MS = 10000;
+  const MIN_VISIBLE_MS = 1800;
+  const BOOT_TIMEOUT_MS = 12000;
   const splashStartedAt = performance.now();
-  let raf = 0, startedAt = 0, finished = false, finishing = false, finishTimer = 0;
+  let raf = 0, startedAt = 0, finished = false, finishing = false, finishTimer = 0, bootTimer = 0;
   const fibonacci = (i, n) => {
     const golden = Math.PI * (3 - Math.sqrt(5));
     const y = 1 - (2 * (i + 0.5)) / n, radial = Math.sqrt(1 - y * y), angle = i * golden;
@@ -80,9 +81,18 @@
   document.addEventListener('visibilitychange',()=>document.hidden?stop():start());
   REDUCED?.addEventListener?.('change',start);
   start();
+  const retryButton = document.getElementById('splashRetry');
+  retryButton?.addEventListener('click', () => window.location.reload());
+  bootTimer = window.setTimeout(() => {
+    if (finished || finishing) return;
+    const recovery = document.getElementById('splashRecovery');
+    if (recovery) recovery.hidden = false;
+    splash.classList.add('boot-stalled');
+  }, BOOT_TIMEOUT_MS);
   window.K18Splash={finish(){
     if(finished || finishing) return;
     finishing = true;
+    window.clearTimeout(bootTimer);
     const elapsed = performance.now() - splashStartedAt;
     const remaining = Math.max(0, MIN_VISIBLE_MS - elapsed);
     finishTimer = window.setTimeout(() => {
