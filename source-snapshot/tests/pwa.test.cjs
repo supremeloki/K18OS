@@ -20,6 +20,8 @@ test('mobile navigation contains exactly five usable main destinations', () => {
     assert.match(html, new RegExp(`id="view-${view}"`));
   }
   assert.match(app, /const valid = \[[^\]]*'hub'/);
+  const shortcuts = html.match(/<div class="nav-domain-grid">([\\s\\S]*?)<\\/div>/)?.[1] || '';
+  assert.equal((shortcuts.match(/data-hub-nav=/g) || []).length, 10);
 });
 
 test('the central hub is a ten-category directory with no project names', () => {
@@ -49,6 +51,30 @@ test('hub categories filter user-created domains without seeding sample records'
 });
 
 
+
+test('project, task, domain, event and research records support safe external links', () => {
+  for (const key of ['repositoryUrl','demoUrl','url']) assert.ok(app.includes(key));
+  assert.match(app, /function safeExternalHref/);
+  assert.match(app, /parsed\\.protocol === 'https:' \\|\\| parsed\\.protocol === 'http:'/);
+  assert.match(app, /rel="noopener noreferrer"/);
+  assert.match(app, /resourceType/);
+  assert.match(app, /authors/);
+  assert.match(html, /مقاله‌ها، منابع و یادداشت‌ها/);
+});
+
+test('weekly planner covers all 24 hours and renders a seven-day detail agenda', () => {
+  assert.match(app, /const WEEK_START_HOUR = 0/);
+  assert.match(app, /const WEEK_END_HOUR = 24/);
+  assert.match(app, /function eventOccursOn/);
+  assert.match(app, /event\\.repeat !== 'weekly'/);
+  assert.match(app, /repeatUntil/);
+  assert.match(app, /function renderWeeklyAgenda/);
+  assert.match(html, /id="weekAgenda"/);
+  assert.match(html, /id="weekHours"/);
+  assert.match(html, /value="weekly"/);
+  assert.match(app, /eventOccursOn\\(event, date\\)/);
+});
+
 test('initial splash uses the ThinkingOrbs Composing canvas and stays visible for at least ten seconds', () => {
   assert.match(html, /id="appSplash"/);
   assert.match(html, /id="thinkingOrb"/);
@@ -67,7 +93,7 @@ test('initial splash uses the ThinkingOrbs Composing canvas and stays visible fo
   assert.ok(buildScript.includes("grep -q 'id=") && buildScript.includes("thinkingOrb"), 'production build must assert the orb canvas is shipped');
   assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 10000' public/orb-loader.js"));
 
-  assert.ok(sw.includes('v5-2-0-cloud-sync'));
+  assert.ok(sw.includes('v5-3-0-ux-weekly-links'));
   assert.match(orbLoader, /MIN_VISIBLE_MS = 10000/);
   assert.match(orbLoader, /performance\.now\(\) - splashStartedAt/);
   assert.match(orbLoader, /Math\.max\(0, MIN_VISIBLE_MS - elapsed\)/);
