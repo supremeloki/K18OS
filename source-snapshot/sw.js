@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME = 'k18os-v4-6-2-composing-splash';
+const CACHE_NAME = 'k18os-v5-0-0-composing-splash';
 const APP_SHELL = [
   './', './index.html', './styles.css', './orb-loader.js', './core.js', './charts.js', './app.js', './settings.js',
   './manifest.webmanifest', './icon.svg', './icon-192.webp', './icon-512.webp'

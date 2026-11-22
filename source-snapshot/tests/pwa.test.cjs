@@ -49,7 +49,7 @@ test('hub categories filter user-created domains without seeding sample records'
 });
 
 
-test('initial splash uses the ThinkingOrbs Composing canvas and closes after app boot', () => {
+test('initial splash uses the ThinkingOrbs Composing canvas and stays visible for at least four seconds', () => {
   assert.match(html, /id="appSplash"/);
   assert.match(html, /id="thinkingOrb"/);
   assert.match(html, /PERSONAL OPERATING SYSTEM/);
@@ -62,7 +62,10 @@ test('initial splash uses the ThinkingOrbs Composing canvas and closes after app
   assert.ok(app.includes('window.K18Splash?.finish()'));
   assert.ok(sw.includes('orb-loader.js'));
   assert.ok(buildScript.includes('source-snapshot/orb-loader.js'), 'production build must copy the orb loader');
-  assert.ok(sw.includes('v4-6-2-composing-splash'));
+  assert.ok(sw.includes('v5-0-0-composing-splash'));
+  assert.match(orbLoader, /MIN_VISIBLE_MS = 4000/);
+  assert.match(orbLoader, /performance\.now\(\) - splashStartedAt/);
+  assert.match(orbLoader, /Math\.max\(0, MIN_VISIBLE_MS - elapsed\)/);
 });
 
 test('manifest is installable and uses subpath-safe relative URLs', () => {

@@ -18,7 +18,9 @@
   const LANES = 12, SEGS = 44, GHOSTS = 38, MID = (LANES - 1) / 2;
   const BASE_RADIUS = 1.1 * 0.85, DEPTH_RADIUS = 1.7 * 0.85;
   const REDUCED = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-  let raf = 0, startedAt = 0, finished = false;
+  const MIN_VISIBLE_MS = 4000;
+  const splashStartedAt = performance.now();
+  let raf = 0, startedAt = 0, finished = false, finishing = false, finishTimer = 0;
   const fibonacci = (i, n) => {
     const golden = Math.PI * (3 - Math.sqrt(5));
     const y = 1 - (2 * (i + 0.5)) / n, radial = Math.sqrt(1 - y * y), angle = i * golden;
@@ -79,7 +81,16 @@
   REDUCED?.addEventListener?.('change',start);
   start();
   window.K18Splash={finish(){
-    if(finished)return; finished=true; stop(); splash.classList.add('is-leaving');
-    window.setTimeout(()=>splash.remove(),320);
+    if(finished || finishing) return;
+    finishing = true;
+    const elapsed = performance.now() - splashStartedAt;
+    const remaining = Math.max(0, MIN_VISIBLE_MS - elapsed);
+    finishTimer = window.setTimeout(() => {
+      if (finished) return;
+      finished = true;
+      stop();
+      splash.classList.add('is-leaving');
+      window.setTimeout(() => splash.remove(), 320);
+    }, remaining);
   }};
 })();
