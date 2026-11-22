@@ -24,3 +24,12 @@ cp source-snapshot/index.html \
    source-snapshot/icon-192.webp \
    source-snapshot/icon-512.webp \
    public/
+
+# Verify the exact production artifact, not only the canonical source tree.
+test -s public/index.html
+test -s public/orb-loader.js
+grep -q 'K18OS V5.0.0' public/index.html
+grep -q 'id="appSplash"' public/index.html
+grep -q 'id="thinkingOrb"' public/index.html
+grep -q 'orb-loader.js' public/index.html
+grep -q 'MIN_VISIBLE_MS = 4000' public/orb-loader.js
