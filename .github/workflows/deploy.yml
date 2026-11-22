@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Verify source and interactions
+    name: Verify canonical source and interactions
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -22,13 +22,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Restore complete source and run tests
+      - name: Verify canonical source
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p source
-          cat .deploy/chunks/part-*.b64 | base64 --decode | tar -xJ -C source
-          test -f source/index.html
-          test -f source/manifest.webmanifest
-          test -f source/sw.js
-          npm --prefix source run verify
+          test -f source-snapshot/index.html
+          test -f source-snapshot/manifest.webmanifest
+          test -f source-snapshot/sw.js
+          npm --prefix source-snapshot run verify
