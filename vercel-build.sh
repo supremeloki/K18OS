@@ -18,6 +18,7 @@ cp source-snapshot/index.html \
    source-snapshot/charts.js \
    source-snapshot/app.js \
    source-snapshot/settings.js \
+   source-snapshot/notifications.js \
    source-snapshot/manifest.webmanifest \
    source-snapshot/sw.js \
    source-snapshot/icon.svg \
