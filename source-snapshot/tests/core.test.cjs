@@ -48,3 +48,29 @@ test('invalid dates and task lanes are normalised safely', () => {
   assert.equal(Core.normaliseTask({ id: 'x', title: '  Task  ', lane: 'invalid' }).lane, 'inbox');
   assert.equal(Core.normaliseTask({ id: 'y', title: 'Done', lane: 'done' }).done, true);
 });
+
+
+test('weekly recurring events occur on exact seven-day intervals and respect their end date', () => {
+  const event = Core.normaliseEvent({
+    id: 'weekly-1', title: 'Study', date: '2026-11-07', time: '09:00',
+    duration: 90, repeat: 'weekly', repeatUntil: '2026-11-28'
+  }, [{id:'personal'}]);
+  assert.equal(event.repeat, 'weekly');
+  assert.equal(Core.eventOccursOn(event, '2026-11-07'), true);
+  assert.equal(Core.eventOccursOn(event, '2026-11-14'), true);
+  assert.equal(Core.eventOccursOn(event, '2026-11-21'), true);
+  assert.equal(Core.eventOccursOn(event, '2026-11-28'), true);
+  assert.equal(Core.eventOccursOn(event, '2026-11-15'), false);
+  assert.equal(Core.eventOccursOn(event, '2026-12-05'), false);
+});
+
+test('event normalisation rejects invalid recurrence end dates and non-weekly repeats', () => {
+  const team = [{id:'personal'}];
+  const invalidEnd = Core.normaliseEvent({id:'a',title:'A',date:'2026-11-07',repeat:'weekly',repeatUntil:'2026-02-30'},team);
+  assert.equal(invalidEnd.repeat,'weekly');
+  assert.equal(invalidEnd.repeatUntil,'');
+  const noRepeat = Core.normaliseEvent({id:'b',title:'B',date:'2026-11-07',repeat:'daily',repeatUntil:'2026-11-30'},team);
+  assert.equal(noRepeat.repeat,'none');
+  assert.equal(noRepeat.repeatUntil,'');
+  assert.equal(Core.eventOccursOn({date:'bad',repeat:'weekly'},'2026-11-14'),false);
+});
