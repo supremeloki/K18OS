@@ -4,7 +4,7 @@
   "private": true,
   "description": "Private cloud persistence API for K18OS PWA",
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "dependencies": {
     "@vercel/blob": "2.6.1"
