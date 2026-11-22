@@ -1,6 +1,6 @@
 # K18OS — Personal Operating System
 
-**Release:** 5.3.0 · Persian RTL · Mobile-first · Installable PWA
+**Release:** 5.3.1 · Persian RTL · Mobile-first · Installable PWA
 
 K18OS is a local-first personal operating system with private cross-device cloud sync for daily execution, study, projects and life tracking.
 
@@ -11,6 +11,7 @@ K18OS is a local-first personal operating system with private cross-device cloud
 - **تقویم:** 24-hour Jalali weekly planner, detailed seven-day agenda, recurring weekly events and task deadlines.
 - **تنظیمات:** theme selection, JSON backup/restore, PWA installation guidance and seven independent notification categories.
 - **پروژه‌ها و منابع:** links to repositories, demos, articles, papers, authors, publication year and abstracts.
+- **UX:** responsive web patterns informed by Apple HIG, readable Persian typography, keyboard access, and reduced-motion/transparency preferences.
 
 ## Android installation
 This is a real web PWA, not an APK or a standalone HTML file. After successful HTTPS deployment, open the site in Chrome on Android and choose **Install app** or **Add to Home screen**. The manifest and service worker are deployed beside the app with same-origin relative paths.
