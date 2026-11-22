@@ -8,5 +8,8 @@
   },
   "dependencies": {
     "@vercel/blob": "2.6.1"
+  },
+  "scripts": {
+    "verify": "node --check api/state.js && (cd source-snapshot && npm run verify)"
   }
 }
