@@ -110,6 +110,13 @@ test('all ten domain shortcuts reference existing SVG symbols', () => {
 });
 
 
+test('design system honors higher-contrast and reduced-motion preferences', () => {
+  assert.match(designSystem, /@media\(prefers-contrast:more\)/);
+  assert.match(designSystem, /@media\(prefers-reduced-motion:reduce\)/);
+  assert.match(designSystem, /@media\(prefers-reduced-transparency:reduce\)/);
+  assert.match(designSystem, /button:active/);
+});
+
 test('the dedicated design system stylesheet loads after the base stylesheet', () => {
   const baseIndex = html.indexOf('href="styles.css"');
   const designIndex = html.indexOf('href="design-system.css"');
