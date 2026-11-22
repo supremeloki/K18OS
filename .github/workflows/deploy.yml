@@ -1,30 +1,55 @@
-name: Deploy K18OS to GitHub Pages
+name: K18OS Verify and Deploy
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
+
 permissions:
   contents: read
-  pages: write
-  id-token: write
+
 concurrency:
-  group: pages
+  group: k18os-pages
   cancel-in-progress: true
+
 jobs:
+  verify:
+    name: Verify source and interactions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore and verify source
+        run: |
+          mkdir -p source
+          base64 --decode .deploy/archive.b64 | tar -xz -C source
+          npm --prefix source run verify
+
   deploy:
+    name: Deploy installable PWA
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-      - name: Upload site artifact
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/checkout@v4
+      - name: Prepare site files
+        run: |
+          mkdir -p source site
+          base64 --decode .deploy/archive.b64 | tar -xz -C source
+          cp source/index.html source/styles.css source/core.js source/charts.js source/app.js source/settings.js source/manifest.webmanifest source/sw.js source/icon.svg source/icon-192.webp source/icon-512.webp site/
+          touch site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
         with:
-          path: .
+          path: site
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
