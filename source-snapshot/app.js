@@ -14,6 +14,24 @@
   const SLOT_HEIGHT = 52;
   const WEEK_HOURS = WEEK_END_HOUR - WEEK_START_HOUR;
 
+  const HUB_CATEGORIES = [
+    {id:'technology',title:'هوش و فناوری',description:'فناوری‌های نو، سیستم‌های هوشمند و توسعهٔ فنی',icon:'i-cpu'},
+    {id:'career',title:'مسیر شغلی',description:'کار، رشد حرفه‌ای، فرصت‌ها و شبکه‌سازی شغلی',icon:'i-briefcase'},
+    {id:'education',title:'دانشگاه و تحصیل',description:'درس‌ها، برنامهٔ آموزشی و مسیر دانشگاهی',icon:'i-graduation'},
+    {id:'skills',title:'مهارت و رقابت',description:'تمرین مهارت، مسابقه و سنجش توانایی',icon:'i-award'},
+    {id:'research',title:'پژوهش و توسعه علمی',description:'تحقیق، مقاله، منابع و گواهی‌های علمی',icon:'i-microscope'},
+    {id:'health',title:'سلامت و عملکرد',description:'سلامت جسم و ذهن، تمرین و ریکاوری',icon:'i-heart-pulse'},
+    {id:'relationships',title:'روابط و ارتباطات',description:'روابط شخصی، خانواده و ارتباطات اجتماعی',icon:'i-users'},
+    {id:'legal',title:'امور اداری و حقوقی',description:'اسناد، مکاتبات، پرونده‌ها و پیگیری‌ها',icon:'i-landmark'},
+    {id:'finance',title:'مالی و دارایی',description:'درآمد، هزینه، بودجه و مدیریت دارایی',icon:'i-wallet'},
+    {id:'life',title:'زندگی و برنامه‌ریزی',description:'زندگی روزمره، تصمیم‌ها، هدف‌ها و تعادل',icon:'i-compass'}
+  ];
+  const LEGACY_DOMAIN_CATEGORIES = {
+    ai:'technology', products:'career', career:'career', education:'education',
+    learning:'skills', health:'health', relationships:'relationships', network:'relationships',
+    legal:'legal', finance:'finance', personal:'life', operations:'life'
+  };
+
   const domainsSeed = [];
   const LEGACY_DOMAIN_SEEDS = new Map([{"id":"career","name":"مسیر حرفه‌ای و شغل","desc":"مهارت، فرصت شغلی، رزومه، برند حرفه‌ای و شبکه‌سازی","scope":"هویت حرفه‌ای، درآمد، فرصت‌ها و رشد شغلی","status":"در حال برنامه‌ریزی","priority":"بالا","notes":"هدف‌ها، فرصت‌ها و اقدام‌های حرفه‌ای را با خروجی قابل‌اندازه‌گیری ثبت کن."},{"id":"ai","name":"مهندسی هوش مصنوعی","desc":"یادگیری ماشین کاربردی، معماری، زیرساخت، عامل‌ها و تحقیق و توسعه","scope":"مهارت، معماری، پیاده‌سازی و انتشار محصول هوشمند","status":"در جریان","priority":"بالا","notes":"برای هر کار، مسئله، معیار ارزیابی و خروجی قابل‌تکرار مشخص کن."},{"id":"products","name":"محصولات و کسب‌وکارها","desc":"محصول‌ها، پروژه‌ها، ایده‌ها و همکاری‌ها","scope":"محصول، مشتری، تیم، تحویل و عملیات","status":"در جریان","priority":"بالا","notes":"هر پروژه باید مسئله، کاربر، خروجی قابل‌تحویل و معیار موفقیت روشن داشته باشد."},{"id":"education","name":"دانشگاه و پژوهش","desc":"درس‌ها، پژوهش، مقاله، کنفرانس و نقشه یادگیری","scope":"تحصیل، مبانی، مقاله، کنفرانس و گواهی","status":"در جریان","priority":"متوسط","notes":"وضعیت درس‌ها، منابع، مهلت‌ها و خروجی‌های پژوهشی را ثبت کن."},{"id":"legal","name":"امور حقوقی و اداری","desc":"اسناد، مکاتبات، مهلت‌ها و پیگیری‌های اداری","scope":"ثبت مدارک، موعدها، مکاتبات و اقدامات رسمی","status":"قابل پیگیری","priority":"متوسط","notes":"هر اقدام را به سند، تاریخ، مرجع و مهلت مرتبط کن."},{"id":"health","name":"سلامت و آمادگی جسمانی","desc":"فعالیت، تغذیه، خواب، ریکاوری و عادت‌های سلامت","scope":"سلامت عمومی، آمادگی، انرژی و پیگیری حرفه‌ای","status":"قابل برنامه‌ریزی","priority":"متوسط","notes":"عادت‌ها و فعالیت‌های سلامت را به‌شکل منظم و قابل‌اندازه‌گیری ثبت کن."},{"id":"finance","name":"مالی و دارایی","desc":"درآمد، هزینه، تعهدات، پس‌انداز و تصمیم‌های مالی","scope":"جریان نقدی، بدهی، بودجه و دارایی","status":"نیازمند ساختار","priority":"متوسط","notes":"اطلاعات مالی را فقط با عدد و سند ثبت کن؛ تخمین را از واقعیت جدا نگه دار."},{"id":"relationships","name":"روابط و خانواده","desc":"خانواده، دوستان، ارتباطات و مرزبندی‌ها","scope":"کیفیت ارتباط، گفت‌وگو، تعهد و زمان مشترک","status":"شخصی","priority":"متوسط","notes":"برای ارتباطات مهم، کیفیت تعامل و تصمیم‌های روشن را ثبت کن."},{"id":"personal","name":"زندگی شخصی و ذهن","desc":"تصمیم‌ها، ارزش‌ها، عادت‌ها و تعادل فردی","scope":"جهت زندگی، آرامش، عادت‌ها و تصمیم‌های فردی","status":"در جریان","priority":"بالا","notes":"ساختار باید تصمیم‌گیری و اجرا را ساده‌تر کند."},{"id":"network","name":"شبکه و حضور دیجیتال","desc":"GitHub، LinkedIn، X، Telegram، Portfolio و ارتباطات","scope":"اعتبار حرفه‌ای، انتشار، ارتباط و جامعه","status":"در حال توسعه","priority":"متوسط","notes":"هویت منسجم و خروجی قابل مشاهده؛ کیفیت پروژه‌ها مقدم بر تزئین پروفایل."},{"id":"learning","name":"یادگیری و گواهی‌ها","desc":"دوره‌ها، مسیرهای تخصصی و مدارک حرفه‌ای","scope":"برنامه یادگیری، ارزیابی مهارت و شواهد توانمندی","status":"جاری","priority":"متوسط","notes":"مدرک باید خروجی و مهارت را اثبات کند، نه صرفاً تعداد گواهی‌ها را زیاد کند."},{"id":"operations","name":"زندگی روزمره و عملیات","desc":"کارهای خانه، خرید، امور جاری، قرارها و نگهداری","scope":"کارهای کوچک، تکرارشونده و تعهدهای روزانه","status":"پشتیبان","priority":"پایین","notes":"کارهای ریز باید سریع ثبت و دسته‌ای انجام شوند تا تمرکز اصلی را نخورند."}].map(item => [item.id,item]));
 
@@ -87,6 +105,7 @@
   let taskFilter = 'all';
   let projectFilter = 'all';
   let selectedDomain = state.domains[0]?.id || 'career';
+  let selectedHubCategory = '';
   let calDate = new Date();
   let selectedDay = localISO();
   let weekAnchor = new Date();
@@ -172,6 +191,11 @@
 
   function domainById(id) {
     return state.domains.find(domain => domain.id === id);
+  }
+
+  function domainCategoryFor(domain) {
+    if (HUB_CATEGORIES.some(category => category.id === domain?.category)) return domain.category;
+    return LEGACY_DOMAIN_CATEGORIES[domain?.id] || '';
   }
 
   function projectCard(project) {
@@ -738,15 +762,33 @@
   }
 
   function renderDomains() {
-    const domain=domainById(selectedDomain)||state.domains[0];
-    if(!domain){
-      $('#domainList').innerHTML=empty('هنوز حوزه‌ای ثبت نشده','اولین حوزه را بر اساس ساختار واقعی خودت اضافه کن.');
-      $('#domainDetail').innerHTML=`<div class="domain-empty"><div class="eyebrow">LIFE AREAS / EMPTY STATE</div><h2>معماری حوزه‌های شخصی</h2><p>هیچ حوزه، اولویت یا وضعیت نمونه‌ای از قبل ساخته نشده است.</p><button class="btn primary" type="button" data-add-domain>افزودن اولین حوزه</button></div>`;
+    const category = HUB_CATEGORIES.find(item => item.id === selectedHubCategory) || null;
+    const visibleDomains = category
+      ? state.domains.filter(item => domainCategoryFor(item) === category.id)
+      : state.domains;
+    const domain = visibleDomains.find(item => item.id === selectedDomain) || visibleDomains[0] || null;
+    selectedDomain = domain?.id || '';
+
+    const context = $('#domainContext');
+    if (context) {
+      context.hidden = false;
+      context.innerHTML = category
+        ? `<div class="domain-context-copy"><strong>${escapeHTML(category.title)}</strong><small>فقط حوزه‌هایی که در این دسته ثبت کرده‌ای نمایش داده می‌شوند.</small></div><button type="button" class="btn ghost small" data-domain-all>نمایش همهٔ حوزه‌ها</button>`
+        : `<div class="domain-context-copy"><strong>همهٔ حوزه‌های ثبت‌شده</strong><small>حوزه‌های دسته‌بندی‌شده و موارد قدیمیِ بدون دسته در این فهرست دیده می‌شوند.</small></div>`;
+    }
+
+    if (!domain) {
+      $('#domainList').innerHTML = empty(
+        category ? 'در این دسته هنوز حوزه‌ای ثبت نشده' : 'هنوز حوزه‌ای ثبت نشده',
+        category ? 'اولین حوزه را برای این بخش اضافه کن؛ هیچ مورد نمونه‌ای از قبل ساخته نشده است.' : 'اولین حوزه را بر اساس ساختار واقعی خودت اضافه کن.'
+      );
+      $('#domainDetail').innerHTML = `<div class="domain-empty"><div class="eyebrow">PERSONAL DOMAIN / EMPTY STATE</div><h2>${escapeHTML(category?.title || 'معماری حوزه‌های شخصی')}</h2><p>${category ? 'برای این بخش هنوز داده‌ای ثبت نشده است. با افزودن حوزه، اطلاعات واقعی خودت را اینجا نگه دار.' : 'هیچ حوزه‌ای از قبل به‌صورت نمونه ساخته نشده است.'}</p><button class="btn primary" type="button" data-add-domain>افزودن حوزه</button></div>`;
       return;
     }
-    $('#domainList').innerHTML=state.domains.map(item=>`<button type="button" class="area-select ${item.id===domain.id?'active':''}" data-domain="${escapeHTML(item.id)}"><span>${escapeHTML(item.name)}</span><span aria-hidden="true">›</span></button>`).join('');
-    $('#domainDetail').innerHTML=`
-      <div class="eyebrow">PERSONAL DOMAIN</div><h2>${escapeHTML(domain.name)}</h2><p>${escapeHTML(domain.desc||'توضیحی ثبت نشده است.')}</p>
+
+    $('#domainList').innerHTML = visibleDomains.map(item => `<button type="button" class="area-select ${item.id===domain.id?'active':''}" data-domain="${escapeHTML(item.id)}"><span>${escapeHTML(item.name)}</span><span aria-hidden="true">›</span></button>`).join('');
+    $('#domainDetail').innerHTML = `
+      <div class="eyebrow">${escapeHTML(category?.title || 'PERSONAL DOMAIN')}</div><h2>${escapeHTML(domain.name)}</h2><p>${escapeHTML(domain.desc||'توضیحی ثبت نشده است.')}</p>
       <div class="area-info"><div class="info-box"><small>دامنه مسئولیت</small><b>${escapeHTML(domain.scope||'ثبت نشده')}</b></div>
       <div class="info-box"><small>وضعیت فعلی</small><b>${escapeHTML(domain.status||'ثبت نشده')}</b></div>
       <div class="info-box"><small>اولویت</small><b>${escapeHTML(domain.priority||'تعیین نشده')}</b></div>
@@ -756,11 +798,11 @@
       <h3 class="section-title">یادداشت و زمینه</h3><textarea class="notes" id="domainNotes" placeholder="یادداشت شخصی این حوزه...">${escapeHTML(domain.notes||'')}</textarea>
       <div class="domain-save-row"><button class="btn primary small" id="saveDomain" type="button">ذخیره تغییرات</button><button class="btn ghost small" type="button" data-edit-domain="${escapeHTML(domain.id)}">ویرایش عنوان و شرح</button><button class="btn danger small" type="button" data-delete-domain="${escapeHTML(domain.id)}">حذف حوزه</button></div>
       <h3 class="section-title">پروژه‌های مرتبط</h3><div class="project-grid">${state.projects.filter(project=>project.area===domain.id).map(projectCard).join('')||empty('پروژه‌ای متصل نیست')}</div>`;
-    $('#saveDomain').onclick=()=>{
-      domain.notes=$('#domainNotes').value;
-      domain.status=$('#domainStatus').value.trim();
-      domain.priority=$('#domainPriority').value;
-      persist();renderDomains();renderHome();renderHub();toast('تغییرات حوزه ذخیره شد');
+    $('#saveDomain').onclick = () => {
+      domain.notes = $('#domainNotes').value;
+      domain.status = $('#domainStatus').value.trim();
+      domain.priority = $('#domainPriority').value;
+      persist(); renderDomains(); renderHome(); renderHub(); toast('تغییرات حوزه ذخیره شد');
     };
   }
 
@@ -917,18 +959,12 @@
   }
 
   function renderHub() {
-    const configured=state.domains.filter(domain=>String(domain.status||'').trim()||String(domain.priority||'').trim()||String(domain.notes||'').trim());
-    const subjects=state.exam?.subjects||[],logs=state.exam?.studyLogs||[];
-    const noteCount=state.notes.length+state.reviews.length;
-    const put=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
-    put('hubProjectCount',fa(state.projects.length));
-    put('hubDomainCount',fa(state.domains.length));
-    put('hubExamCount',fa(subjects.length));
-    put('hubNoteCount',fa(noteCount));
-    put('hubProjectsMeta',state.projects.length?`${fa(state.projects.length)} پروژه ثبت‌شده`:'هنوز پروژه‌ای ثبت نشده');
-    put('hubDomainsMeta',state.domains.length?`${fa(state.domains.length)} حوزه ثبت‌شده`:'هنوز حوزه‌ای ثبت نشده');
-    put('hubExamMeta',subjects.length?`${fa(subjects.length)} درس · ${fa(logs.length)} جلسه مطالعه`:'هنوز درسی تعریف نشده');
-    put('hubNotesMeta',noteCount?`${fa(noteCount)} یادداشت یا مرور`:'هنوز یادداشتی ثبت نشده');
+    HUB_CATEGORIES.forEach(category => {
+      const element = document.querySelector(`[data-hub-category-count="${category.id}"]`);
+      if (!element) return;
+      const count = state.domains.filter(domain => domainCategoryFor(domain) === category.id).length;
+      element.textContent = count ? `${fa(count)} حوزهٔ ثبت‌شده` : 'هنوز حوزه‌ای ثبت نشده';
+    });
   }
 
   function render() {
@@ -998,6 +1034,7 @@
       html += field('توضیح','description',object.description,'textarea',null,true);
     } else if (isDomain) {
       html += field('نام حوزه','name',object.name,'text',null,true,true);
+      html += field('جایگاه در هاب','category',object.category || domainCategoryFor(object) || (id ? '' : selectedHubCategory),'select',[['','بدون دسته‌بندی'],...HUB_CATEGORIES.map(category=>[category.id,category.title])],true);
       html += field('شرح','desc',object.desc,'text',null,true);
       html += field('دامنه مسئولیت','scope',object.scope,'text',null,true);
       html += field('وضعیت فعلی','status',object.status,'text',null,true);
@@ -1072,7 +1109,7 @@
     if (!confirm(`این ${labels[type]} حذف شود؟`)) return;
     const key = {task:'tasks',project:'projects',event:'events',note:'notes',domain:'domains'}[type];
     state[key] = state[key].filter(item => item.id !== id);
-    if (type === 'domain') selectedDomain = state.domains[0]?.id || '';
+    if (type === 'domain') selectedDomain = state.domains.find(domain => !selectedHubCategory || domainCategoryFor(domain) === selectedHubCategory)?.id || '';
     persist();
     if ($('#modal').classList.contains('open')) closeModal();
     render();
@@ -1291,6 +1328,20 @@
     $('#searchOverlay').addEventListener('click', event => { if (event.target.id === 'searchOverlay') closeSearch(); });
 
     document.body.addEventListener('click', event => {
+      const hubCategoryButton = event.target.closest('[data-hub-category]');
+      if (hubCategoryButton) {
+        selectedHubCategory = hubCategoryButton.dataset.hubCategory;
+        selectedDomain = state.domains.find(domain => domainCategoryFor(domain) === selectedHubCategory)?.id || '';
+        navigate('domains');
+        return;
+      }
+      const allDomainsButton = event.target.closest('[data-domain-all], [data-hub-all-domains]');
+      if (allDomainsButton) {
+        selectedHubCategory = '';
+        selectedDomain = state.domains[0]?.id || '';
+        navigate('domains');
+        return;
+      }
       const heatLegend = event.target.closest('[data-heat-legend]');
       if (heatLegend) { toast('این نمودار یک طیف تک‌رنگ دارد؛ برای حفظ معنای شدت، سری رنگی قابل‌حذف نیست.', 'info'); return; }
       const matrixLegend = event.target.closest('[data-matrix-legend]');
