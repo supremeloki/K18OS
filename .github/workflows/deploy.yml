@@ -5,11 +5,6 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
 concurrency:
   group: k18os-pages
   cancel-in-progress: true
@@ -18,6 +13,8 @@ jobs:
   verify:
     name: Verify source and interactions
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -36,9 +33,22 @@ jobs:
           test -f source/sw.js
           npm --prefix source run verify
 
+  configure:
+    name: Read existing Pages configuration
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
   deploy:
     name: Deploy Android-installable PWA
-    needs: verify
+    needs: [verify, configure]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -61,10 +71,6 @@ jobs:
           test -s site/index.html
           test -s site/manifest.webmanifest
           test -s site/sw.js
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
