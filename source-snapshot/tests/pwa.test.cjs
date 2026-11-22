@@ -53,13 +53,13 @@ test('initial splash uses the ThinkingOrbs Composing canvas and closes after app
   assert.match(html, /id="thinkingOrb"/);
   assert.match(html, /PERSONAL OPERATING SYSTEM/);
   assert.match(html, /در حال آماده‌سازی فضای کاری/);
-  assert.match(html, /orb-loader\\.js/);
+  assert.match(html, /orb-loader\.js/);
   assert.match(orbLoader, /LANES = 12/);
   assert.match(orbLoader, /SEGS = 44/);
   assert.match(orbLoader, /GHOSTS = 38/);
   assert.match(orbLoader, /prefers-reduced-motion/);
-  assert.match(app, /window\\.K18Splash\\?\\.finish\\(\\)/);
-  assert.match(sw, /orb-loader\\.js/);
+  assert.match(app, /window\.K18Splash\\?\.finish\\(\\)/);
+  assert.match(sw, /orb-loader\.js/);
   assert.match(sw, /v4-6-2-composing-splash/);
 });
 
