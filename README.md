@@ -1,8 +1,8 @@
 # K18OS — Personal Operating System
 
-**Release:** 5.1.0 · Persian RTL · Mobile-first · Installable PWA
+**Release:** 5.2.0 · Persian RTL · Mobile-first · Installable PWA
 
-K18OS is a local-first personal operating system for daily execution, study, projects and life tracking.
+K18OS is a local-first personal operating system with private cross-device cloud sync for daily execution, study, projects and life tracking.
 
 ## App structure
 - **خانه:** analytical dashboard, Jalali activity heatmap, workload/flow charts and task/project summaries.
@@ -20,8 +20,10 @@ This is a real web PWA, not an APK or a standalone HTML file. After successful H
 GitHub Actions verifies the canonical source and runs the automated test suite. Vercel builds and deploys the static PWA from the private repository on commits to `main`. A successful CI run alone is not proof of a successful production deployment; verify both CI and the Vercel deployment status.
 
 ## Data, privacy and notifications
-- Tasks, projects, events and settings are stored in this browser's local storage. They are not sent to this repository or a cloud database.
-- There is no account system, cloud sync, server database or server-side encryption in this release. Use Settings → JSON backup/restore to move data between devices.
+- Tasks, projects, events, reviews, notes, exam progress, notification history/preferences, daily check-ins and theme preferences are cached locally and synchronized through a private Vercel Blob store.
+- The production app is protected by Vercel SSO. Only an authenticated account with access to the private Vercel team can reach the app/API; anonymous API requests are redirected to the Vercel login wall.
+- Writes use ETag preconditions to detect concurrent changes. Local-first writes continue while offline and are retried on reconnect/focus. JSON backup/restore remains available as an independent backup path.
+- The server-side private Blob API enforces a 2 MiB payload cap and validates the workspace schema. Do not treat SSO as a substitute for a dedicated multi-user identity model; this deployment is intentionally single-owner.
 - The seven-category notification engine evaluates actual local task, calendar, study and review data while the app is open. Daily Check-in defaults to 20:30 and is configurable.
 - Browser notifications require explicit permission. True background push while the app is fully closed is **not implemented**; it requires a push service and backend.
 - Notification history, preferences and daily check-ins are stored locally in this browser.
