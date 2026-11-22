@@ -67,7 +67,7 @@ test('initial splash uses the ThinkingOrbs Composing canvas and stays visible fo
   assert.ok(buildScript.includes("grep -q 'id=") && buildScript.includes("thinkingOrb"), 'production build must assert the orb canvas is shipped');
   assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 4000' public/orb-loader.js"));
 
-  assert.ok(sw.includes('v5-0-0-composing-splash'));
+  assert.ok(sw.includes('v5-1-0-notification-engine'));
   assert.match(orbLoader, /MIN_VISIBLE_MS = 4000/);
   assert.match(orbLoader, /performance\.now\(\) - splashStartedAt/);
   assert.match(orbLoader, /Math\.max\(0, MIN_VISIBLE_MS - elapsed\)/);
