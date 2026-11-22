@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME = 'k18os-v4-5-1-1-mobile';
+const CACHE_NAME = 'k18os-v4-6-0-glass-hub';
 const APP_SHELL = [
   './', './index.html', './styles.css', './core.js', './charts.js', './app.js', './settings.js',
   './manifest.webmanifest', './icon.svg', './icon-192.webp', './icon-512.webp'
