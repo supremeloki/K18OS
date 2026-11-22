@@ -1,7 +1,7 @@
 'use strict';
-const CACHE_NAME = 'k18os-v5-0-0-composing-splash';
+const CACHE_NAME = 'k18os-v5-1-0-notification-engine';
 const APP_SHELL = [
-  './', './index.html', './styles.css', './orb-loader.js', './core.js', './charts.js', './app.js', './settings.js',
+  './', './index.html', './styles.css', './orb-loader.js', './core.js', './charts.js', './app.js', './notifications.js', './settings.js',
   './manifest.webmanifest', './icon.svg', './icon-192.webp', './icon-512.webp'
 ];
 self.addEventListener('install', event => {
