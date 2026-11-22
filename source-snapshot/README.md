@@ -28,18 +28,18 @@ npm run verify
 تست‌ها نحو JS، منطق تاریخ شمسی و تقویم، محدودیت صف‌ها، ناوبری موبایل، مسیرهای PWA، فایل‌های کش و نبود دادهٔ شخصی seed شده را بررسی می‌کنند.
 
 ## حریم خصوصی و محدودیت‌ها
-- داده‌های کاری در `localStorage` همان مرورگر/دستگاه ذخیره می‌شود؛ حساب کاربری، بک‌اند، همگام‌سازی ابری یا رمزنگاری سمت سرور در این نسخه وجود ندارد.
+- داده‌ها ابتدا در `localStorage` و سپس در Vercel Private Blob ذخیره می‌شوند. API فقط از طریق دامنهٔ محافظت‌شدهٔ SSO در دسترس است؛ برای انتقال دستی نیز JSON backup/restore باقی است.
 - موتور اعلان، رویدادهای واقعی کارها/تقویم/مطالعه/مرور را هنگام فعال‌بودن اپ ارزیابی می‌کند؛ Daily Check-in و بازبینی هفتگی نیز در زمان تنظیم‌شده بررسی می‌شوند.
 - اعلان سیستم فقط در صورت اعطای مجوز مرورگر ارسال می‌شود. Push واقعی در پس‌زمینه/وقتی برنامه کاملاً بسته است به سرویس Push و بک‌اند نیاز دارد و در این نسخه پیاده‌سازی نشده است.
-- اعلان‌ها و چک‌این‌ها در localStorage همین مرورگر ذخیره می‌شوند؛ اطلاعات حساس وارد نکن.
+- اعلان‌ها و چک‌این‌ها محلی cache می‌شوند و همراه snapshot به فضای ابری خصوصی منتقل می‌شوند؛ به‌دلیل single-owner بودن این نسخه، حساب دیگری در مدل داده تعریف نشده است.
 - برای انتقال اطلاعات بین دستگاه‌ها از Settings → خروجی/بازیابی JSON استفاده کن.
 
 
-## Data integrity in V5.1.0
+## Data integrity in V5.2.0
 - New workspaces start without sample projects, personal domains, tasks, events, notes or study sessions.
 - Untouched generic domain templates and placeholder projects from earlier builds are removed during migration; user-edited domains and projects are retained.
 - Dashboard charts use local saved records only. No fake percentage, sample activity or fabricated progress is generated.
-- The initial Composing splash is a deliberate branded intro, with a four-second minimum display time; it is not a fake progress indicator.
+- The initial Composing splash is a deliberate branded intro, with a ten-second minimum display time; it is not a fake progress indicator.
 
 
 ## Third-party visual component
