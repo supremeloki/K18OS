@@ -21,10 +21,16 @@ test('mobile navigation contains exactly five usable main destinations', () => {
 });
 
 test('the main hub links to projects, life domains, graduate exam, and reviews', () => {
-  const hub = html.match(/<section class="view" id="view-hub">[\s\S]*?<\/section>/)?.[0] || '';
+  const hubStart = html.indexOf('<section class="view" id="view-hub">');
+  const nextView = html.indexOf('<section class="view" id="view-review">', hubStart);
+  const hub = hubStart >= 0 && nextView > hubStart ? html.slice(hubStart, nextView) : '';
+  assert.ok(hub, 'central hub section should exist');
   for (const target of ['projects', 'domains', 'exam', 'review']) {
     assert.match(hub, new RegExp(`data-(?:go|view)="${target}"`));
   }
+  assert.equal((hub.match(/class="hub-section"/g) || []).length, 3);
+  assert.match(hub, /hubProjectCount/);
+  assert.match(hub, /hubNotesMeta/);
   assert.match(html, /اتاق فرمان کنکور کارشناسی ارشد/);
 });
 
@@ -52,4 +58,27 @@ test('application is local-first and sensitive profile seed text is not shipped'
   for (const term of ['کوروش','بیمه بیکاری','پرونده اختلاف کار','نازنین']) {
     assert.ok(!app.includes(term) && !html.includes(term), `unexpected private seed term: ${term}`);
   }
+});
+
+test('V4.6 starts without seeded projects or life areas', () => {
+  assert.match(app, /const projectSeed = \[\]/);
+  assert.match(app, /const domainsSeed = \[\]/);
+  assert.match(app, /const LEGACY_PROJECT_SEEDS/);
+  assert.match(app, /const LEGACY_DOMAIN_SEEDS/);
+});
+
+test('Home doughnut charts and empty activity states are data-driven', () => {
+  assert.match(html, /analytics-panel--donut/);
+  assert.match(app, /function renderDonut/);
+  assert.match(app, /state\.tasks\.filter/);
+  assert.match(app, /state\.projects\.filter/);
+  assert.match(app, /هنوز فعالیتی ثبت نشده/);
+  assert.match(app, /هنوز پروژه‌ای ثبت نشده/);
+});
+
+test('V4.6 domain create, edit and delete actions are wired', () => {
+  assert.match(html, /id="newDomain"/);
+  assert.match(app, /openModal\('domain'\)/);
+  assert.match(app, /data-edit-domain/);
+  assert.match(app, /data-delete-domain/);
 });
