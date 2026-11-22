@@ -6,6 +6,7 @@ const root = path.resolve(__dirname, '..');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const html = read('index.html');
 const app = read('app.js');
+const core = read('core.js');
 const orbLoader = read('orb-loader.js');
 const buildScript = read('../vercel-build.sh');
 const sw = read('sw.js');
@@ -68,9 +69,10 @@ test('project, task, domain, event and research records support safe external li
 test('weekly planner covers all 24 hours and renders a seven-day detail agenda', () => {
   assert.match(app, /const WEEK_START_HOUR = 0/);
   assert.match(app, /const WEEK_END_HOUR = 24/);
-  assert.match(app, /function eventOccursOn/);
-  assert.ok(app.includes("event.repeat !== 'weekly'"));
-  assert.match(app, /repeatUntil/);
+  assert.ok(app.includes('const eventOccursOn = Core.eventOccursOn;'));
+  assert.match(core, /function eventOccursOn/);
+  assert.ok(core.includes("event.repeat !== 'weekly'"));
+  assert.match(core, /repeatUntil/);
   assert.match(app, /function renderWeeklyAgenda/);
   assert.match(html, /id="weekAgenda"/);
   assert.match(html, /id="weekHours"/);
@@ -105,6 +107,16 @@ test('all ten domain shortcuts reference existing SVG symbols', () => {
   const icons = [...shortcuts.matchAll(/<use href="#(i-[^"]+)"/g)].map(match => match[1]);
   assert.equal(icons.length, 10);
   for (const icon of icons) assert.ok(ids.has(icon), 'missing SVG symbol: ' + icon);
+});
+
+
+test('the remaining app sections share solid surfaces, a consistent palette and accessible motion preferences', () => {
+  for (const selector of ['.hub-directory-card{','.notification-dialog{','.exam-countdown{','.search-dialog{']) assert.ok(styles.includes(selector));
+  assert.ok(styles.includes('background:var(--surface)'));
+  assert.match(styles, /@media\(prefers-reduced-motion:reduce\)/);
+  assert.match(styles, /@media\(prefers-reduced-transparency:reduce\)/);
+  assert.ok(styles.includes('min-height:44px'));
+  assert.ok(styles.includes('font-size:17px'));
 });
 
 test('initial splash uses the ThinkingOrbs Composing canvas and stays visible for at least ten seconds', () => {
