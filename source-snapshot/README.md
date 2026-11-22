@@ -1,6 +1,6 @@
 # K18OS — Personal Operating System
 
-نسخهٔ 5.0.0؛ وب‌اپ فارسی، راست‌به‌چپ، mobile-first و قابل نصب روی Android از طریق Chrome پس از انتشار HTTPS.
+نسخهٔ 5.1.0؛ وب‌اپ فارسی، راست‌به‌چپ، mobile-first و قابل نصب روی Android از طریق Chrome پس از انتشار HTTPS.
 
 ## بخش‌ها
 - خانه: داشبورد تحلیلی با نمودارهای توزیع کار و پروژه، روند فعالیت، نقشهٔ فعالیت و Sankey
@@ -35,7 +35,7 @@ npm run verify
 - برای انتقال اطلاعات بین دستگاه‌ها از Settings → خروجی/بازیابی JSON استفاده کن.
 
 
-## Data integrity in V5.0.0
+## Data integrity in V5.1.0
 - New workspaces start without sample projects, personal domains, tasks, events, notes or study sessions.
 - Untouched generic domain templates and placeholder projects from earlier builds are removed during migration; user-edited domains and projects are retained.
 - Dashboard charts use local saved records only. No fake percentage, sample activity or fabricated progress is generated.
