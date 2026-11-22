@@ -10,5 +10,8 @@
     "api/state.js": {
       "maxDuration": 15
     }
-  }
+  },
+  "regions": [
+    "fra1"
+  ]
 }
