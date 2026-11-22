@@ -67,7 +67,7 @@ test('weekly recurring events occur on exact seven-day intervals and respect the
 test('event normalisation rejects invalid recurrence end dates and non-weekly repeats', () => {
   const team = [{id:'personal'}];
   const invalidEnd = Core.normaliseEvent({id:'a',title:'A',date:'2026-11-07',repeat:'weekly',repeatUntil:'2026-02-30'},team);
-  assert.equal(invalidEnd.repeat,'weekly');
+  assert.equal(invalidEnd.repeat,'none');
   assert.equal(invalidEnd.repeatUntil,'');
   const noRepeat = Core.normaliseEvent({id:'b',title:'B',date:'2026-11-07',repeat:'daily',repeatUntil:'2026-11-30'},team);
   assert.equal(noRepeat.repeat,'none');
