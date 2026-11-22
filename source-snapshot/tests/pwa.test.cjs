@@ -7,6 +7,7 @@ const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const html = read('index.html');
 const app = read('app.js');
 const orbLoader = read('orb-loader.js');
+const buildScript = read('../vercel-build.sh');
 const sw = read('sw.js');
 const manifest = JSON.parse(read('manifest.webmanifest'));
 
@@ -60,6 +61,7 @@ test('initial splash uses the ThinkingOrbs Composing canvas and closes after app
   assert.match(orbLoader, /prefers-reduced-motion/);
   assert.ok(app.includes('window.K18Splash?.finish()'));
   assert.ok(sw.includes('orb-loader.js'));
+  assert.ok(buildScript.includes('source-snapshot/orb-loader.js'), 'production build must copy the orb loader');
   assert.ok(sw.includes('v4-6-2-composing-splash'));
 });
 
