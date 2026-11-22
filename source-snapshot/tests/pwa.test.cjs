@@ -6,10 +6,12 @@ const root = path.resolve(__dirname, '..');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const html = read('index.html');
 const app = read('app.js');
+const core = read('core.js');
 const orbLoader = read('orb-loader.js');
 const buildScript = read('../vercel-build.sh');
 const sw = read('sw.js');
 const manifest = JSON.parse(read('manifest.webmanifest'));
+const designSystem = read('design-system.css');
 
 test('mobile navigation contains exactly five usable main destinations', () => {
   const mobileNav = html.match(/<nav class="mobile-nav"[\s\S]*?<\/nav>/)?.[0] || '';
@@ -67,14 +69,70 @@ test('project, task, domain, event and research records support safe external li
 test('weekly planner covers all 24 hours and renders a seven-day detail agenda', () => {
   assert.match(app, /const WEEK_START_HOUR = 0/);
   assert.match(app, /const WEEK_END_HOUR = 24/);
-  assert.match(app, /function eventOccursOn/);
-  assert.ok(app.includes("event.repeat !== 'weekly'"));
-  assert.match(app, /repeatUntil/);
+  assert.ok(app.includes('const eventOccursOn = Core.eventOccursOn;'));
+  assert.match(core, /function eventOccursOn/);
+  assert.ok(core.includes("event.repeat !== 'weekly'"));
+  assert.match(core, /repeatUntil/);
   assert.match(app, /function renderWeeklyAgenda/);
   assert.match(html, /id="weekAgenda"/);
   assert.match(html, /id="weekHours"/);
   assert.ok(app.includes("['weekly','هر هفته']"));
   assert.ok(app.includes('eventOccursOn(event, date)'));
+});
+
+
+test('weekly calendar uses one consistent 24-hour geometry for its grid and event positions', () => {
+  assert.ok(app.includes('const SLOT_HEIGHT = 44;'));
+  assert.ok(designSystem.includes('--week-hour:44px;'));
+  assert.ok(designSystem.includes('--week-hours:24;'));
+  assert.ok(designSystem.includes('height:calc(var(--week-hour)*var(--week-hours))'));
+  assert.ok(app.includes('WEEK_START_HOUR = 0'));
+  assert.ok(app.includes('WEEK_END_HOUR = 24'));
+});
+
+test('weekly calendar supports keyboard entry and external-link errors are attached to their fields', () => {
+  assert.match(app, /function handleCalendarKeyDown/);
+  assert.ok(app.includes('tabindex="0"'));
+  assert.match(app, /addEventListener\('keydown', handleCalendarKeyDown\)/);
+  assert.match(app, /aria-describedby/);
+  assert.match(app, /field-error/);
+  assert.match(designSystem, /\.field-error/);
+});
+
+test('all ten domain shortcuts reference existing SVG symbols', () => {
+  const navStart = html.indexOf('<div class="nav-domain-grid">');
+  const navEnd = html.indexOf('</div>', navStart);
+  const shortcuts = navStart >= 0 && navEnd > navStart ? html.slice(navStart, navEnd) : '';
+  const ids = new Set([...html.matchAll(/<symbol id="(i-[^"]+)"/g)].map(match => match[1]));
+  const icons = [...shortcuts.matchAll(/<use href="#(i-[^"]+)"/g)].map(match => match[1]);
+  assert.equal(icons.length, 10);
+  for (const icon of icons) assert.ok(ids.has(icon), 'missing SVG symbol: ' + icon);
+});
+
+
+test('design system honors higher-contrast and reduced-motion preferences', () => {
+  assert.match(designSystem, /@media\(prefers-contrast:more\)/);
+  assert.match(designSystem, /@media\(prefers-reduced-motion:reduce\)/);
+  assert.match(designSystem, /@media\(prefers-reduced-transparency:reduce\)/);
+  assert.match(designSystem, /button:active/);
+});
+
+test('the dedicated design system stylesheet loads after the base stylesheet', () => {
+  const baseIndex = html.indexOf('href="styles.css"');
+  const designIndex = html.indexOf('href="design-system.css"');
+  assert.ok(baseIndex >= 0 && designIndex > baseIndex);
+  assert.ok(sw.includes("'./design-system.css'"));
+  assert.ok(buildScript.includes('source-snapshot/design-system.css'));
+  assert.ok(buildScript.includes('test -s public/design-system.css'));
+});
+
+test('the remaining app sections share solid surfaces, a consistent palette and accessible motion preferences', () => {
+  for (const selector of ['.hub-directory-card{','.notification-dialog{','.exam-countdown{','.search-dialog{']) assert.ok(designSystem.includes(selector));
+  assert.ok(designSystem.includes('background:var(--surface)'));
+  assert.match(designSystem, /@media\(prefers-reduced-motion:reduce\)/);
+  assert.match(designSystem, /@media\(prefers-reduced-transparency:reduce\)/);
+  assert.ok(designSystem.includes('min-height:44px'));
+  assert.ok(designSystem.includes('font-size:17px'));
 });
 
 test('initial splash uses the ThinkingOrbs Composing canvas and stays visible for at least ten seconds', () => {
@@ -95,7 +153,7 @@ test('initial splash uses the ThinkingOrbs Composing canvas and stays visible fo
   assert.ok(buildScript.includes("grep -q 'id=") && buildScript.includes("thinkingOrb"), 'production build must assert the orb canvas is shipped');
   assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 10000' public/orb-loader.js"));
 
-  assert.ok(sw.includes('v5-3-0-ux-weekly-links'));
+  assert.ok(sw.includes('v5-3-1-design-system'));
   assert.match(orbLoader, /MIN_VISIBLE_MS = 10000/);
   assert.match(orbLoader, /performance\.now\(\) - splashStartedAt/);
   assert.match(orbLoader, /Math\.max\(0, MIN_VISIBLE_MS - elapsed\)/);
@@ -130,7 +188,7 @@ test('manifest is installable and uses subpath-safe relative URLs', () => {
 });
 
 test('all app-shell resources required by the service worker exist', () => {
-  for (const asset of ['index.html','styles.css','orb-loader.js','core.js','charts.js','app.js','settings.js','manifest.webmanifest','icon.svg','icon-192.webp','icon-512.webp']) {
+  for (const asset of ['index.html','styles.css','design-system.css','orb-loader.js','core.js','charts.js','app.js','settings.js','manifest.webmanifest','icon.svg','icon-192.webp','icon-512.webp']) {
     assert.ok(fs.existsSync(path.join(root, asset)), `missing ${asset}`);
     assert.ok(sw.includes(`'./${asset}'`), `service worker does not precache ${asset}`);
   }

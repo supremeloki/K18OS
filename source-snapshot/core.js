@@ -119,15 +119,34 @@
     const validTeam = teams.some(team => team.id === event.teamId);
     const fallbackTeam = teams.find(team => team.id === 'personal')?.id || teams[0]?.id || 'personal';
     const duration = Math.max(15, Math.min(720, Number(event.duration) || 60));
+    const date = fromISO(event.date) ? event.date : localISO();
+    const requestedWeekly = event.repeat === 'weekly';
+    const hasRepeatEnd = Boolean(String(event.repeatUntil || '').trim());
+    const validRepeatEnd = hasRepeatEnd && Boolean(fromISO(event.repeatUntil)) && event.repeatUntil >= date;
+    const repeat = requestedWeekly && (!hasRepeatEnd || validRepeatEnd) ? 'weekly' : 'none';
+    const repeatUntil = repeat === 'weekly' && validRepeatEnd ? event.repeatUntil : '';
     return {
       ...event,
       id: String(event.id || ''),
       title: String(event.title || '').trim(),
-      date: fromISO(event.date) ? event.date : localISO(),
+      date,
       time: /^\d{2}:\d{2}$/.test(String(event.time || '')) && Number(event.time.slice(0, 2)) < 24 && Number(event.time.slice(3, 5)) < 60 ? event.time : '09:00',
       duration,
+      repeat,
+      repeatUntil,
       teamId: validTeam ? event.teamId : fallbackTeam
     };
+  }
+
+  function eventOccursOn(event, isoDate) {
+    if (!event || !fromISO(event.date) || !fromISO(isoDate) || isoDate < event.date) return false;
+    if (isoDate === event.date) return true;
+    if (event.repeat !== 'weekly' || (event.repeatUntil && (!fromISO(event.repeatUntil) || isoDate > event.repeatUntil))) return false;
+    const start = Date.parse(event.date + 'T00:00:00Z');
+    const current = Date.parse(isoDate + 'T00:00:00Z');
+    if (!Number.isFinite(start) || !Number.isFinite(current)) return false;
+    const days = Math.round((current - start) / 86400000);
+    return days > 0 && days % 7 === 0;
   }
 
   function normaliseState(raw, defaults) {
@@ -160,6 +179,6 @@
   return {
     localISO, fromISO, addDays, jalaliParts, jalaliMonthDays, saturdayWeek,
     parseTime, formatTime, faDigits, layoutOverlappingEvents,
-    normaliseTask, normaliseEvent, normaliseState
+    normaliseTask, normaliseEvent, eventOccursOn, normaliseState
   };
 });
