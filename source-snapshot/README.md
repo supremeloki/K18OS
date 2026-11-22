@@ -1,6 +1,6 @@
 # K18OS — Personal Operating System
 
-نسخهٔ 4.6؛ وب‌اپ فارسی، راست‌به‌چپ، mobile-first و قابل نصب روی Android از طریق Chrome پس از انتشار HTTPS.
+نسخهٔ 5.0.0؛ وب‌اپ فارسی، راست‌به‌چپ، mobile-first و قابل نصب روی Android از طریق Chrome پس از انتشار HTTPS.
 
 ## بخش‌ها
 - خانه: داشبورد تحلیلی با نمودارهای توزیع کار و پروژه، روند فعالیت، نقشهٔ فعالیت و Sankey
@@ -10,9 +10,9 @@
 - تنظیمات: چهار پوسته، خروجی/بازیابی JSON، نصب PWA و اعلان‌های مرورگر
 
 ## انتشار و نصب
-این پروژه به‌صورت PWA منتشر می‌شود؛ فایل HTML تکی یا APK نیست. برای نصب روی Android باید سایت با HTTPS باز شود و Chrome گزینهٔ «Install app / Add to Home screen» را ارائه کند. گردش‌کار GitHub Actions ابتدا آزمون‌ها را اجرا می‌کند و فقط در صورت موفقیت، فایل‌های واقعی وب‌اپ را به‌عنوان Pages artifact منتشر می‌کند.
+انتشار Production از طریق اتصال GitHub به Vercel انجام می‌شود؛ هر commit روی شاخهٔ `main` به‌صورت خودکار Build و Deploy می‌شود. GitHub Actions فقط سورس canonical و تست‌ها را بررسی می‌کند و مسئول Deploy نیست. قبل از اعلام انتشار موفق، هم نتیجهٔ CI و هم وضعیت READY در Vercel باید بررسی شود.
 
-در اولین بار، GitHub Pages باید برای مخزن فعال و منبع انتشار آن روی **GitHub Actions** تنظیم شده باشد (Settings → Pages → Build and deployment → Source). مخزن فعلاً Private است؛ GitHub Pages برای مخزن خصوصی به پلن Pro/Team/Enterprise نیاز دارد. حتی با مخزن Private، سایت Pages به‌طور پیش‌فرض عمومی است؛ محتوای خصوصی یا اطلاعات شخصی را در فایل‌های سایت قرار ندهید.
+برای نصب روی Android، سایت را با HTTPS در Chrome باز کن و از گزینهٔ «Install app / Add to Home screen» استفاده کن.
 
 ## آزمون‌ها
 ```bash
@@ -26,11 +26,11 @@ npm run verify
 - برای انتقال اطلاعات بین دستگاه‌ها از Settings → خروجی/بازیابی JSON استفاده کن.
 
 
-## Data integrity in V4.6
+## Data integrity in V5.0.0
 - New workspaces start without sample projects, personal domains, tasks, events, notes or study sessions.
 - Untouched generic domain templates and placeholder projects from earlier builds are removed during migration; user-edited domains and projects are retained.
 - Dashboard charts use local saved records only. No fake percentage, sample activity or fabricated progress is generated.
-- No artificial loading screen, skeleton placeholder or forced waiting animation is used.
+- The initial Composing splash is a deliberate branded intro, with a four-second minimum display time; it is not a fake progress indicator.
 
 
 ## Third-party visual component

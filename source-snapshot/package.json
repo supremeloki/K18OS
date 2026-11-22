@@ -1,6 +1,6 @@
 {
   "name": "k18os-pwa",
-  "version": "4.6.2",
+  "version": "5.0.0",
   "private": true,
   "description": "K18OS Persian-first local-first installable PWA",
   "scripts": {
