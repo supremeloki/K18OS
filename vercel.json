@@ -1,0 +1,8 @@
+{
+  "framework": null,
+  "installCommand": "echo 'K18OS has no external build dependencies'",
+  "buildCommand": "set -euo pipefail; mkdir -p public; cat .deploy/chunks/part-*.b64 | base64 --decode | tar -xJ -C public; test -s public/index.html; test -s public/manifest.webmanifest; test -s public/sw.js",
+  "outputDirectory": "public",
+  "cleanUrls": false,
+  "trailingSlash": false
+}
