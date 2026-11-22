@@ -1,6 +1,6 @@
 # K18OS — Personal Operating System
 
-نسخهٔ 4.5.1؛ وب‌اپ فارسی، راست‌به‌چپ، mobile-first و قابل نصب روی Android از طریق Chrome پس از انتشار HTTPS.
+نسخهٔ 4.6؛ وب‌اپ فارسی، راست‌به‌چپ، mobile-first و قابل نصب روی Android از طریق Chrome پس از انتشار HTTPS.
 
 ## بخش‌ها
 - خانه: داشبورد تحلیلی با نمودارهای توزیع کار و پروژه، روند فعالیت، نقشهٔ فعالیت و Sankey
@@ -24,3 +24,10 @@ npm run verify
 - داده‌های کاری در `localStorage` همان مرورگر/دستگاه ذخیره می‌شود؛ حساب کاربری، بک‌اند، همگام‌سازی ابری یا رمزنگاری سمت سرور در این نسخه وجود ندارد.
 - اعلان موعدها وقتی برنامه باز است و مجوز مرورگر داده شده بررسی می‌شود. Push واقعی در پس‌زمینه/وقتی برنامه کاملاً بسته است به سرویس Push و بک‌اند نیاز دارد و در این نسخه پیاده‌سازی نشده است.
 - برای انتقال اطلاعات بین دستگاه‌ها از Settings → خروجی/بازیابی JSON استفاده کن.
+
+
+## Data integrity in V4.6
+- New workspaces start without sample projects, personal domains, tasks, events, notes or study sessions.
+- Untouched generic domain templates and placeholder projects from earlier builds are removed during migration; user-edited domains and projects are retained.
+- Dashboard charts use local saved records only. No fake percentage, sample activity or fabricated progress is generated.
+- No artificial loading screen, skeleton placeholder or forced waiting animation is used.
