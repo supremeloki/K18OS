@@ -161,6 +161,37 @@
       Boolean(value?.exam?.target || value?.exam?.date || value?.exam?.subjects?.length || value?.exam?.studyLogs?.length);
   }
 
+  function mergeRecords(preferred = [], secondary = [], keyField = 'id') {
+    const merged = new Map();
+    for (const item of secondary) merged.set(item?.[keyField] || JSON.stringify(item), item);
+    for (const item of preferred) merged.set(item?.[keyField] || JSON.stringify(item), item);
+    return [...merged.values()];
+  }
+
+  function mergeWorkspaceStates(local, remote) {
+    const localIsNewer = Date.parse(local?.updatedAt || 0) >= Date.parse(remote?.updatedAt || 0);
+    const preferred = localIsNewer ? local : remote;
+    const secondary = localIsNewer ? remote : local;
+    const merged = { ...secondary, ...preferred };
+    for (const key of ['tasks','projects','domains','events','reviews','notes','teams']) {
+      merged[key] = mergeRecords(preferred[key] || [], secondary[key] || []);
+    }
+    merged.exam = { ...(secondary.exam || {}), ...(preferred.exam || {}) };
+    merged.exam.subjects = mergeRecords(preferred.exam?.subjects || [], secondary.exam?.subjects || []);
+    merged.exam.studyLogs = mergeRecords(preferred.exam?.studyLogs || [], secondary.exam?.studyLogs || []);
+    const preferredLocal = preferred.__k18osLocalData || {};
+    const secondaryLocal = secondary.__k18osLocalData || {};
+    merged.__k18osLocalData = { ...secondaryLocal, ...preferredLocal };
+    for (const [key, field] of [['k18os.notifications.v1','id'],['k18os.daily-checkins.v1','date']]) {
+      try {
+        const a = JSON.parse(preferredLocal[key] || '[]'), b = JSON.parse(secondaryLocal[key] || '[]');
+        merged.__k18osLocalData[key] = JSON.stringify(mergeRecords(a, b, field));
+      } catch {}
+    }
+    merged.updatedAt = new Date().toISOString();
+    return merged;
+  }
+
   const CLOUD_LOCAL_KEYS = ['k18os.notifications.v1','k18os.notification-preferences.v1','k18os.daily-checkins.v1','k18os-theme'];
 
   function cloudSnapshot() {
@@ -243,14 +274,16 @@
         cloudReady = true;
         if (hasUserData(localSnapshot)) await writeCloudState(localSnapshot, cloudEtag);
         setCloudStatus('همگام‌سازی فعال', 'فضای ابری خصوصی آماده است؛ اطلاعات این دستگاه بارگذاری شد.');
-      } else if (!hasUserData(localSnapshot) || Date.parse(remote.state.updatedAt || 0) >= Date.parse(localSnapshot.updatedAt || 0)) {
+      } else if (!hasUserData(localSnapshot)) {
         applyCloudState(remote.state);
         setCloudStatus('همگام‌سازی فعال', 'آخرین اطلاعات مشترک از فضای ابری دریافت شد.');
         cloudReady = true;
       } else {
+        const merged = mergeWorkspaceStates(localSnapshot, remote.state);
+        applyCloudState(merged);
         cloudReady = true;
-        await writeCloudState(localSnapshot, cloudEtag);
-        setCloudStatus('همگام‌سازی فعال', 'اطلاعات جدیدتر این دستگاه در فضای ابری ذخیره شد.');
+        await writeCloudState(cloudSnapshot(), cloudEtag);
+        setCloudStatus('همگام‌سازی فعال', 'اطلاعات دو دستگاه بدون حذف رکوردهای مستقل ادغام شد.');
       }
     } catch (error) {
       console.warn('K18OS: cloud sync unavailable; local data remains safe.', error);
