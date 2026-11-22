@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080d10"><meta name="color-scheme" content="dark"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="icon.svg"><meta name="description" content="K18OS — سیستم مدیریت شخصی و اجرایی؛ داشبورد، برنامه‌ریزی، پروژه‌ها و کنکور کارشناسی ارشد">
-<title>K18OS V5.2.0 — سیستم‌عامل شخصی</title>
+<title>K18OS V5.3.0 — سیستم‌عامل شخصی</title>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet"><script>try{document.documentElement.dataset.theme=localStorage.getItem("k18os-theme")||"turquoise"}catch(e){document.documentElement.dataset.theme="turquoise"}</script><link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -12,7 +12,7 @@
  <div class="splash-brand"><span class="splash-brand-k">K18</span><span class="splash-brand-os">OS</span></div>
  <div class="splash-kicker">PERSONAL OPERATING SYSTEM</div>
  <p class="splash-caption">در حال آماده‌سازی فضای کاری</p>
- <div class="splash-footer"><span>LOCAL-FIRST</span><span>VERSION 5.2.0</span></div>
+ <div class="splash-footer"><span>LOCAL-FIRST</span><span>VERSION 5.3.0</span></div>
 </div>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
 <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
@@ -50,9 +50,24 @@
   <button type="button" class="nav-btn" data-view="calendar"><svg><use href="#i-calendar"/></svg>تقویم</button>
   <button type="button" class="nav-btn" data-view="settings"><svg><use href="#i-settings"/></svg>تنظیمات</button>
  </nav>
+ <div class="nav-subsection">
+  <div class="nav-subsection-label">ده حوزهٔ اصلی</div>
+  <div class="nav-domain-grid">
+   <button type="button" class="nav-domain-link" data-hub-nav="technology"><svg><use href="#i-cpu"/></svg>هوش و فناوری</button>
+   <button type="button" class="nav-domain-link" data-hub-nav="career"><svg><use href="#i-briefcase"/></svg>مسیر شغلی</button>
+   <button type="button" class="nav-domain-link" data-hub-nav="education"><svg><use href="#i-graduation"/></svg>دانشگاه</button>
+   <button type="button" class="nav-domain-link" data-hub-nav="skills"><svg><use href="#i-award"/></svg>مهارت و رقابت</button>
+   <button type="button" class="nav-domain-link" data-hub-nav="research"><svg><use href="#i-microscope"/></svg>پژوهش و مقاله</button>
+   <button type="button" class="nav-domain-link" data-hub-nav="health"><svg><use href="#i-heart-pulse"/></svg>سلامت</button>
+   <button type="button" class="nav-domain-link" data-hub-nav="relationships"><svg><use href="#i-users"/></svg>روابط</button>
+   <button type="button" class="nav-domain-link" data-hub-nav="legal"><svg><use href="#i-landmark"/></svg>امور حقوقی</button>
+   <button type="button" class="nav-domain-link" data-hub-nav="finance"><svg><use href="#i-wallet"/></svg>مالی</button>
+   <button type="button" class="nav-domain-link" data-hub-nav="life"><svg><use href="#i-compass"/></svg>زندگی</button>
+  </div>
+ </div>
  <div class="nav-spacer"></div>
  <div class="sidebar-rule"><div class="rule-kicker">اصل اجرایی</div><div class="rule-text">جراح، نه سامورایی.</div><div class="rule-meta"><span>NOW 03</span><span>NEXT 05</span><span>FOCUS</span></div></div>
- <div class="sidebar-foot">K18OS / نسخهٔ ۵.۱.۰</div>
+ <div class="sidebar-foot">K18OS / نسخهٔ ۵.۳.۰</div>
 </aside>
 <main class="main">
  <header class="topbar"><div class="crumb">K18OS <b>/</b> <span id="crumb">نمای کلی</span></div><div class="top-actions"><span class="local-state"><i class="dot"></i> <span id="storageStatus">در حال اتصال به فضای ابری…</span></span><button type="button" class="icon-btn notification-bell" id="notificationBell" aria-label="مرکز اعلان‌ها"><svg><use href="#i-bell"/></svg><span id="notificationCount" class="notification-count" hidden></span></button><button type="button" class="icon-btn" id="searchBtn" aria-label="جست‌وجو"><svg><use href="#i-search"/></svg></button><button type="button" class="icon-btn" id="quickBtn" aria-label="ثبت سریع"><svg><use href="#i-plus"/></svg></button><div class="avatar"><img src="icon-192.webp" alt="نشان K18OS" width="34" height="34"></div></div></header>
@@ -139,12 +154,16 @@
   <div class="calendar-mode-switch" role="tablist" aria-label="نمای تقویم"><button type="button" class="filter active" id="showWeekView" role="tab" aria-selected="true">نمای هفتگی</button><button type="button" class="filter" id="showMonthView" role="tab" aria-selected="false">نمای ماهانه</button><button type="button" class="btn primary calendar-create" id="calendarAddEvent"><svg><use href="#i-plus"/></svg> رویداد جدید</button></div>
   <section id="weekCalendarView" class="week-calendar-view">
    <div class="calendar-toolbar panel"><div class="week-nav"><button type="button" class="btn small" id="prevWeek" aria-label="هفته قبل">›</button><button type="button" class="btn small" id="weekToday">امروز</button><button type="button" class="btn small" id="nextWeek" aria-label="هفته بعد">‹</button><strong id="weekRange"></strong></div><span class="week-note"><i class="dot"></i> هفته از شنبه آغاز می‌شود</span></div>
-   <div class="team-calendar-layout"><section class="calendar-week-panel panel"><div class="week-grid-wrap"><div class="week-grid" id="weekGrid" role="grid" aria-label="تقویم هفتگی"></div></div><p class="calendar-hint">برای ثبت رویداد روی ستون روز و ساعت بزن؛ رویداد را برای جابه‌جایی به زمان جدید بکش. بازهٔ نمایشی ۶ تا ۲۴ است.</p></section>
+   <div class="team-calendar-layout"><section class="calendar-week-panel panel"><div class="week-grid-wrap"><div class="week-grid" id="weekGrid" role="grid" aria-label="تقویم هفتگی ۲۴ ساعته"></div></div><p class="calendar-hint">برای ثبت رویداد روی روز و ساعت بزن. رویدادهای عادی قابل جابه‌جایی‌اند؛ سری‌های هفتگی را از فرم ویرایش کن. نمایش از ۰۰:۰۰ تا ۲۴:۰۰ است.</p></section>
     <aside class="week-sidebar"><section class="panel"><div class="panel-head"><h2>تیم‌ها</h2><small id="teamFilterCount">۰ فعال</small></div><div id="teamFilters" class="team-filter-list"></div></section>
      <section class="panel"><div class="panel-head"><h2>مناسبت‌های پیش‌رو</h2><small>بر پایه تقویم شمسی</small></div><div id="upcomingOccasions" class="occasion-list"></div></section>
      <section class="panel"><div class="panel-head"><h2>خلاصه هفته</h2></div><div class="week-summary-row"><span>رویدادها</span><b id="weekEventCount">۰</b></div><div class="week-summary-row"><span>موعد کارها</span><b id="weekTaskCount">۰</b></div><div class="week-summary-row"><span>تیم‌های فعال</span><b id="weekTeamCount">۰</b></div></section>
     </aside>
    </div>
+   <section class="panel week-agenda-panel" aria-labelledby="weekAgendaTitle">
+    <div class="panel-head"><div><div class="eyebrow">WEEKLY DETAIL</div><h2 id="weekAgendaTitle">جزئیات برنامهٔ هفتگی</h2></div><small id="weekHours">۰ ساعت زمان‌بندی‌شده</small></div>
+    <div id="weekAgenda" class="week-agenda" aria-live="polite"></div>
+   </section>
   </section>
   <section id="monthCalendarView" class="month-calendar-view" hidden><div class="calendar-layout"><div class="calendar"><div class="cal-head"><button type="button" class="btn small" id="prevMonth">ماه قبل</button><strong id="calTitle"></strong><button type="button" class="btn small" id="nextMonth">ماه بعد</button></div><div class="cal-grid" id="calGrid"></div></div><aside class="calendar-side"><h3 id="selectedDateTitle">رویدادها</h3><div id="dayEvents"></div><button type="button" class="btn primary" id="addDeadline" style="width:100%;justify-content:center;margin-top:15px">افزودن موعد</button></aside></div></section>
  </section>
@@ -238,7 +257,7 @@
    <div class="review-box"><h3>تصمیم هفته بعد</h3><textarea class="notes" id="reviewNext" placeholder="حداکثر سه جهت روشن..."></textarea></div>
   </div>
   <section class="panel" style="margin-top:15px"><div class="panel-head"><h2>مرورهای ذخیره‌شده</h2><small>تاریخچه تصمیم‌ها</small></div><div id="reviewHistory"></div></section>
-  <section class="panel notes-panel" style="margin-top:15px"><div class="panel-head"><div><h2>یادداشت‌ها و حافظه کاری</h2><small>تصمیم‌ها، ایده‌ها و اطلاعاتی که باید قابل‌بازیابی بمانند</small></div><button class="btn primary small" id="addNote" type="button">یادداشت جدید</button></div><div class="notes-toolbar"><input id="noteSearch" type="search" placeholder="جست‌وجو در یادداشت‌ها..." aria-label="جست‌وجو در یادداشت‌ها"></div><div id="notesList" class="notes-list"></div></section>
+  <section class="panel notes-panel" style="margin-top:15px"><div class="panel-head"><div><h2>مقاله‌ها، منابع و یادداشت‌ها</h2><small>لینک منبع، نویسنده، سال انتشار، چکیده و یادداشت شخصی</small></div><button class="btn primary small" id="addNote" type="button">یادداشت جدید</button></div><div class="notes-toolbar"><input id="noteSearch" type="search" placeholder="جست‌وجو در یادداشت‌ها..." aria-label="جست‌وجو در یادداشت‌ها"></div><div id="notesList" class="notes-list"></div></section>
  </section>
  <section class="view" id="view-settings">
   <div class="heading"><div><div class="eyebrow">تنظیمات / مدیریت داده</div><h1>تنظیمات و داده‌ها</h1><p>داده‌ها متعلق به تو هستند؛ خروجی بگیر و هر زمان خواستی منتقل‌شان کن.</p></div></div>
