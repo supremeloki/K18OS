@@ -49,7 +49,7 @@ test('hub categories filter user-created domains without seeding sample records'
 });
 
 
-test('initial splash uses the ThinkingOrbs Composing canvas and stays visible for at least four seconds', () => {
+test('initial splash uses the ThinkingOrbs Composing canvas and stays visible for at least ten seconds', () => {
   assert.match(html, /id="appSplash"/);
   assert.match(html, /id="thinkingOrb"/);
   assert.match(html, /PERSONAL OPERATING SYSTEM/);
@@ -65,7 +65,7 @@ test('initial splash uses the ThinkingOrbs Composing canvas and stays visible fo
   assert.ok(buildScript.includes("test -s public/index.html"));
   assert.ok(buildScript.includes("test -s public/orb-loader.js"));
   assert.ok(buildScript.includes("grep -q 'id=") && buildScript.includes("thinkingOrb"), 'production build must assert the orb canvas is shipped');
-  assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 4000' public/orb-loader.js"));
+  assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 10000' public/orb-loader.js"));
 
   assert.ok(sw.includes('v5-1-0-notification-engine'));
   assert.match(orbLoader, /MIN_VISIBLE_MS = 4000/);
@@ -91,9 +91,9 @@ test('all app-shell resources required by the service worker exist', () => {
   }
 });
 
-test('application is local-first and sensitive profile seed text is not shipped', () => {
+test('application is private cloud sync and sensitive profile seed text is not shipped', () => {
   assert.match(html, /ذخیره‌سازی/);
-  assert.match(html, /همگام‌سازی ابری وجود ندارد/);
+  assert.match(html, /فضای ابری خصوصی K18OS/);
   for (const term of ['کوروش','بیمه بیکاری','پرونده اختلاف کار','نازنین']) {
     assert.ok(!app.includes(term) && !html.includes(term), `unexpected private seed term: ${term}`);
   }
