@@ -3,16 +3,23 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1114"><meta name="color-scheme" content="dark"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="icon.svg"><meta name="description" content="K18OS — سیستم مدیریت شخصی و اجرایی؛ داشبورد، برنامه‌ریزی، پروژه‌ها و کنکور کارشناسی ارشد">
-<title>K18OS V5.3.1 — سیستم‌عامل شخصی</title>
-<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet"><script>try{document.documentElement.dataset.theme=localStorage.getItem("k18os-theme")||"turquoise"}catch(e){document.documentElement.dataset.theme="turquoise"}</script><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="design-system.css">
+<title>K18OS V5.3.2 — سیستم‌عامل شخصی</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet"><script>try{document.documentElement.dataset.theme=localStorage.getItem("k18os-theme")||"turquoise"}catch(e){document.documentElement.dataset.theme="turquoise"}</script><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="design-system.css">
 </head>
 <body>
 <div class="app-splash" id="appSplash" role="status" aria-live="polite" aria-label="در حال آماده‌سازی K18OS">
- <div class="splash-orb-wrap"><canvas id="thinkingOrb" width="600" height="600" aria-hidden="true"></canvas></div>
- <div class="splash-brand"><span class="splash-brand-k">K18</span><span class="splash-brand-os">OS</span></div>
- <div class="splash-kicker">PERSONAL OPERATING SYSTEM</div>
- <p class="splash-caption">در حال آماده‌سازی فضای کاری</p>
- <div class="splash-footer"><span>LOCAL-FIRST</span><span>VERSION 5.3.1</span></div>
+ <div class="splash-card">
+  <div class="splash-orb-wrap"><canvas id="thinkingOrb" width="600" height="600" aria-hidden="true"></canvas></div>
+  <div class="splash-brand"><span class="splash-brand-k">K18</span><span class="splash-brand-os">OS</span></div>
+  <div class="splash-kicker">PERSONAL OPERATING SYSTEM</div>
+  <p class="splash-caption">در حال آماده‌سازی فضای کاری</p>
+  <div class="splash-recovery" id="splashRecovery" hidden>
+   <strong>راه‌اندازی بیشتر از حد معمول طول کشیده</strong>
+   <p>می‌توانی دوباره تلاش کنی. اطلاعات محلی دست‌نخورده می‌مانند.</p>
+   <button type="button" id="splashRetry">تلاش دوباره</button>
+  </div>
+ </div>
+ <div class="splash-footer"><span>LOCAL-FIRST</span><span>VERSION 5.3.2</span></div>
 </div>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
 <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
