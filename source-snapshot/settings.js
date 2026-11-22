@@ -8,7 +8,10 @@
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = theme === 'light' ? '#f3f7f7' : theme === 'midnight' ? '#090e16' : theme === 'lime' ? '#0b100d' : '#080d10';
     try { localStorage.setItem('k18os-theme', theme); } catch {}
-    if (announce) window.dispatchEvent(new Event('k18os:localdatachange'));
+    if (announce) {
+      try { localStorage.setItem('k18os-theme-updated', new Date().toISOString()); } catch {}
+      window.dispatchEvent(new Event('k18os:localdatachange'));
+    }
     const select = $('themeSelect');
     if (select) select.value = theme;
     document.querySelectorAll('[data-theme-choice]').forEach(btn => {
