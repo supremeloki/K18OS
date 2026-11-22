@@ -19,6 +19,7 @@
 
 
   const projectSeed = [];
+  const LEGACY_PROJECT_SEEDS = new Map([{"id":"data-product","name":"سامانه تحلیل داده","kind":"محصول سازمانی","status":"active","area":"products","desc":"محصولی برای پردازش، تحلیل و ارائه بینش از داده‌های سازمانی.","stack":"Data Platform · Analytics · AI","next":"تعریف خروجی MVP و معیار پذیرش"},{"id":"dev-tool","name":"ابزار هوشمند توسعه","kind":"ابزار توسعه‌دهنده","status":"active","area":"ai","desc":"ابزاری برای تحلیل ساختار نرم‌افزار و افزایش بهره‌وری توسعه.","stack":"Python · AI · Testing","next":"تعیین سنجه‌های ارزیابی و تست‌های قابل‌تکرار"},{"id":"wellness-product","name":"محصول سلامت دیجیتال","kind":"محصول سلامت","status":"paused","area":"products","desc":"محصولی برای مدیریت اطلاعات و فعالیت‌های سلامت.","stack":"Data · UX · AI","next":"بازبینی دامنه و وضعیت داده‌ها"},{"id":"tech-radar","name":"رادار فناوری","kind":"سامانه پایش","status":"idea","area":"ai","desc":"پایش انتشارها، ابزارها، پژوهش‌ها و روندهای فناوری.","stack":"Monitoring · Research · Automation","next":"تعریف منابع و اولویت‌های پایش"},{"id":"k18","name":"K18OS","kind":"سیستم شخصی","status":"active","area":"personal","desc":"سیستم مرکزی برای مدیریت تصمیم‌ها، پروژه‌ها، حوزه‌های زندگی و اجرا.","stack":"Local-first · PWA · Data Architecture","next":"تکمیل تست نصب و پایداری موبایل"},{"id":"recommender-research","name":"پژوهش سیستم توصیه‌گر","kind":"پژوهش","status":"idea","area":"education","desc":"ارزیابی روش‌های توصیه‌گر و مقایسه رویکردهای مختلف.","stack":"Python · Dataset · Evaluation","next":"صورت‌بندی پرسش پژوهش و پروتکل ارزیابی"}].map(item => [item.id,item]));
 
   const DEFAULT_TEAMS = [
     {id:'work',name:'کار',color:'work'},
@@ -52,8 +53,14 @@
       const parsed = JSON.parse(raw);
       const result = Core.normaliseState(parsed, defaultState);
       const beforeCleanup = JSON.stringify({projects:result.projects,domains:result.domains});
-      const demoProjectIds = new Set(['data-product','dev-tool','wellness-product','tech-radar','k18','recommender-research']);
-      result.projects = result.projects.filter(project => !demoProjectIds.has(project.id));
+      result.projects = result.projects.filter(project => {
+        const seed = LEGACY_PROJECT_SEEDS.get(project.id);
+        if (!seed) return true;
+        const untouched = project.name === seed.name && project.kind === seed.kind &&
+          project.status === seed.status && project.area === seed.area && project.desc === seed.desc &&
+          project.stack === seed.stack && project.next === seed.next;
+        return !untouched;
+      });
       result.domains = result.domains.flatMap(domain => {
         const seed = LEGACY_DOMAIN_SEEDS.get(domain.id);
         if (!seed) return [domain];
