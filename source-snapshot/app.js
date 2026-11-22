@@ -186,6 +186,12 @@
     const preferredLocal = preferred.__k18osLocalData || {};
     const secondaryLocal = secondary.__k18osLocalData || {};
     merged.__k18osLocalData = { ...secondaryLocal, ...preferredLocal };
+    const localThemeTime = Date.parse(local.__k18osLocalData?.['k18os-theme-updated'] || 0);
+    const remoteThemeTime = Date.parse(remote.__k18osLocalData?.['k18os-theme-updated'] || 0);
+    if (remoteThemeTime > localThemeTime && remote.__k18osLocalData?.['k18os-theme']) {
+      merged.__k18osLocalData['k18os-theme'] = remote.__k18osLocalData['k18os-theme'];
+      merged.__k18osLocalData['k18os-theme-updated'] = remote.__k18osLocalData['k18os-theme-updated'];
+    }
     for (const [key, field] of [['k18os.notifications.v1','id'],['k18os.daily-checkins.v1','date']]) {
       try {
         const a = JSON.parse(preferredLocal[key] || '[]'), b = JSON.parse(secondaryLocal[key] || '[]');
@@ -196,7 +202,7 @@
     return merged;
   }
 
-  const CLOUD_LOCAL_KEYS = ['k18os.notifications.v1','k18os.notification-preferences.v1','k18os.daily-checkins.v1','k18os-theme'];
+  const CLOUD_LOCAL_KEYS = ['k18os.notifications.v1','k18os.notification-preferences.v1','k18os.daily-checkins.v1','k18os-theme','k18os-theme-updated'];
 
   function cloudSnapshot() {
     const snapshot = safeClone(state);
@@ -216,7 +222,11 @@
       try { if (Object.prototype.hasOwnProperty.call(localData, key)) localStorage.setItem(key, localData[key]); } catch {}
     }
     const syncedTheme = localData['k18os-theme'];
-    if (syncedTheme && ['turquoise','midnight','lime','light'].includes(syncedTheme)) document.documentElement.dataset.theme = syncedTheme;
+    if (syncedTheme && ['turquoise','midnight','lime','light'].includes(syncedTheme)) {
+      document.documentElement.dataset.theme = syncedTheme;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.content = syncedTheme === 'light' ? '#f3f7f7' : syncedTheme === 'midnight' ? '#090e16' : syncedTheme === 'lime' ? '#0b100d' : '#080d10';
+    }
     state = Core.normaliseState(incoming, defaultState);
     selectedDomain = state.domains[0]?.id || '';
     visibleTeams = new Set(state.teams.map(team => team.id));
