@@ -120,8 +120,11 @@
     const fallbackTeam = teams.find(team => team.id === 'personal')?.id || teams[0]?.id || 'personal';
     const duration = Math.max(15, Math.min(720, Number(event.duration) || 60));
     const date = fromISO(event.date) ? event.date : localISO();
-    const repeat = event.repeat === 'weekly' ? 'weekly' : 'none';
-    const repeatUntil = repeat === 'weekly' && fromISO(event.repeatUntil) && event.repeatUntil >= date ? event.repeatUntil : '';
+    const requestedWeekly = event.repeat === 'weekly';
+    const hasRepeatEnd = Boolean(String(event.repeatUntil || '').trim());
+    const validRepeatEnd = hasRepeatEnd && Boolean(fromISO(event.repeatUntil)) && event.repeatUntil >= date;
+    const repeat = requestedWeekly && (!hasRepeatEnd || validRepeatEnd) ? 'weekly' : 'none';
+    const repeatUntil = repeat === 'weekly' && validRepeatEnd ? event.repeatUntil : '';
     return {
       ...event,
       id: String(event.id || ''),
