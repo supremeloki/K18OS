@@ -1,0 +1,1326 @@
+'use strict';
+
+(() => {
+  const Core = window.K18Core;
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const fa = value => new Intl.NumberFormat('fa-IR').format(Number(value) || 0);
+  const faDigits = Core.faDigits;
+  const localISO = Core.localISO;
+  const STORAGE_KEY = 'k18os.v4';
+  const LEGACY_KEYS = ['k18os.v3'];
+  const WEEK_START_HOUR = 6;
+  const WEEK_END_HOUR = 24;
+  const SLOT_HEIGHT = 52;
+  const WEEK_HOURS = WEEK_END_HOUR - WEEK_START_HOUR;
+
+  const domainsSeed = [
+    {id:'career',name:'مسیر حرفه‌ای و شغل',desc:'مهارت، فرصت شغلی، رزومه، برند حرفه‌ای و شبکه‌سازی',scope:'هویت حرفه‌ای، درآمد، فرصت‌ها و رشد شغلی',status:'در حال برنامه‌ریزی',priority:'بالا',notes:'هدف‌ها، فرصت‌ها و اقدام‌های حرفه‌ای را با خروجی قابل‌اندازه‌گیری ثبت کن.'},
+    {id:'ai',name:'مهندسی هوش مصنوعی',desc:'یادگیری ماشین کاربردی، معماری، زیرساخت، عامل‌ها و تحقیق و توسعه',scope:'مهارت، معماری، پیاده‌سازی و انتشار محصول هوشمند',status:'در جریان',priority:'بالا',notes:'برای هر کار، مسئله، معیار ارزیابی و خروجی قابل‌تکرار مشخص کن.'},
+    {id:'products',name:'محصولات و کسب‌وکارها',desc:'محصول‌ها، پروژه‌ها، ایده‌ها و همکاری‌ها',scope:'محصول، مشتری، تیم، تحویل و عملیات',status:'در جریان',priority:'بالا',notes:'هر پروژه باید مسئله، کاربر، خروجی قابل‌تحویل و معیار موفقیت روشن داشته باشد.'},
+    {id:'education',name:'دانشگاه و پژوهش',desc:'درس‌ها، پژوهش، مقاله، کنفرانس و نقشه یادگیری',scope:'تحصیل، مبانی، مقاله، کنفرانس و گواهی',status:'در جریان',priority:'متوسط',notes:'وضعیت درس‌ها، منابع، مهلت‌ها و خروجی‌های پژوهشی را ثبت کن.'},
+    {id:'legal',name:'امور حقوقی و اداری',desc:'اسناد، مکاتبات، مهلت‌ها و پیگیری‌های اداری',scope:'ثبت مدارک، موعدها، مکاتبات و اقدامات رسمی',status:'قابل پیگیری',priority:'متوسط',notes:'هر اقدام را به سند، تاریخ، مرجع و مهلت مرتبط کن.'},
+    {id:'health',name:'سلامت و آمادگی جسمانی',desc:'فعالیت، تغذیه، خواب، ریکاوری و عادت‌های سلامت',scope:'سلامت عمومی، آمادگی، انرژی و پیگیری حرفه‌ای',status:'قابل برنامه‌ریزی',priority:'متوسط',notes:'عادت‌ها و فعالیت‌های سلامت را به‌شکل منظم و قابل‌اندازه‌گیری ثبت کن.'},
+    {id:'finance',name:'مالی و دارایی',desc:'درآمد، هزینه، تعهدات، پس‌انداز و تصمیم‌های مالی',scope:'جریان نقدی، بدهی، بودجه و دارایی',status:'نیازمند ساختار',priority:'متوسط',notes:'اطلاعات مالی را فقط با عدد و سند ثبت کن؛ تخمین را از واقعیت جدا نگه دار.'},
+    {id:'relationships',name:'روابط و خانواده',desc:'خانواده، دوستان، ارتباطات و مرزبندی‌ها',scope:'کیفیت ارتباط، گفت‌وگو، تعهد و زمان مشترک',status:'شخصی',priority:'متوسط',notes:'برای ارتباطات مهم، کیفیت تعامل و تصمیم‌های روشن را ثبت کن.'},
+    {id:'personal',name:'زندگی شخصی و ذهن',desc:'تصمیم‌ها، ارزش‌ها، عادت‌ها و تعادل فردی',scope:'جهت زندگی، آرامش، عادت‌ها و تصمیم‌های فردی',status:'در جریان',priority:'بالا',notes:'ساختار باید تصمیم‌گیری و اجرا را ساده‌تر کند.'},
+    {id:'network',name:'شبکه و حضور دیجیتال',desc:'GitHub، LinkedIn، X، Telegram، Portfolio و ارتباطات',scope:'اعتبار حرفه‌ای، انتشار، ارتباط و جامعه',status:'در حال توسعه',priority:'متوسط',notes:'هویت منسجم و خروجی قابل مشاهده؛ کیفیت پروژه‌ها مقدم بر تزئین پروفایل.'},
+    {id:'learning',name:'یادگیری و گواهی‌ها',desc:'دوره‌ها، مسیرهای تخصصی و مدارک حرفه‌ای',scope:'برنامه یادگیری، ارزیابی مهارت و شواهد توانمندی',status:'جاری',priority:'متوسط',notes:'مدرک باید خروجی و مهارت را اثبات کند، نه صرفاً تعداد گواهی‌ها را زیاد کند.'},
+    {id:'operations',name:'زندگی روزمره و عملیات',desc:'کارهای خانه، خرید، امور جاری، قرارها و نگهداری',scope:'کارهای کوچک، تکرارشونده و تعهدهای روزانه',status:'پشتیبان',priority:'پایین',notes:'کارهای ریز باید سریع ثبت و دسته‌ای انجام شوند تا تمرکز اصلی را نخورند.'}
+  ];
+
+  const projectSeed = [
+    {id:'data-product',name:'سامانه تحلیل داده',kind:'محصول سازمانی',status:'active',area:'products',desc:'محصولی برای پردازش، تحلیل و ارائه بینش از داده‌های سازمانی.',stack:'Data Platform · Analytics · AI',next:'تعریف خروجی MVP و معیار پذیرش',updated:localISO()},
+    {id:'dev-tool',name:'ابزار هوشمند توسعه',kind:'ابزار توسعه‌دهنده',status:'active',area:'ai',desc:'ابزاری برای تحلیل ساختار نرم‌افزار و افزایش بهره‌وری توسعه.',stack:'Python · AI · Testing',next:'تعیین سنجه‌های ارزیابی و تست‌های قابل‌تکرار',updated:localISO()},
+    {id:'wellness-product',name:'محصول سلامت دیجیتال',kind:'محصول سلامت',status:'paused',area:'products',desc:'محصولی برای مدیریت اطلاعات و فعالیت‌های سلامت.',stack:'Data · UX · AI',next:'بازبینی دامنه و وضعیت داده‌ها',updated:localISO()},
+    {id:'tech-radar',name:'رادار فناوری',kind:'سامانه پایش',status:'idea',area:'ai',desc:'پایش انتشارها، ابزارها، پژوهش‌ها و روندهای فناوری.',stack:'Monitoring · Research · Automation',next:'تعریف منابع و اولویت‌های پایش',updated:localISO()},
+    {id:'k18',name:'K18OS',kind:'سیستم شخصی',status:'active',area:'personal',desc:'سیستم مرکزی برای مدیریت تصمیم‌ها، پروژه‌ها، حوزه‌های زندگی و اجرا.',stack:'Local-first · PWA · Data Architecture',next:'تکمیل تست نصب و پایداری موبایل',updated:localISO()},
+    {id:'recommender-research',name:'پژوهش سیستم توصیه‌گر',kind:'پژوهش',status:'idea',area:'education',desc:'ارزیابی روش‌های توصیه‌گر و مقایسه رویکردهای مختلف.',stack:'Python · Dataset · Evaluation',next:'صورت‌بندی پرسش پژوهش و پروتکل ارزیابی',updated:localISO()}
+  ];
+
+  const DEFAULT_TEAMS = [
+    {id:'work',name:'کار',color:'work'},
+    {id:'personal',name:'شخصی',color:'personal'},
+    {id:'study',name:'دانشگاه',color:'study'},
+    {id:'health',name:'سلامت',color:'health'},
+    {id:'project',name:'پروژه‌ها',color:'project'}
+  ];
+
+  const defaultState = {
+    tasks: [], projects: projectSeed.map(x => ({...x})), domains: domainsSeed.map(x => ({...x})),
+    events: [], reviews: [], notes: [], exam: {target:'',track:'',date:'',rank:'',notes:'',subjects:[],studyLogs:[]}, teams: DEFAULT_TEAMS.map(x => ({...x})),
+    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+  };
+
+  function safeClone(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  function loadState() {
+    try {
+      let raw = localStorage.getItem(STORAGE_KEY);
+      let migrated = false;
+      if (!raw) {
+        for (const key of LEGACY_KEYS) {
+          raw = localStorage.getItem(key);
+          if (raw) { migrated = true; break; }
+        }
+      }
+      if (!raw) return safeClone(defaultState);
+      const parsed = JSON.parse(raw);
+      const result = Core.normaliseState(parsed, defaultState);
+      if (migrated) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(result)); } catch (migrationError) { console.warn('K18OS: legacy data loaded but could not be migrated yet.', migrationError); } }
+      return result;
+    } catch (error) {
+      console.warn('K18OS: local data could not be read.', error);
+      return safeClone(defaultState);
+    }
+  }
+
+  let state = loadState();
+  let activeView = 'home';
+  let taskFilter = 'all';
+  let projectFilter = 'all';
+  let selectedDomain = state.domains[0]?.id || 'career';
+  let calDate = new Date();
+  let selectedDay = localISO();
+  let weekAnchor = new Date();
+  let calendarViewMode = 'week';
+  let formType = null;
+  let editId = null;
+  let eventDraftTime = '';
+  let modalReturnFocus = null;
+  let searchReturnFocus = null;
+  let visibleTeams = new Set(state.teams.map(team => team.id));
+  let toastTimer = null;
+  let heatmapCalendarModel = null;
+  let heatmapActiveDate = localISO();
+  let sankeyFullModel = null;
+  let sankeyHiddenDomains = new Set();
+  let sankeyActiveLink = -1;
+  let matrixHeatmapModel = null;
+  let matrixActiveIndex = -1;
+  let homeChartResizeObserver = null;
+
+  function makeId(prefix = 'id') {
+    if (window.crypto?.randomUUID) return `${prefix}-${crypto.randomUUID()}`;
+    return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+  }
+
+  function escapeHTML(value = '') {
+    return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  }
+
+  function jalaliDate(date) {
+    return new Intl.DateTimeFormat('fa-IR-u-ca-persian', {year:'numeric', month:'long', day:'numeric'}).format(date);
+  }
+
+  function toast(message, kind = 'success') {
+    const element = $('#toast');
+    if (!element) return;
+    element.textContent = message;
+    element.dataset.kind = kind;
+    element.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => element.classList.remove('show'), 2600);
+  }
+
+  function persist(showError = true) {
+    state.updatedAt = new Date().toISOString();
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const status = $('#storageStatus');
+      if (status) status.textContent = 'ذخیره شد';
+      return true;
+    } catch (error) {
+      console.error('K18OS: save failed.', error);
+      if (showError) toast('ذخیره‌سازی مرورگر در دسترس نیست؛ فوراً خروجی JSON بگیر.', 'error');
+      return false;
+    }
+  }
+
+  function navigate(view) {
+    const valid = ['home','execution','hub','projects','domains','calendar','exam','review','settings'];
+    if (!valid.includes(view)) return;
+    activeView = view;
+    $$('.view').forEach(section => section.classList.toggle('active', section.id === `view-${view}`));
+    $$('[data-view]').forEach(button => {
+      const active = button.dataset.view === view;
+      button.classList.toggle('active', active);
+      if (button.hasAttribute('aria-current')) {
+        if (active) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
+      }
+    });
+    const names = {home:'نمای کلی',execution:'میز اجرا',hub:'هاب اصلی',projects:'پروژه‌ها و سیستم‌ها',domains:'حوزه‌های زندگی',calendar:'تقویم و زمان',exam:'کنکور کارشناسی ارشد',review:'مرور و یادداشت‌ها',settings:'تنظیمات و داده‌ها'};
+    $('#crumb').textContent = names[view];
+    render();
+    window.scrollTo({top:0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+  }
+
+  function empty(message, sub = '') {
+    return `<div class="empty"><strong>${escapeHTML(message)}</strong>${sub ? `<span>${escapeHTML(sub)}</span>` : ''}</div>`;
+  }
+
+  function teamById(id) {
+    return state.teams.find(team => team.id === id) || state.teams[0] || DEFAULT_TEAMS[0];
+  }
+
+  function domainById(id) {
+    return state.domains.find(domain => domain.id === id);
+  }
+
+  function projectCard(project) {
+    const status = {active:['فعال',''],paused:['متوقف','orange'],idea:['ایده','blue'],done:['تمام‌شده','']}[project.status] || ['نامشخص',''];
+    const domain = domainById(project.area);
+    return `<article class="project-card">
+      <div class="project-top"><div><h3>${escapeHTML(project.name)}</h3><p>${escapeHTML(project.kind || 'پروژه')}</p></div><span class="pill ${status[1]}">${status[0]}</span></div>
+      <p class="project-description">${escapeHTML(project.desc || 'بدون توضیح')}</p>
+      <div class="project-tags">${String(project.stack || '').split('·').filter(Boolean).slice(0,5).map(item => `<span class="tag">${escapeHTML(item.trim())}</span>`).join('')}</div>
+      <div class="project-foot"><span>حوزه: ${escapeHTML(domain?.name || 'تعریف‌نشده')}</span><span class="project-actions"><button class="link-btn" type="button" data-edit-project="${escapeHTML(project.id)}">ویرایش</button><button class="link-btn danger-link" type="button" data-delete-project="${escapeHTML(project.id)}">حذف</button></span></div>
+      <div class="project-next">اقدام بعدی: ${escapeHTML(project.next || 'تعریف نشده')}</div>
+    </article>`;
+  }
+
+  function taskCard(task) {
+    const domain = domainById(task.area);
+    return `<article class="task-row">
+      <button class="check ${task.done ? 'done' : ''}" type="button" data-complete="${escapeHTML(task.id)}" aria-label="${task.done ? 'بازگرداندن کار به صف' : 'علامت‌زدن کار به‌عنوان انجام‌شده'}" aria-pressed="${String(task.done)}">${task.done ? '<svg><use href="#i-check"></use></svg>' : ''}</button>
+      <div class="task-main"><div class="task-title ${task.done ? 'completed' : ''}">${escapeHTML(task.title)}</div>
+        <div class="task-meta"><span>${escapeHTML(domain?.name || 'بدون حوزه')}</span>${task.due ? `<span>موعد: ${escapeHTML(jalaliDate(Core.fromISO(task.due) || new Date()))}</span>` : ''}<span>${({inbox:'ورودی',now:'NOW',next:'NEXT',someday:'SOMEDAY',done:'انجام‌شده'})[task.lane] || 'ورودی'}</span>${task.priority ? `<span>اولویت: ${escapeHTML(task.priority)}</span>` : ''}</div>
+      </div>
+      <div class="task-actions"><button class="mini-icon" type="button" data-edit-task="${escapeHTML(task.id)}" aria-label="ویرایش ${escapeHTML(task.title)}">ویرایش</button><button class="mini-icon danger-link" type="button" data-delete-task="${escapeHTML(task.id)}" aria-label="حذف ${escapeHTML(task.title)}">حذف</button></div>
+    </article>`;
+  }
+
+  function renderHome() {
+    const today = localISO();
+    const open = state.tasks.filter(task => !task.done);
+    const nowTasks = open.filter(task => task.lane === 'now');
+    const inbox = open.filter(task => task.lane === 'inbox');
+    const doneToday = state.tasks.filter(task => task.done && task.completedAt === today).length;
+    const activeProjects = state.projects.filter(project => project.status === 'active');
+    const focus = Math.min(100, Math.round(doneToday / 3 * 100));
+
+    $('#todayDate').textContent = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {weekday:'long', year:'numeric', month:'long', day:'numeric'}).format(new Date());
+    $('#nowMetric').textContent = `${fa(nowTasks.length)}/۳`;
+    $('#doneMetric').textContent = fa(doneToday);
+    $('#inboxMetric').textContent = fa(inbox.length);
+    $('#focusPercent').textContent = `${fa(focus)}٪`;
+    $('#focusBar').style.width = `${focus}%`;
+    $('#statProjects').textContent = fa(activeProjects.length);
+    $('#statTasks').textContent = fa(open.length);
+    $('#statDomains').textContent = fa(state.domains.filter(domain => domain.priority === 'بالا').length);
+    $('#statNotes').textContent = fa(state.notes.length + state.reviews.length + state.domains.filter(domain => String(domain.notes || '').trim()).length);
+    $('#homeNow').innerHTML = nowTasks.length ? nowTasks.map(taskCard).join('') : empty('هنوز اولویتی برای امروز انتخاب نشده', 'از میز اجرا حداکثر سه کار را به NOW منتقل کن.');
+    $('#homeInbox').innerHTML = inbox.length ? inbox.slice(0,4).map(task => `<div class="inbox-item"><span>${escapeHTML(task.title)}</span><small>${escapeHTML(domainById(task.area)?.name || 'عمومی')}</small></div>`).join('') : empty('ورودی بررسی‌نشده‌ای نداری', 'ذهن آزادتر، تصمیم دقیق‌تر.');
+    $('#inboxCount').textContent = `${fa(inbox.length)} مورد`;
+    $('#homeProjects').innerHTML = activeProjects.length ? activeProjects.slice(0,4).map(projectCard).join('') : empty('پروژه فعالی نیست');
+    $('#systemHealth').innerHTML = `
+      <div class="health-row"><span>کارهای بدون حوزه</span><b>${fa(open.filter(task => !task.area).length)}</b></div>
+      <div class="health-row"><span>پروژه‌های متوقف</span><b>${fa(state.projects.filter(project => project.status === 'paused').length)}</b></div>
+      <div class="health-row"><span>رویدادهای ثبت‌شده</span><b>${fa(state.events.length)}</b></div>
+      <div class="health-row"><span>یادداشت‌ها و مرورها</span><b>${fa(state.notes.length + state.reviews.length)}</b></div>`;
+    renderHomeAnalytics(today);
+  }
+
+  function renderHomeAnalytics(today) {
+    const lanes = [
+      ['inbox','ورودی','inbox'],['now','NOW','now'],['next','NEXT','next'],
+      ['someday','SOMEDAY','someday'],['done','انجام‌شده','done']
+    ];
+    const total = Math.max(1, state.tasks.length);
+    $('#taskDistribution').innerHTML = lanes.map(([key,label,tone]) => {
+      const count = state.tasks.filter(t => key === 'done' ? t.done : !t.done && t.lane === key).length;
+      const pct = Math.round(count / total * 100);
+      return `<div class="distribution-row"><div class="distribution-label"><span><i class="tone-${tone}"></i>${label}</span><b>${fa(count)}</b></div><div class="distribution-track"><span class="tone-${tone}" style="width:${pct}%"></span></div><small>${fa(pct)}٪ از کل</small></div>`;
+    }).join('');
+    const statuses = [['active','فعال'],['paused','متوقف'],['idea','ایده'],['done','تمام‌شده']];
+    const projectTotal = Math.max(1,state.projects.length);
+    $('#projectDistribution').innerHTML = statuses.map(([key,label]) => {
+      const count=state.projects.filter(p=>p.status===key).length, pct=Math.round(count/projectTotal*100);
+      return `<div class="project-status-row"><span>${label}</span><div class="distribution-track"><span style="width:${pct}%"></span></div><b>${fa(count)}</b></div>`;
+    }).join('') || empty('هنوز پروژه‌ای ثبت نشده');
+    const dueTasks=state.tasks.filter(t=>!t.done&&t.due&&t.due>=today).sort((a,b)=>a.due.localeCompare(b.due)).slice(0,4);
+    const upcomingEvents=state.events.filter(e=>e.date>=today).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)).slice(0,4);
+    const items=[
+      ...dueTasks.map(t=>({date:t.due,title:t.title,kind:'موعد کار'})),
+      ...upcomingEvents.map(e=>({date:e.date,title:e.title,kind:'رویداد'}))
+    ].sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5);
+    $('#upcomingAnalytics').innerHTML=items.length?items.map(x=>`<div class="upcoming-row"><span class="upcoming-date">${escapeHTML(jalaliDate(Core.fromISO(x.date)||new Date()))}</span><span class="upcoming-title">${escapeHTML(x.title)}</span><small>${x.kind}</small></div>`).join(''):empty('تعهد زمان‌دار پیش‌رو ثبت نشده','موعد کارها و رویدادها اینجا یکجا دیده می‌شوند.');
+    const high=state.domains.filter(d=>d.priority==='بالا');
+    $('#domainAnalytics').innerHTML=state.domains.slice().sort((a,b)=>({بالا:0,متوسط:1,پایین:2}[a.priority]??3)-({بالا:0,متوسط:1,پایین:2}[b.priority]??3)).slice(0,6).map(d=>`<div class="domain-priority-row"><span>${escapeHTML(d.name)}</span><i class="priority-dot ${d.priority==='بالا'?'high':d.priority==='متوسط'?'medium':'low'}"></i><small>${escapeHTML(d.priority||'تعریف‌نشده')}</small></div>`).join('');
+    renderHomeVisualizations(today);
+  }
+
+  function chartColor(index = 0) {
+    const token = (Math.max(0, Number(index) || 0) % 6) + 1;
+    return `var(--chart-${token}, var(--accent))`;
+  }
+
+  function fullJalaliDate(date) {
+    return window.K18Charts.formatJalaliDate(date);
+  }
+
+  function knownHoliday(date) {
+    const parts = Core.jalaliParts(date);
+    const known = [
+      {month:1,day:1,title:'نوروز'},
+      {month:1,day:13,title:'روز طبیعت'},
+      {month:11,day:22,title:'پیروزی انقلاب اسلامی'},
+      {month:12,day:29,title:'روز ملی‌شدن صنعت نفت'}
+    ];
+    return known.find(item => item.month === parts.month && item.day === parts.day)?.title || '';
+  }
+
+  function activityLevel(value, maximum) {
+    if (!value) return 0;
+    return Math.max(1, Math.min(5, Math.ceil((value / Math.max(1, maximum)) * 5)));
+  }
+
+  function renderHeatmapLegend() {
+    const legend = $('#heatmapLegend');
+    const steps = [
+      ['خیلی کم', 0.16], ['کم', 0.30], ['متوسط', 0.48], ['زیاد', 0.70], ['خیلی زیاد', 1]
+    ];
+    legend.innerHTML = `<button type="button" data-heat-legend="activity" aria-pressed="true" style="--legend-color:var(--chart-1,var(--accent))"><i></i>فعالیت ثبت‌شده</button>${steps.map(([label, opacity]) => `<span class="chart-legend-step" style="--legend-color:var(--chart-1,var(--accent));opacity:${opacity}"><i></i>${label}</span>`).join('')}<span class="chart-legend-step" style="--legend-color:var(--destructive,var(--red))"><i></i>مناسبت</span>`;
+  }
+
+  function renderActivityHeatmap() {
+    const container = $('#activityHeatmapPlot');
+    if (!container || !heatmapCalendarModel) return;
+    const width = Math.round(container.getBoundingClientRect().width || container.clientWidth || 0);
+    if (width < 80) return;
+    const model = heatmapCalendarModel;
+    const maxValue = Math.max(1, ...model.cells.filter(cell => cell.inRange).map(cell => cell.value));
+    const margin = 8;
+    const gap = 3;
+    const cellSize = Math.max(3, Math.min(12, Math.floor((width - margin * 2 - (model.weeks - 1) * gap) / model.weeks)));
+    const top = 26;
+    const height = top + 7 * cellSize + 6 * gap + 8;
+    const opacity = [0, 0.16, 0.30, 0.48, 0.70, 1];
+    const monthLabels = new Map();
+    for (const cell of model.cells) {
+      if (!cell.inRange) continue;
+      const parts = Core.jalaliParts(cell.date);
+      if (parts.day === 1) monthLabels.set(cell.week, new Intl.DateTimeFormat('fa-IR-u-ca-persian', {month:'short'}).format(cell.date));
+    }
+    const monthMarkup = [...monthLabels.entries()].map(([week, label]) => {
+      const x = width - margin - cellSize - week * (cellSize + gap) + cellSize;
+      return `<text x="${x}" y="15" direction="rtl" text-anchor="start">${escapeHTML(label)}</text>`;
+    }).join('');
+    const cellsMarkup = model.cells.map(cell => {
+      const x = width - margin - cellSize - cell.week * (cellSize + gap);
+      const y = top + cell.row * (cellSize + gap);
+      const holiday = cell.inRange ? knownHoliday(cell.date) : '';
+      const active = cell.iso === heatmapActiveDate;
+      const level = cell.inRange ? activityLevel(cell.value, maxValue) : 0;
+      const fill = cell.inRange ? (level ? 'var(--chart-1, var(--accent))' : 'var(--surface2)') : 'transparent';
+      const title = cell.inRange ? `${fullJalaliDate(cell.date)} · ${fa(cell.value)} واحد فعالیت${holiday ? ` · ${holiday}` : ''}` : '';
+      const stroke = holiday ? 'var(--destructive, var(--red))' : (active ? 'var(--text)' : 'var(--line)');
+      const strokeWidth = holiday || active ? 1.5 : 0.5;
+      return `<rect class="heat-cell${holiday ? ' is-holiday' : ''}${active ? ' is-active' : ''}${!cell.inRange ? ' is-outside' : ''}" data-heat-date="${cell.iso}" data-level="${level}" role="gridcell" tabindex="-1" aria-label="${escapeHTML(title)}" x="${x}" y="${y}" width="${cellSize}" height="${cellSize}" rx="2.5" fill="${fill}" fill-opacity="${opacity[level]}" stroke="${stroke}" stroke-width="${strokeWidth}"><title>${escapeHTML(title)}</title></rect>`;
+    }).join('');
+    const cells = model.cells.filter(cell => cell.inRange);
+    const table = `<table class="sr-only"><caption>جدول تقویم فعالیت روزانه</caption><thead><tr><th scope="col">تاریخ شمسی</th><th scope="col">تعداد فعالیت</th><th scope="col">مناسبت</th></tr></thead><tbody>${cells.map(cell => `<tr><th scope="row">${escapeHTML(fullJalaliDate(cell.date))}</th><td>${fa(cell.value)}</td><td>${escapeHTML(knownHoliday(cell.date) || '—')}</td></tr>`).join('')}</tbody></table>`;
+    container.innerHTML = `<svg id="activityHeatmapSvg" xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" style="width:${width}px;height:${height}px;max-width:100%" role="grid" aria-label="تقویم حرارتی فعالیت در ${fa(model.days)} روز اخیر" tabindex="0" aria-describedby="heatmapStatus">${monthMarkup}${cellsMarkup}</svg>${table}`;
+    const selected = cells.find(cell => cell.iso === heatmapActiveDate);
+    if (selected) $('#heatmapStatus').textContent = `${fullJalaliDate(selected.date)} · ${fa(selected.value)} واحد فعالیت${knownHoliday(selected.date) ? ` · ${knownHoliday(selected.date)}` : ''}`;
+    else $('#heatmapStatus').textContent = 'انتخاب روز پاک شد؛ برای مرور روزها از کلیدهای جهت‌نما استفاده کن.';
+    const svg = $('#activityHeatmapSvg');
+    svg.addEventListener('keydown', handleHeatmapKeydown);
+    svg.addEventListener('click', event => {
+      const cellElement = event.target.closest?.('[data-heat-date]');
+      if (!cellElement || !cellElement.dataset.heatDate || cellElement.classList.contains('is-outside')) return;
+      heatmapActiveDate = cellElement.dataset.heatDate;
+      renderActivityHeatmap();
+      $('#activityHeatmapSvg')?.focus();
+    });
+    svg.addEventListener('pointerover', event => {
+      const cellElement = event.target.closest?.('[data-heat-date]');
+      if (!cellElement || !cellElement.dataset.heatDate || cellElement.classList.contains('is-outside')) return;
+      const cell = cells.find(item => item.iso === cellElement.dataset.heatDate);
+      if (cell) $('#heatmapStatus').textContent = `${fullJalaliDate(cell.date)} · ${fa(cell.value)} واحد فعالیت${knownHoliday(cell.date) ? ` · ${knownHoliday(cell.date)}` : ''}`;
+    });
+  }
+
+  function handleHeatmapKeydown(event) {
+    const keys = ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','Escape'];
+    if (!keys.includes(event.key) || !heatmapCalendarModel) return;
+    event.preventDefault();
+    const start = heatmapCalendarModel.start;
+    const end = heatmapCalendarModel.end;
+    let current = heatmapActiveDate ? Core.fromISO(heatmapActiveDate) : null;
+    if (event.key === 'Escape') {
+      heatmapActiveDate = null;
+    } else {
+      if (!current) current = end;
+      if (event.key === 'Home') current = start;
+      else if (event.key === 'End') current = end;
+      else {
+        const delta = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : event.key === 'ArrowLeft' ? 7 : -7;
+        current = Core.addDays(current, delta);
+      }
+      if (current < start) current = start;
+      if (current > end) current = end;
+      heatmapActiveDate = localISO(current);
+    }
+    renderActivityHeatmap();
+    $('#activityHeatmapSvg')?.focus();
+  }
+
+  function renderMatrixLegend() {
+    const legend = $('#matrixLegend');
+    if (!legend) return;
+    legend.innerHTML = '<button type="button" data-matrix-legend="activity" aria-pressed="true" style="--legend-color:var(--chart-1,var(--accent))"><i></i>فعالیت به تفکیک حوزه</button><span class="chart-legend-step"><i style="background:var(--surface2);border:1px solid var(--line)"></i>بدون فعالیت</span>';
+  }
+
+  function renderMatrixHeatmap(activityMap) {
+    const end = new Date();
+    const days = Array.from({length:7}, (_, index) => Core.addDays(end, index - 6));
+    const shortWeekdays = ['ش','ی','د','س','چ','پ','ج'];
+    const counts = state.domains.map(domain => ({
+      domain,
+      total: days.reduce((sum, date) => sum + (activityMap.get(localISO(date))?.byDomain?.[domain.id] || 0), 0)
+    }));
+    const priorityWeight = {بالا:0,متوسط:1,پایین:2};
+    counts.sort((a,b) => b.total - a.total || (priorityWeight[a.domain.priority] ?? 3) - (priorityWeight[b.domain.priority] ?? 3));
+    const rows = counts.slice(0,8);
+    const columnHeaders = days.map(date => {
+      const day = Core.jalaliParts(date).day;
+      const weekday = (date.getDay() + 1) % 7;
+      return {date, day, label:shortWeekdays[weekday]};
+    });
+    const values = rows.map(row => days.map(date => activityMap.get(localISO(date))?.byDomain?.[row.domain.id] || 0));
+    const max = Math.max(1, ...values.flat());
+    matrixHeatmapModel = {rows, columns:columnHeaders, values, max};
+    if (matrixActiveIndex >= rows.length * columnHeaders.length) matrixActiveIndex = -1;
+    drawMatrixHeatmap();
+  }
+
+  function drawMatrixHeatmap() {
+    const container = $('#activityMatrixPlot');
+    if (!container || !matrixHeatmapModel) return;
+    const width = Math.round(container.getBoundingClientRect().width || container.clientWidth || 0);
+    if (width < 100) return;
+    const {rows, columns, values, max} = matrixHeatmapModel;
+    const margin = 8;
+    const labelWidth = Math.min(138, Math.max(88, Math.round(width * 0.27)));
+    const gap = 4;
+    const cellWidth = Math.max(6, (width - labelWidth - margin * 2 - 6 * gap) / 7);
+    const cellHeight = 24;
+    const headerHeight = 34;
+    const rowGap = 5;
+    const height = headerHeight + rows.length * cellHeight + Math.max(0, rows.length - 1) * rowGap + 8;
+    const opacity = [0,0.13,0.28,0.45,0.70,1];
+    const headers = columns.map((col,index) => {
+      const x = width - margin - cellWidth - index * (cellWidth + gap) + cellWidth / 2;
+      return `<g><text x="${x}" y="13" direction="rtl" text-anchor="middle">${col.label}</text><text x="${x}" y="26" direction="rtl" text-anchor="middle">${faDigits(col.day)}</text></g>`;
+    }).join('');
+    const cells = rows.map((row,rowIndex) => {
+      const y = headerHeight + rowIndex * (cellHeight + rowGap);
+      const labelX = labelWidth + 1;
+      const label = `<text x="${labelX}" y="${y + cellHeight/2 + 3}" direction="rtl" text-anchor="start" class="matrix-row-label">${escapeHTML(row.domain.name.length > 23 ? row.domain.name.slice(0,22)+'…' : row.domain.name)}</text>`;
+      const cellMarkup = columns.map((col,colIndex) => {
+        const value = values[rowIndex][colIndex];
+        const level = activityLevel(value,max);
+        const x = width - margin - cellWidth - colIndex * (cellWidth + gap);
+        const index = rowIndex * columns.length + colIndex;
+        const active = index === matrixActiveIndex;
+        const labelText = `${row.domain.name} · ${fullJalaliDate(col.date)} · ${fa(value)} فعالیت`;
+        const fill = level ? 'var(--chart-1, var(--accent))' : 'var(--surface2)';
+        const textColor = level >= 3 ? 'var(--bg)' : 'var(--text)';
+        return `<g class="matrix-svg-cell${active?' is-active':''}" data-matrix-index="${index}" role="gridcell" aria-label="${escapeHTML(labelText)}"><rect x="${x}" y="${y}" width="${cellWidth}" height="${cellHeight}" rx="4" fill="${fill}" fill-opacity="${opacity[level]}" stroke="${active?'var(--text)':'var(--line)'}" stroke-width="${active?1.5:0.5}"/><text x="${x+cellWidth/2}" y="${y+cellHeight/2+3}" direction="rtl" text-anchor="middle" fill="${textColor}">${value ? fa(value) : '—'}</text><title>${escapeHTML(labelText)}</title></g>`;
+      }).join('');
+      return `<g role="row">${label}${cellMarkup}</g>`;
+    }).join('');
+    const table = `<table class="sr-only"><caption>ماتریس شدت فعالیت در هفت روز اخیر</caption><thead><tr><th scope="col">حوزه</th>${columns.map(col => `<th scope="col">${escapeHTML(fullJalaliDate(col.date))}</th>`).join('')}</tr></thead><tbody>${rows.map((row,rowIndex) => `<tr><th scope="row">${escapeHTML(row.domain.name)}</th>${columns.map((col,colIndex) => `<td>${fa(values[rowIndex][colIndex])}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    container.innerHTML = `<svg id="matrixHeatmapSvg" xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" style="width:${width}px;height:${height}px;max-width:100%" role="grid" aria-label="ماتریس حوزه‌ها در هفت روز اخیر" tabindex="0" aria-describedby="matrixStatus">${headers}${cells}</svg>${table}`;
+    if (matrixActiveIndex >= 0) {
+      const rowIndex = Math.floor(matrixActiveIndex / columns.length);
+      const colIndex = matrixActiveIndex % columns.length;
+      const value = values[rowIndex]?.[colIndex] || 0;
+      $('#matrixStatus').textContent = `${rows[rowIndex].domain.name} · ${fullJalaliDate(columns[colIndex].date)} · ${fa(value)} فعالیت`;
+    } else {
+      $('#matrixStatus').textContent = 'برای مرور خانه‌ها از کلیدهای چپ و راست استفاده کن.';
+    }
+    const svg = $('#matrixHeatmapSvg');
+    svg.addEventListener('keydown', handleMatrixKeydown);
+    svg.addEventListener('pointerover', event => {
+      const cell = event.target.closest?.('[data-matrix-index]');
+      if (!cell) return;
+      setMatrixActiveIndex(Number(cell.dataset.matrixIndex));
+    });
+    svg.addEventListener('click', event => {
+      const cell = event.target.closest?.('[data-matrix-index]');
+      if (!cell) return;
+      setMatrixActiveIndex(Number(cell.dataset.matrixIndex));
+      $('#matrixHeatmapSvg')?.focus();
+    });
+  }
+
+  function setMatrixActiveIndex(index) {
+    if (!matrixHeatmapModel) return;
+    const count = matrixHeatmapModel.rows.length * matrixHeatmapModel.columns.length;
+    matrixActiveIndex = index < 0 || index >= count ? -1 : index;
+    const svg = $('#matrixHeatmapSvg');
+    if (!svg) return;
+    svg.querySelectorAll('[data-matrix-index]').forEach(cell => cell.classList.toggle('is-active', Number(cell.dataset.matrixIndex) === matrixActiveIndex));
+    if (matrixActiveIndex >= 0) {
+      const columns = matrixHeatmapModel.columns.length;
+      const rowIndex = Math.floor(matrixActiveIndex / columns);
+      const colIndex = matrixActiveIndex % columns;
+      const value = matrixHeatmapModel.values[rowIndex][colIndex];
+      $('#matrixStatus').textContent = `${matrixHeatmapModel.rows[rowIndex].domain.name} · ${fullJalaliDate(matrixHeatmapModel.columns[colIndex].date)} · ${fa(value)} فعالیت`;
+    } else $('#matrixStatus').textContent = 'برجسته‌سازی پاک شد.';
+  }
+
+  function handleMatrixKeydown(event) {
+    if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','Escape'].includes(event.key) || !matrixHeatmapModel) return;
+    event.preventDefault();
+    const count = matrixHeatmapModel.rows.length * matrixHeatmapModel.columns.length;
+    if (event.key === 'Escape') setMatrixActiveIndex(-1);
+    else if (event.key === 'Home') setMatrixActiveIndex(0);
+    else if (event.key === 'End') setMatrixActiveIndex(count - 1);
+    else {
+      const current = matrixActiveIndex < 0 ? 0 : matrixActiveIndex;
+      const delta = event.key === 'ArrowLeft' ? 1 : event.key === 'ArrowRight' ? -1 : event.key === 'ArrowDown' ? matrixHeatmapModel.columns.length : -matrixHeatmapModel.columns.length;
+      setMatrixActiveIndex(Math.max(0, Math.min(count - 1, current + delta)));
+    }
+  }
+
+  function renderSankeyLegend() {
+    const legend = $('#sankeyLegend');
+    if (!legend || !sankeyFullModel) return;
+    const available = sankeyFullModel.series;
+    const visibleCount = available.filter(series => !sankeyHiddenDomains.has(series.id)).length;
+    legend.innerHTML = available.map((series, index) => {
+      const visible = !sankeyHiddenDomains.has(series.id);
+      const onlyOne = visible && visibleCount <= 1;
+      return `<button type="button" data-sankey-legend="${escapeHTML(series.id)}" aria-pressed="${String(visible)}" ${onlyOne ? 'disabled' : ''} style="--legend-color:${chartColor(index)}"><i></i>${escapeHTML(series.label)}</button>`;
+    }).join('') || '<span class="chart-subtitle">هنوز جریانی برای نمایش وجود ندارد.</span>';
+  }
+
+  function renderSankeyChart() {
+    const container = $('#sankeyPlot');
+    if (!container || !sankeyFullModel) return;
+    const width = Math.round(container.getBoundingClientRect().width || container.clientWidth || 0);
+    if (width < 100) return;
+    const visibleDomains = sankeyFullModel.series.filter(series => !sankeyHiddenDomains.has(series.id)).map(series => series.id);
+    const activeTasks = state.tasks.filter(task => visibleDomains.includes(String(task.area || 'unassigned')));
+    const activeProjects = state.projects.filter(project => visibleDomains.includes(String(project.area || 'unassigned')));
+    const activeDomainRecords = state.domains.filter(domain => visibleDomains.includes(String(domain.id)));
+    const model = window.K18Charts.buildSankeyModel({domains:activeDomainRecords,tasks:activeTasks,projects:activeProjects});
+    const layout = window.K18Charts.layoutSankey(model, width, {minHeight:300});
+    if (!model.total || !layout.links.length) {
+      container.innerHTML = empty('جریان قابل‌نمایشی وجود ندارد','برای دیدن جریان، کار یا پروژه ثبت کن.');
+      $('#sankeyStatus').textContent = 'داده‌ای برای جریان وجود ندارد.';
+      return;
+    }
+    const colorIndex = new Map(sankeyFullModel.series.map((series,index) => [series.id,index]));
+    const sourceById = new Map(layout.nodes.map(node => [node.id,node]));
+    const linkMarkup = layout.links.map((link,index) => {
+      const sourceNode = sourceById.get(link.source);
+      const seriesId = link.seriesId || sourceNode?.seriesId || '';
+      const seriesIndex = colorIndex.get(seriesId) ?? 0;
+      const color = chartColor(seriesIndex);
+      const isActive = index === sankeyActiveLink;
+      const sourceLabel = sourceNode?.label || link.source;
+      const targetLabel = sourceById.get(link.target)?.label || link.target;
+      const title = `${sourceLabel} ← ${targetLabel} · ${fa(link.value)} مورد`;
+      return `<path class="sankey-link${isActive?' is-active':''}${sankeyActiveLink>=0&&!isActive?' is-muted':''}" data-sankey-link="${index}" d="${link.path}" style="--link-color:${color};--link-width:${link.strokeWidth}px" stroke="${color}"><title>${escapeHTML(title)}</title></path>`;
+    }).join('');
+    const nodeMarkup = layout.nodes.map(node => {
+      const seriesIndex = colorIndex.get(node.seriesId) ?? 0;
+      const color = chartColor(seriesIndex);
+      const y = node.y;
+      const centerY = y + node.height / 2;
+      const labelX = node.x + node.width + 6;
+      const label = node.label.length > 22 ? `${node.label.slice(0,21)}…` : node.label;
+      const title = `${node.label} · ${fa(node.value)} مورد`;
+      return `<g><rect class="sankey-node ${node.type}" x="${node.x}" y="${y}" width="${node.width}" height="${node.height}" rx="3" style="--node-color:${color}"/><text class="sankey-node-label" x="${labelX}" y="${centerY+3}" direction="rtl" text-anchor="start">${escapeHTML(label)}</text><title>${escapeHTML(title)}</title></g>`;
+    }).join('');
+    const table = `<table class="sr-only"><caption>جدول جریان کار و پروژه‌ها</caption><thead><tr><th scope="col">مبدأ</th><th scope="col">مقصد</th><th scope="col">تعداد</th></tr></thead><tbody>${layout.links.map(link => `<tr><td>${escapeHTML(sourceById.get(link.source)?.label || link.source)}</td><td>${escapeHTML(sourceById.get(link.target)?.label || link.target)}</td><td>${fa(link.value)}</td></tr>`).join('')}</tbody></table>`;
+    container.innerHTML = `<svg id="sankeySvg" xmlns="http://www.w3.org/2000/svg" width="${layout.width}" height="${layout.height}" style="width:${layout.width}px;height:${layout.height}px;max-width:100%" role="group" aria-label="نمودار جریان حوزه‌ها به وضعیت کارها و پروژه‌ها" tabindex="0" aria-describedby="sankeyStatus">${linkMarkup}${nodeMarkup}</svg>${table}`;
+    const svg = $('#sankeySvg');
+    svg.addEventListener('keydown', handleSankeyKeydown);
+    svg.addEventListener('pointerover', event => {
+      const path = event.target.closest?.('[data-sankey-link]');
+      if (!path) return;
+      setSankeyActiveLink(Number(path.dataset.sankeyLink), false);
+    });
+    svg.addEventListener('pointerout', event => {
+      if (event.relatedTarget && svg.contains(event.relatedTarget)) return;
+      if (sankeyActiveLink >= 0) setSankeyActiveLink(-1, false);
+    });
+    svg.addEventListener('click', event => {
+      const path = event.target.closest?.('[data-sankey-link]');
+      if (path) { setSankeyActiveLink(Number(path.dataset.sankeyLink), false); svg.focus(); }
+    });
+    const active = layout.links[sankeyActiveLink];
+    if (active) {
+      const sourceNode = sourceById.get(active.source), targetNode = sourceById.get(active.target);
+      $('#sankeyStatus').textContent = `جریان فعال: ${sourceNode?.label || ''} ← ${targetNode?.label || ''} · ${fa(active.value)} مورد`;
+    } else {
+      $('#sankeyStatus').textContent = `مجموع موارد در جریان: ${fa(model.total)} · برای برجسته‌کردن مسیر از کلیدهای جهت‌نما استفاده کن.`;
+    }
+  }
+
+  function setSankeyActiveLink(index, rerender = true) {
+    const container = $('#sankeyPlot');
+    const svg = $('#sankeySvg');
+    if (!svg) return;
+    const links = [...svg.querySelectorAll('[data-sankey-link]')];
+    if (index < -1 || index >= links.length) index = -1;
+    sankeyActiveLink = index;
+    links.forEach((path,i) => {
+      path.classList.toggle('is-active', i === index);
+      path.classList.toggle('is-muted', index >= 0 && i !== index);
+    });
+    if (index >= 0) {
+      const path = links[index];
+      const title = path.querySelector('title')?.textContent || '';
+      $('#sankeyStatus').textContent = `جریان فعال: ${title}`;
+    } else {
+      $('#sankeyStatus').textContent = 'برجسته‌سازی پاک شد.';
+    }
+  }
+
+  function handleSankeyKeydown(event) {
+    const keys = ['ArrowLeft','ArrowRight','Home','End','Escape'];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    const svg = $('#sankeySvg');
+    const links = svg ? [...svg.querySelectorAll('[data-sankey-link]')] : [];
+    if (!links.length) return;
+    if (event.key === 'Escape') setSankeyActiveLink(-1, false);
+    else if (event.key === 'Home') setSankeyActiveLink(0, false);
+    else if (event.key === 'End') setSankeyActiveLink(links.length - 1, false);
+    else {
+      const next = sankeyActiveLink < 0 ? 0 : (sankeyActiveLink + (event.key === 'ArrowLeft' ? 1 : -1) + links.length) % links.length;
+      setSankeyActiveLink(next, false);
+    }
+  }
+
+  function renderHomeVisualizations(today) {
+    const activityMap = window.K18Charts.buildActivityMap(state.tasks, state.exam?.studyLogs || []);
+    heatmapCalendarModel = window.K18Charts.buildHeatmapCalendar(Core.fromISO(today) || new Date(), 182, activityMap);
+    if (!heatmapActiveDate || !Core.fromISO(heatmapActiveDate) || heatmapActiveDate < localISO(heatmapCalendarModel.start) || heatmapActiveDate > localISO(heatmapCalendarModel.end)) {
+      heatmapActiveDate = localISO(heatmapCalendarModel.end);
+    }
+    $('#heatmapRangeLabel').textContent = `${fa(182)} روز اخیر`;
+    renderHeatmapLegend();
+    renderActivityHeatmap();
+    renderMatrixLegend();
+    renderMatrixHeatmap(activityMap);
+    sankeyFullModel = window.K18Charts.buildSankeyModel({domains:state.domains,tasks:state.tasks,projects:state.projects});
+    sankeyActiveLink = -1;
+    const liveIds = new Set(sankeyFullModel.series.map(series => series.id));
+    sankeyHiddenDomains = new Set([...sankeyHiddenDomains].filter(id => liveIds.has(id)));
+    renderSankeyLegend();
+    renderSankeyChart();
+    ensureHomeChartObservers();
+  }
+
+  function ensureHomeChartObservers() {
+    if (homeChartResizeObserver || !window.ResizeObserver) {
+      if (!window.ResizeObserver && !homeChartResizeObserver) {
+        window.addEventListener('resize', () => {
+          if (activeView === 'home') { renderActivityHeatmap(); drawMatrixHeatmap(); renderSankeyChart(); }
+        }, {passive:true});
+        homeChartResizeObserver = {fallback:true};
+      }
+      return;
+    }
+    homeChartResizeObserver = new ResizeObserver(entries => {
+      if (activeView !== 'home') return;
+      for (const entry of entries) {
+        if (entry.target.id === 'activityHeatmapPlot') renderActivityHeatmap();
+        if (entry.target.id === 'sankeyPlot') renderSankeyChart();
+        if (entry.target.id === 'activityMatrixPlot') drawMatrixHeatmap();
+      }
+    });
+    homeChartResizeObserver.observe($('#activityHeatmapPlot'));
+    homeChartResizeObserver.observe($('#sankeyPlot'));
+    homeChartResizeObserver.observe($('#activityMatrixPlot'));
+  }
+
+  function renderExam() {
+    const exam = state.exam || (state.exam={target:'',track:'',date:'',rank:'',notes:'',subjects:[],studyLogs:[]});
+    $('#examTarget').value=exam.target||''; $('#examTrack').value=exam.track||'';
+    $('#examDate').value=exam.date||''; $('#examRank').value=exam.rank||'';
+    $('#examNotes').value=exam.notes||'';
+    const remaining=exam.date?Math.ceil((new Date(`${exam.date}T12:00:00`)-new Date(`${localISO()}T12:00:00`))/86400000):null;
+    $('#examCountdown').textContent=remaining===null?'—':fa(Math.max(0,remaining));
+    $('#examTargetSummary').textContent=exam.target?`${exam.target}${exam.track?' · '+exam.track:''}`:'هنوز هدف آزمون تنظیم نشده';
+    const logs=exam.studyLogs||[], subjects=exam.subjects||[];
+    const totalMinutes=logs.reduce((sum,x)=>sum+(Number(x.minutes)||0),0);
+    const todayMinutes=logs.filter(x=>x.date===localISO()).reduce((sum,x)=>sum+(Number(x.minutes)||0),0);
+    const avg=logs.length?Math.round(totalMinutes/logs.length):0;
+    $('#examStats').innerHTML=[
+      ['کل مطالعه',`${fa(Math.floor(totalMinutes/60))} ساعت`],
+      ['مطالعه امروز',`${fa(Math.floor(todayMinutes/60))} ساعت و ${fa(todayMinutes%60)} دقیقه`],
+      ['درس‌های تعریف‌شده',fa(subjects.length)],
+      ['میانگین هر جلسه',`${fa(avg)} دقیقه`]
+    ].map(([label,value])=>`<div class="exam-stat panel"><small>${label}</small><strong>${value}</strong></div>`).join('');
+    $('#examSubjects').innerHTML=subjects.length?subjects.map((s,i)=>`<div class="exam-subject-row"><div><b>${escapeHTML(s.name)}</b><small>ضریب ${fa(s.coefficient||1)} · ${fa(logs.filter(l=>l.subjectId===s.id).reduce((n,l)=>n+(+l.minutes||0),0))} دقیقه مطالعه</small></div><button class="mini-icon danger-link" type="button" data-remove-subject="${escapeHTML(s.id)}">حذف</button></div>`).join(''):empty('هنوز درسی تعریف نشده','درس‌ها و ضرایب را مطابق دفترچه آزمون وارد کن.');
+    $('#studySubject').innerHTML=subjects.length?subjects.map(s=>`<option value="${escapeHTML(s.id)}">${escapeHTML(s.name)}</option>`).join(''):'<option value="">ابتدا درس اضافه کن</option>';
+    $('#studyLogList').innerHTML=logs.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,6).map(l=>`<div class="study-log-row"><span>${escapeHTML(subjects.find(s=>s.id===l.subjectId)?.name||'درس حذف‌شده')}</span><b>${fa(l.minutes)} دقیقه</b><small>${escapeHTML(jalaliDate(Core.fromISO(l.date)||new Date()))}</small></div>`).join('')||empty('هنوز جلسه‌ای ثبت نشده');
+  }
+
+  function saveExamConfig() {
+    state.exam={...(state.exam||{}),target:$('#examTarget').value.trim(),track:$('#examTrack').value.trim(),date:$('#examDate').value,rank:$('#examRank').value};
+    persist();renderExam();toast('هدف کنکور ذخیره شد');
+  }
+  function addExamSubject() {
+    const name=prompt('نام درس را وارد کن:'); if(!name?.trim()) return;
+    const coefficient=Number(prompt('ضریب درس (عدد):','1'))||1;
+    state.exam=state.exam||{subjects:[],studyLogs:[]};
+    state.exam.subjects=state.exam.subjects||[];
+    state.exam.subjects.push({id:makeId('subject'),name:name.trim(),coefficient:Math.max(1,coefficient)});
+    persist();renderExam();toast('درس اضافه شد');
+  }
+  function addStudyLog(event) {
+    event.preventDefault();
+    const subjectId=$('#studySubject').value, minutes=Math.max(1,Math.min(1440,Number($('#studyMinutes').value)||0)), date=$('#studyDate').value||localISO();
+    if(!subjectId){toast('ابتدا یک درس تعریف کن.','error');return;}
+    state.exam.studyLogs=state.exam.studyLogs||[];
+    state.exam.studyLogs.push({id:makeId('study'),subjectId,minutes,date});
+    persist();renderExam();toast('جلسه مطالعه ثبت شد');
+  }
+
+  function renderTasks() {
+    let tasks = state.tasks;
+    if (taskFilter !== 'all') tasks = tasks.filter(task => taskFilter === 'done' ? task.done : !task.done && task.lane === taskFilter);
+    $('#taskCount').textContent = `${fa(tasks.length)} مورد`;
+    const groups = [['inbox','ورودی‌ها'],['now','NOW — تمرکز'],['next','NEXT — صف بعدی'],['someday','SOMEDAY — بعداً'],['done','انجام‌شده']];
+    if (taskFilter === 'all') {
+      $('#taskBoard').innerHTML = groups.map(([key, label]) => {
+        const items = state.tasks.filter(task => key === 'done' ? task.done : !task.done && task.lane === key);
+        return `<section class="panel task-group"><div class="panel-head"><h2>${label}</h2><small>${fa(items.length)} مورد</small></div><div class="task-list">${items.length ? items.map(taskCard).join('') : empty('موردی ثبت نشده')}</div></section>`;
+      }).join('');
+    } else {
+      $('#taskBoard').innerHTML = `<section class="panel"><div class="task-list">${tasks.length ? tasks.map(taskCard).join('') : empty('چیزی در این بخش نیست')}</div></section>`;
+    }
+  }
+
+  function renderProjects() {
+    let projects = state.projects;
+    if (projectFilter !== 'all') projects = projects.filter(project => project.status === projectFilter);
+    $('#projectBoard').innerHTML = projects.length ? projects.map(projectCard).join('') : empty('پروژه‌ای در این وضعیت نیست');
+  }
+
+  function renderDomains() {
+    const domain = domainById(selectedDomain) || state.domains[0];
+    if (!domain) return;
+    $('#domainList').innerHTML = state.domains.map(item => `<button type="button" class="area-select ${item.id === domain.id ? 'active' : ''}" data-domain="${escapeHTML(item.id)}"><span>${escapeHTML(item.name)}</span><span aria-hidden="true">›</span></button>`).join('');
+    $('#domainDetail').innerHTML = `
+      <div class="eyebrow">حوزه زندگی / ${escapeHTML(domain.id.toUpperCase())}</div><h2>${escapeHTML(domain.name)}</h2><p>${escapeHTML(domain.desc)}</p>
+      <div class="area-info"><div class="info-box"><small>دامنه مسئولیت</small><b>${escapeHTML(domain.scope)}</b></div>
+      <div class="info-box"><small>وضعیت فعلی</small><b>${escapeHTML(domain.status)}</b></div>
+      <div class="info-box"><small>اولویت</small><b>${escapeHTML(domain.priority)}</b></div>
+      <div class="info-box"><small>پروژه‌های مرتبط</small><b>${fa(state.projects.filter(project => project.area === domain.id).length)}</b></div></div>
+      <div class="domain-edit-grid"><div class="field"><label for="domainStatus">وضعیت فعلی</label><input id="domainStatus" value="${escapeHTML(domain.status || '')}" maxlength="90"></div>
+      <div class="field"><label for="domainPriority">اولویت</label><select id="domainPriority"><option ${domain.priority==='بالا'?'selected':''}>بالا</option><option ${domain.priority==='متوسط'?'selected':''}>متوسط</option><option ${domain.priority==='پایین'?'selected':''}>پایین</option></select></div></div>
+      <h3 class="section-title">یادداشت و زمینه این حوزه</h3><textarea class="notes" id="domainNotes" aria-label="یادداشت حوزه">${escapeHTML(domain.notes || '')}</textarea>
+      <div class="domain-save-row"><button class="btn primary small" id="saveDomain" type="button">ذخیره تغییرات حوزه</button></div>
+      <h3 class="section-title">پروژه‌های مرتبط</h3><div class="project-grid">${state.projects.filter(project => project.area === domain.id).map(projectCard).join('') || empty('پروژه‌ای متصل نیست')}</div>`;
+    $('#saveDomain').onclick = () => {
+      domain.notes = $('#domainNotes').value;
+      domain.status = $('#domainStatus').value.trim();
+      domain.priority = $('#domainPriority').value;
+      persist(); renderDomains(); renderHome(); toast('تغییرات حوزه ذخیره شد');
+    };
+  }
+
+  function getJalaliMonthLabel(date) {
+    return new Intl.DateTimeFormat('fa-IR-u-ca-persian', {month:'long', year:'numeric'}).format(date);
+  }
+
+  function renderMonthCalendar() {
+    const month = Core.jalaliMonthDays(calDate);
+    $('#calTitle').textContent = getJalaliMonthLabel(month.first);
+    const headers = ['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'];
+    let cells = headers.map(label => `<div class="cal-day">${label}</div>`).join('');
+    const offset = (month.first.getDay() + 1) % 7;
+    for (let i = 0; i < offset; i++) cells += '<div class="cal-date muted" aria-hidden="true"></div>';
+    const today = localISO();
+    month.days.forEach(item => {
+      const hasEvents = state.events.some(event => event.date === item.iso && visibleTeams.has(event.teamId));
+      const hasTasks = state.tasks.some(task => task.due === item.iso && !task.done);
+      cells += `<button type="button" class="cal-date ${item.iso === today ? 'today' : ''} ${item.iso === selectedDay ? 'selected' : ''}" data-day="${item.iso}" aria-label="${faDigits(item.day)} ${getJalaliMonthLabel(item.date)}" aria-pressed="${String(item.iso === selectedDay)}">${fa(item.day)}${hasEvents || hasTasks ? '<i class="cal-marker"></i>' : ''}</button>`;
+    });
+    $('#calGrid').innerHTML = cells;
+    renderDayEvents();
+  }
+
+  function renderDayEvents() {
+    const date = Core.fromISO(selectedDay) || new Date();
+    $('#selectedDateTitle').textContent = jalaliDate(date);
+    const events = state.events.filter(event => event.date === selectedDay && visibleTeams.has(event.teamId));
+    const tasks = state.tasks.filter(task => task.due === selectedDay && !task.done);
+    const eventHTML = events.sort((a,b) => Core.parseTime(a.time) - Core.parseTime(b.time)).map(event => {
+      const team = teamById(event.teamId);
+      return `<div class="event"><button class="event-edit" type="button" data-edit-event="${escapeHTML(event.id)}"><b>${escapeHTML(event.title)}</b></button><small>${escapeHTML(faDigits(event.time))} · ${escapeHTML(team.name)} · ${fa(event.duration)} دقیقه</small></div>`;
+    }).join('');
+    const taskHTML = tasks.map(task => `<div class="event task-event"><button class="event-edit" type="button" data-edit-task="${escapeHTML(task.id)}"><b>${escapeHTML(task.title)}</b></button><small>موعد کار · ${escapeHTML(task.lane.toUpperCase())}</small></div>`).join('');
+    $('#dayEvents').innerHTML = eventHTML + taskHTML || empty('برای این روز چیزی ثبت نشده');
+  }
+
+  function getOccasions() {
+    const known = [
+      {month:1,day:1,title:'نوروز',detail:'آغاز سال نو خورشیدی'},
+      {month:1,day:13,title:'روز طبیعت',detail:'سیزده‌بدر'},
+      {month:11,day:22,title:'پیروزی انقلاب اسلامی',detail:'مناسبت تقویم رسمی'},
+      {month:12,day:29,title:'روز ملی‌شدن صنعت نفت',detail:'مناسبت تقویم رسمی'}
+    ];
+    const today = new Date();
+    const results = [];
+    for (let offset = 0; offset <= 420; offset++) {
+      const date = Core.addDays(today, offset);
+      const parts = Core.jalaliParts(date);
+      const match = known.find(item => item.month === parts.month && item.day === parts.day);
+      if (match) results.push({...match, date, iso:localISO(date), year:parts.year});
+      if (results.length >= 4) break;
+    }
+    return results;
+  }
+
+  function renderUpcomingOccasions() {
+    const upcoming = getOccasions();
+    $('#upcomingOccasions').innerHTML = upcoming.length ? upcoming.map(item => `<div class="occasion-item"><div class="occasion-date">${escapeHTML(new Intl.DateTimeFormat('fa-IR-u-ca-persian',{day:'numeric',month:'short'}).format(item.date))}</div><div><b>${escapeHTML(item.title)}</b><small>${escapeHTML(item.detail)}</small></div></div>`).join('') : empty('مناسبت پیش‌رویی در بازهٔ نمایش نیست');
+  }
+
+  function eventPosition(event) {
+    const startMinutes = Core.parseTime(event.time);
+    const duration = Math.max(15, Number(event.duration) || 60);
+    const visibleStart = WEEK_START_HOUR * 60;
+    const visibleEnd = WEEK_END_HOUR * 60;
+    const clippedStart = Math.max(startMinutes, visibleStart);
+    const clippedEnd = Math.min(startMinutes + duration, visibleEnd);
+    if (clippedEnd <= clippedStart) return null;
+    return {top:(clippedStart - visibleStart) / 60 * SLOT_HEIGHT, height:Math.max(22, (clippedEnd - clippedStart) / 60 * SLOT_HEIGHT)};
+  }
+
+  function renderWeekCalendar() {
+    const days = Core.saturdayWeek(weekAnchor);
+    const end = days[6];
+    const rangeLabel = `${jalaliDate(days[0])} تا ${jalaliDate(end)}`;
+    $('#weekRange').textContent = rangeLabel;
+    let markup = '<div class="week-corner">ساعت</div>';
+    days.forEach(day => {
+      const date = localISO(day);
+      const parts = Core.jalaliParts(day);
+      const weekday = new Intl.DateTimeFormat('fa-IR', {weekday:'short'}).format(day);
+      markup += `<div class="week-day-head ${date === localISO() ? 'today' : ''}"><span>${weekday}</span><b>${fa(parts.day)}</b></div>`;
+    });
+    markup += '<div class="week-time-axis">';
+    for (let hour = WEEK_START_HOUR; hour < WEEK_END_HOUR; hour++) {
+      markup += `<div class="week-hour-label" style="top:${(hour-WEEK_START_HOUR)*SLOT_HEIGHT}px">${fa(hour)}:۰۰</div>`;
+    }
+    markup += '</div>';
+
+    let visibleEvents = [];
+    let visibleTasks = [];
+    days.forEach(day => {
+      const date = localISO(day);
+      const events = state.events.filter(event => event.date === date && visibleTeams.has(event.teamId));
+      const tasks = state.tasks.filter(task => task.due === date && !task.done);
+      visibleEvents = visibleEvents.concat(events);
+      visibleTasks = visibleTasks.concat(tasks);
+      const laidOut = Core.layoutOverlappingEvents(events);
+      let dayMarkup = `<div class="week-day-column ${date === localISO() ? 'today' : ''}" data-week-date="${date}" role="gridcell" aria-label="${jalaliDate(day)}">`;
+      for (const event of laidOut) {
+        const pos = eventPosition(event);
+        if (!pos) continue;
+        const team = teamById(event.teamId);
+        const width = 100 / event.laneCount;
+        const inlineStart = event.lane * width;
+        dayMarkup += `<button type="button" class="week-event team-${escapeHTML(team.color)}" draggable="true" data-week-event="${escapeHTML(event.id)}" style="top:${pos.top+2}px;height:${pos.height-4}px;inset-inline-start:${inlineStart}%;width:${width}%" aria-label="${escapeHTML(event.title)}؛ ${escapeHTML(faDigits(event.time))}؛ ${escapeHTML(team.name)}"><strong>${escapeHTML(event.title)}</strong><small>${escapeHTML(faDigits(event.time))} · ${escapeHTML(team.name)}</small></button>`;
+      }
+      tasks.forEach(task => {
+        const dueMinutes = Core.parseTime(task.time || '09:00');
+        if (dueMinutes >= WEEK_START_HOUR*60 && dueMinutes < WEEK_END_HOUR*60) {
+          const top = (dueMinutes - WEEK_START_HOUR*60) / 60 * SLOT_HEIGHT;
+          dayMarkup += `<button type="button" class="week-task-deadline" data-edit-task="${escapeHTML(task.id)}" style="top:${top}px" aria-label="موعد کار: ${escapeHTML(task.title)}">موعد: ${escapeHTML(task.title)}</button>`;
+        }
+      });
+      dayMarkup += '</div>';
+      markup += dayMarkup;
+    });
+    $('#weekGrid').innerHTML = markup;
+    $('#weekGrid').setAttribute('aria-rowcount', String(WEEK_HOURS + 1));
+    $('#teamFilters').innerHTML = state.teams.map(team => `<label class="team-filter"><input type="checkbox" data-team-check="${escapeHTML(team.id)}" ${visibleTeams.has(team.id) ? 'checked' : ''}><i class="team-dot ${escapeHTML(team.color)}"></i><span>${escapeHTML(team.name)}</span></label>`).join('');
+    $('#teamFilterCount').textContent = `${fa(visibleTeams.size)} فعال`;
+    $('#weekEventCount').textContent = fa(visibleEvents.length);
+    $('#weekTaskCount').textContent = fa(visibleTasks.length);
+    $('#weekTeamCount').textContent = fa(new Set(visibleEvents.map(event => event.teamId)).size);
+    renderUpcomingOccasions();
+  }
+
+  function setCalendarMode(mode) {
+    calendarViewMode = mode === 'month' ? 'month' : 'week';
+    const isWeek = calendarViewMode === 'week';
+    $('#weekCalendarView').hidden = !isWeek;
+    $('#monthCalendarView').hidden = isWeek;
+    $('#showWeekView').classList.toggle('active', isWeek);
+    $('#showMonthView').classList.toggle('active', !isWeek);
+    $('#showWeekView').setAttribute('aria-selected', String(isWeek));
+    $('#showMonthView').setAttribute('aria-selected', String(!isWeek));
+  }
+
+  function renderReviews() {
+    const latest = state.reviews[0];
+    $('#reviewWins').value = latest?.wins || '';
+    $('#reviewBlocks').value = latest?.blocks || '';
+    $('#reviewStop').value = latest?.stop || '';
+    $('#reviewNext').value = latest?.next || '';
+    $('#reviewHistory').innerHTML = state.reviews.length ? state.reviews.map(review => `<button type="button" class="review-history-item" data-review="${escapeHTML(review.id)}"><span><b>${escapeHTML(review.dateLabel || review.date || '')}</b><small>${escapeHTML((review.next || review.wins || 'مرور هفتگی').slice(0,100))}</small></span><i aria-hidden="true">›</i></button>`).join('') : empty('هنوز مروری ذخیره نشده');
+    renderNotes();
+  }
+
+  function renderNotes(query = '') {
+    const normalQuery = query.trim().toLocaleLowerCase('fa');
+    const notes = state.notes.filter(note => !normalQuery || `${note.title} ${note.content} ${note.tags || ''}`.toLocaleLowerCase('fa').includes(normalQuery));
+    $('#notesList').innerHTML = notes.length ? notes.map(note => `<article class="note-card"><div><h3>${escapeHTML(note.title)}</h3><p>${escapeHTML((note.content || '').slice(0,210))}${String(note.content || '').length > 210 ? '…' : ''}</p><small>${escapeHTML(domainById(note.area)?.name || 'بدون حوزه')} · ${escapeHTML(note.updatedLabel || note.createdLabel || '')}${note.tags ? ` · ${escapeHTML(note.tags)}` : ''}</small></div><div class="note-actions"><button type="button" class="mini-icon" data-edit-note="${escapeHTML(note.id)}">ویرایش</button><button type="button" class="mini-icon danger-link" data-delete-note="${escapeHTML(note.id)}">حذف</button></div></article>`).join('') : empty('یادداشتی پیدا نشد');
+  }
+
+  function render() {
+    if (activeView === 'home') renderHome();
+    if (activeView === 'execution') renderTasks();
+    if (activeView === 'projects') renderProjects();
+    if (activeView === 'domains') renderDomains();
+    if (activeView === 'calendar') {
+      renderWeekCalendar(); renderMonthCalendar(); setCalendarMode(calendarViewMode);
+    }
+    if (activeView === 'exam') renderExam();
+    if (activeView === 'review') renderReviews();
+  }
+
+  function field(label, name, value = '', type = 'text', options = null, full = false, required = false) {
+    let control;
+    if (type === 'textarea') {
+      control = `<textarea id="${name}" name="${name}" ${required ? 'required' : ''}>${escapeHTML(value || '')}</textarea>`;
+    } else if (type === 'select') {
+      control = `<select id="${name}" name="${name}" ${required ? 'required' : ''}>${options.map(option => `<option value="${escapeHTML(option[0])}" ${String(value) === String(option[0]) ? 'selected' : ''}>${escapeHTML(option[1])}</option>`).join('')}</select>`;
+    } else {
+      control = `<input id="${name}" name="${name}" type="${type}" value="${escapeHTML(value || '')}" ${required ? 'required' : ''} ${type === 'text' ? 'maxlength="180"' : ''}>`;
+    }
+    return `<div class="field ${full ? 'full' : ''}"><label for="${name}">${label}</label>${control}</div>`;
+  }
+
+  function openModal(type, id = null) {
+    formType = type;
+    editId = id;
+    modalReturnFocus = document.activeElement;
+    const list = type === 'task' ? state.tasks : type === 'project' ? state.projects : type === 'event' ? state.events : state.notes;
+    const object = id ? list.find(item => item.id === id) : {};
+    if (id && !object) { toast('مورد موردنظر پیدا نشد.', 'error'); return; }
+    const isTask = type === 'task';
+    const isProject = type === 'project';
+    const isEvent = type === 'event';
+    const isNote = type === 'note';
+    const headings = {task:id?'ویرایش کار':'ثبت کار یا ورودی',project:id?'ویرایش پروژه':'پروژه جدید',event:id?'ویرایش رویداد':'ثبت رویداد',note:id?'ویرایش یادداشت':'یادداشت جدید'};
+    $('#modalTitle').textContent = headings[type] || 'ثبت مورد جدید';
+    let html = '';
+
+    if (isTask) {
+      html += field('عنوان کار','title',object.title,'text',null,true,true);
+      html += field('حوزه','area',object.area || '','select',[['','بدون حوزه'],...state.domains.map(domain => [domain.id,domain.name])]);
+      html += field('جایگاه در صف','lane',object.lane || 'inbox','select',[['inbox','ورودی'],['now','NOW'],['next','NEXT'],['someday','SOMEDAY']]);
+      html += field('اولویت','priority',object.priority || 'متوسط','select',[['بالا','بالا'],['متوسط','متوسط'],['پایین','پایین']]);
+      html += field('موعد','due',object.due || '','date');
+      html += field('توضیح','description',object.description,'textarea',null,true);
+    } else if (isProject) {
+      html += field('نام پروژه','name',object.name,'text',null,true,true);
+      html += field('نوع','kind',object.kind || 'محصول','text');
+      html += field('وضعیت','status',object.status || 'idea','select',[['active','فعال'],['paused','متوقف'],['idea','ایده'],['done','تمام‌شده']]);
+      html += field('حوزه','area',object.area || 'products','select',state.domains.map(domain => [domain.id,domain.name]));
+      html += field('شرح','desc',object.desc,'textarea',null,true);
+      html += field('فناوری‌ها / برچسب‌ها','stack',object.stack,'text',null,true);
+      html += field('اقدام بعدی','next',object.next,'text',null,true);
+    } else if (isEvent) {
+      const teamId = object.teamId || 'work';
+      const pills = state.teams.map(team => `<label class="team-pill"><input type="radio" name="teamId" value="${escapeHTML(team.id)}" ${teamId === team.id ? 'checked' : ''} required><span><i class="team-dot ${escapeHTML(team.color)}"></i>${escapeHTML(team.name)}</span></label>`).join('');
+      html += field('عنوان رویداد','title',object.title,'text',null,true,true);
+      html += field('تاریخ','date',object.date || selectedDay,'date',null,false,true);
+      html += field('ساعت شروع','time',object.time || eventDraftTime || '09:00','time',null,false,true);
+      html += `<div class="field full"><span class="field-label">تیم / حوزه</span><div class="team-pills">${pills}</div></div>`;
+      html += field('مدت','duration',String(object.duration || 60),'select',[['15','۱۵ دقیقه'],['30','۳۰ دقیقه'],['45','۴۵ دقیقه'],['60','۱ ساعت'],['90','۱ ساعت و ۳۰ دقیقه'],['120','۲ ساعت'],['180','۳ ساعت'],['240','۴ ساعت'],['360','۶ ساعت']]);
+      html += field('توضیح','description',object.description,'textarea',null,true);
+    } else if (isNote) {
+      html += field('عنوان یادداشت','title',object.title,'text',null,true,true);
+      html += field('حوزه مرتبط','area',object.area || '','select',[['','بدون حوزه'],...state.domains.map(domain => [domain.id,domain.name])]);
+      html += field('برچسب‌ها','tags',object.tags,'text',null,true);
+      html += field('متن یادداشت','content',object.content,'textarea',null,true,true);
+    }
+
+    if (id && isEvent) html += `<div class="field full"><button type="button" class="btn danger" data-delete-event="${escapeHTML(id)}">حذف رویداد</button></div>`;
+    if (id && isTask) html += `<div class="field full"><button type="button" class="btn danger" data-delete-task="${escapeHTML(id)}">حذف کار</button></div>`;
+    if (id && isProject) html += `<div class="field full"><button type="button" class="btn danger" data-delete-project="${escapeHTML(id)}">حذف پروژه</button></div>`;
+    if (id && isNote) html += `<div class="field full"><button type="button" class="btn danger" data-delete-note="${escapeHTML(id)}">حذف یادداشت</button></div>`;
+
+    $('#formFields').innerHTML = html;
+    $('#modal').classList.add('open');
+    $('#modal').setAttribute('aria-hidden','false');
+    document.body.classList.add('modal-open');
+    setTimeout(() => $('#formFields input:not([type=radio]), #formFields textarea, #formFields select')?.focus(), 40);
+  }
+
+  function closeModal() {
+    $('#modal').classList.remove('open');
+    $('#modal').setAttribute('aria-hidden','true');
+    document.body.classList.remove('modal-open');
+    if (modalReturnFocus?.isConnected) modalReturnFocus.focus();
+    modalReturnFocus = null;
+  }
+
+  function saveForm(event) {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.currentTarget).entries());
+    const now = new Date().toISOString();
+    if (!String(data.title || data.name || '').trim()) { toast('عنوان را وارد کن.', 'error'); return; }
+
+    if (formType === 'task') {
+      if (data.lane === 'now' && state.tasks.filter(task => task.lane === 'now' && !task.done && task.id !== editId).length >= 3) { toast('ظرفیت NOW پر است؛ ابتدا یک مورد را جابه‌جا کن.', 'error'); return; }
+      if (data.lane === 'next' && state.tasks.filter(task => task.lane === 'next' && !task.done && task.id !== editId).length >= 5) { toast('ظرفیت NEXT پر است؛ ابتدا صف را سبک کن.', 'error'); return; }
+      const existing = editId ? state.tasks.find(task => task.id === editId) : null;
+      if (existing) Object.assign(existing, data, {done:false, completedAt:null, updatedAt:now});
+      else state.tasks.unshift({id:makeId('task'), ...data, done:false, createdAt:now, updatedAt:now});
+    } else if (formType === 'project') {
+      const existing = editId ? state.projects.find(project => project.id === editId) : null;
+      if (existing) Object.assign(existing, data, {updated:localISO()});
+      else state.projects.unshift({id:makeId('project'), ...data, updated:localISO()});
+    } else if (formType === 'event') {
+      data.duration = Math.max(15, Math.min(720, Number(data.duration) || 60));
+      const existing = editId ? state.events.find(item => item.id === editId) : null;
+      if (existing) Object.assign(existing, data, {updatedAt:now});
+      else state.events.push({id:makeId('event'), ...data, createdAt:now});
+    } else if (formType === 'note') {
+      const existing = editId ? state.notes.find(item => item.id === editId) : null;
+      if (existing) Object.assign(existing, data, {updatedAt:now, updatedLabel:jalaliDate(new Date())});
+      else state.notes.unshift({id:makeId('note'), ...data, createdAt:now, createdLabel:jalaliDate(new Date()), updatedLabel:jalaliDate(new Date())});
+    }
+    persist();
+    closeModal();
+    render();
+    toast('ذخیره شد');
+  }
+
+  function deleteItem(type, id) {
+    const labels = {task:'کار',project:'پروژه',event:'رویداد',note:'یادداشت'};
+    if (!confirm(`این ${labels[type]} حذف شود؟`)) return;
+    const key = {task:'tasks',project:'projects',event:'events',note:'notes'}[type];
+    state[key] = state[key].filter(item => item.id !== id);
+    persist();
+    if ($('#modal').classList.contains('open')) closeModal();
+    render();
+    toast(`${labels[type]} حذف شد`);
+  }
+
+  function addReview() {
+    const review = {
+      id:makeId('review'), date:localISO(), dateLabel:jalaliDate(new Date()),
+      wins:$('#reviewWins').value.trim(), blocks:$('#reviewBlocks').value.trim(),
+      stop:$('#reviewStop').value.trim(), next:$('#reviewNext').value.trim(),
+      createdAt:new Date().toISOString()
+    };
+    if (![review.wins,review.blocks,review.stop,review.next].some(Boolean)) { toast('برای ذخیره مرور، حداقل یک بخش را تکمیل کن.', 'error'); return; }
+    state.reviews.unshift(review);
+    persist(); renderReviews(); renderHome(); toast('مرور ذخیره شد');
+  }
+
+  function openReview(id) {
+    const review = state.reviews.find(item => item.id === id);
+    if (!review) return;
+    $('#reviewWins').value = review.wins || '';
+    $('#reviewBlocks').value = review.blocks || '';
+    $('#reviewStop').value = review.stop || '';
+    $('#reviewNext').value = review.next || '';
+    toast('مرور قبلی بارگذاری شد');
+  }
+
+  function setTeamVisibility(id, checked) {
+    if (checked) visibleTeams.add(id); else visibleTeams.delete(id);
+    renderWeekCalendar(); renderMonthCalendar();
+  }
+
+  function timeAtPointer(dayColumn, clientY) {
+    const rect = dayColumn.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(0.999, (clientY - rect.top) / rect.height));
+    const rawMinutes = WEEK_START_HOUR * 60 + ratio * WEEK_HOURS * 60;
+    const snapped = Math.max(WEEK_START_HOUR * 60, Math.min(WEEK_END_HOUR * 60 - 15, Math.round(rawMinutes / 15) * 15));
+    return Core.formatTime(snapped);
+  }
+
+  function handleCalendarClick(event) {
+    const eventButton = event.target.closest('[data-week-event]');
+    if (eventButton) { openModal('event', eventButton.dataset.weekEvent); return; }
+    const taskButton = event.target.closest('[data-edit-task]');
+    if (taskButton) return; // Let the global task editor handle the click; do not open a new event.
+    const dayColumn = event.target.closest('[data-week-date]');
+    if (dayColumn) {
+      selectedDay = dayColumn.dataset.weekDate;
+      eventDraftTime = timeAtPointer(dayColumn, event.clientY);
+      openModal('event');
+    }
+  }
+
+  function handleDragStart(event) {
+    const button = event.target.closest('[data-week-event]');
+    if (!button || !event.dataTransfer) return;
+    event.dataTransfer.setData('text/plain', button.dataset.weekEvent);
+    event.dataTransfer.effectAllowed = 'move';
+  }
+
+  function handleDrop(event) {
+    const column = event.target.closest('[data-week-date]');
+    if (!column || !event.dataTransfer) return;
+    event.preventDefault();
+    const id = event.dataTransfer.getData('text/plain');
+    const item = state.events.find(current => current.id === id);
+    if (!item) return;
+    item.date = column.dataset.weekDate;
+    selectedDay = item.date;
+    item.time = timeAtPointer(column, event.clientY);
+    item.updatedAt = new Date().toISOString();
+    persist(); renderWeekCalendar(); renderMonthCalendar(); toast('زمان رویداد جابه‌جا شد');
+  }
+
+  function openSearch() {
+    searchReturnFocus = document.activeElement;
+    $('#searchOverlay').hidden = false;
+    $('#searchOverlay').classList.add('open');
+    $('#searchInput').value = '';
+    $('#searchResults').innerHTML = empty('عبارت جست‌وجو را وارد کن');
+    setTimeout(() => $('#searchInput').focus(), 30);
+  }
+
+  function closeSearch() {
+    $('#searchOverlay').classList.remove('open');
+    $('#searchOverlay').hidden = true;
+    if (searchReturnFocus?.isConnected) searchReturnFocus.focus();
+  }
+
+  function runSearch(query) {
+    const term = query.trim().toLocaleLowerCase('fa');
+    if (!term) { $('#searchResults').innerHTML = empty('عبارت جست‌وجو را وارد کن'); return; }
+    const results = [];
+    state.tasks.forEach(item => { if (`${item.title} ${item.description || ''}`.toLocaleLowerCase('fa').includes(term)) results.push({type:'task',id:item.id,title:item.title,meta:'کار'}); });
+    state.projects.forEach(item => { if (`${item.name} ${item.desc || ''} ${item.stack || ''}`.toLocaleLowerCase('fa').includes(term)) results.push({type:'project',id:item.id,title:item.name,meta:'پروژه'}); });
+    state.events.forEach(item => { if (`${item.title} ${item.description || ''}`.toLocaleLowerCase('fa').includes(term)) results.push({type:'event',id:item.id,title:item.title,meta:`رویداد · ${jalaliDate(Core.fromISO(item.date) || new Date())}`}); });
+    state.notes.forEach(item => { if (`${item.title} ${item.content || ''} ${item.tags || ''}`.toLocaleLowerCase('fa').includes(term)) results.push({type:'note',id:item.id,title:item.title,meta:'یادداشت'}); });
+    (state.exam?.subjects||[]).forEach(item => { if (item.name.toLocaleLowerCase('fa').includes(term)) results.push({type:'exam',id:item.id,title:item.name,meta:'درس کنکور ارشد'}); });
+    state.domains.forEach(item => { if (`${item.name} ${item.desc || ''} ${item.notes || ''}`.toLocaleLowerCase('fa').includes(term)) results.push({type:'domain',id:item.id,title:item.name,meta:'حوزه زندگی'}); });
+    $('#searchResults').innerHTML = results.length ? results.slice(0,30).map(item => `<button type="button" class="search-result" data-search-type="${item.type}" data-search-id="${escapeHTML(item.id)}"><span><b>${escapeHTML(item.title)}</b><small>${escapeHTML(item.meta)}</small></span><i aria-hidden="true">›</i></button>`).join('') : empty('نتیجه‌ای پیدا نشد');
+  }
+
+  function openSearchResult(type, id) {
+    closeSearch();
+    if (type === 'domain') { selectedDomain = id; navigate('domains'); return; }
+    if (type === 'exam') { navigate('exam'); return; }
+    if (type === 'task') openModal('task',id);
+    if (type === 'project') openModal('project',id);
+    if (type === 'event') { navigate('calendar'); openModal('event',id); }
+    if (type === 'note') { navigate('review'); openModal('note',id); }
+  }
+
+  function exportData() {
+    const payload = {
+      app:'K18OS', schemaVersion:4, exportedAt:new Date().toISOString(),
+      data:state
+    };
+    const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url; anchor.download = `K18OS-backup-${localISO()}.json`;
+    document.body.appendChild(anchor); anchor.click(); anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    toast('فایل پشتیبان آماده شد');
+  }
+
+  async function importData(file) {
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const raw = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+      if (!raw || !Array.isArray(raw.tasks) || !Array.isArray(raw.projects) || !Array.isArray(raw.domains)) throw new Error('invalid backup');
+      if (!confirm('اطلاعات فعلی با محتوای فایل پشتیبان جایگزین شود؟')) return;
+      state = Core.normaliseState(raw, defaultState);
+      visibleTeams = new Set(state.teams.map(team => team.id));
+      persist(); navigate('home'); toast('پشتیبان بازیابی شد');
+    } catch (error) {
+      console.error(error);
+      toast('فایل پشتیبان معتبر یا قابل‌خواندن نیست.', 'error');
+    } finally {
+      $('#importFile').value = '';
+    }
+  }
+
+  function resetWorkspace() {
+    if (!confirm('همه اطلاعات ذخیره‌شده K18OS روی این مرورگر پاک شود؟ قبل از ادامه خروجی پشتیبان بگیر.')) return;
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      LEGACY_KEYS.forEach(key => localStorage.removeItem(key));
+    } catch (error) { console.warn(error); }
+    state = safeClone(defaultState);
+    visibleTeams = new Set(state.teams.map(team => team.id));
+    persist(); navigate('home'); toast('فضای کاری بازنشانی شد');
+  }
+
+  function bind() {
+    $$('[data-view]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.view)));
+    $$('[data-go]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.go)));
+
+    ['newTask','newTask2','quickBtn'].forEach(id => { const element = $('#'+id); if (element) element.addEventListener('click', () => openModal('task')); });
+    $('#newProject').addEventListener('click', () => openModal('project'));
+    $('#saveExamConfig').addEventListener('click', saveExamConfig);
+    $('#addExamSubject').addEventListener('click', addExamSubject);
+    $('#studyLogForm').addEventListener('submit', addStudyLog);
+    $('#saveExamNotes').addEventListener('click', () => { state.exam=state.exam||{}; state.exam.notes=$('#examNotes').value; persist(); toast('یادداشت کنکور ذخیره شد'); });
+    $('#studyDate').value=localISO();
+    $('#calendarAddEvent').addEventListener('click', () => openModal('event'));
+    $('#addDeadline').addEventListener('click', () => openModal('event'));
+
+    $('#closeModal').addEventListener('click', closeModal);
+    $('#cancelModal').addEventListener('click', closeModal);
+    $('#entityForm').addEventListener('submit', saveForm);
+    $('#modal').addEventListener('click', event => { if (event.target.id === 'modal') closeModal(); });
+
+    $('#taskFilters').addEventListener('click', event => {
+      const button = event.target.closest('[data-filter]'); if (!button) return;
+      taskFilter = button.dataset.filter;
+      $$('#taskFilters .filter').forEach(item => item.classList.toggle('active', item === button));
+      renderTasks();
+    });
+    $('#projectFilters').addEventListener('click', event => {
+      const button = event.target.closest('[data-pfilter]'); if (!button) return;
+      projectFilter = button.dataset.pfilter;
+      $$('#projectFilters .filter').forEach(item => item.classList.toggle('active', item === button));
+      renderProjects();
+    });
+
+    $('#showWeekView').addEventListener('click', () => setCalendarMode('week'));
+    $('#showMonthView').addEventListener('click', () => setCalendarMode('month'));
+    $('#prevWeek').addEventListener('click', () => { weekAnchor = Core.addDays(weekAnchor,-7); renderWeekCalendar(); });
+    $('#nextWeek').addEventListener('click', () => { weekAnchor = Core.addDays(weekAnchor,7); renderWeekCalendar(); });
+    $('#weekToday').addEventListener('click', () => { weekAnchor = new Date(); renderWeekCalendar(); });
+    $('#prevMonth').addEventListener('click', () => { calDate = Core.addDays(Core.jalaliMonthDays(calDate).first,-1); renderMonthCalendar(); });
+    $('#nextMonth').addEventListener('click', () => { calDate = Core.addDays(Core.jalaliMonthDays(calDate).first,40); renderMonthCalendar(); });
+    $('#weekGrid').addEventListener('click', handleCalendarClick);
+    $('#weekGrid').addEventListener('dragstart', handleDragStart);
+    $('#weekGrid').addEventListener('dragover', event => { if (event.target.closest('[data-week-date]')) event.preventDefault(); });
+    $('#weekGrid').addEventListener('drop', handleDrop);
+    $('#teamFilters').addEventListener('change', event => {
+      const checkbox = event.target.closest('[data-team-check]'); if (!checkbox) return;
+      setTeamVisibility(checkbox.dataset.teamCheck, checkbox.checked);
+    });
+
+    $('#saveReview').addEventListener('click', addReview);
+    $('#addNote').addEventListener('click', () => openModal('note'));
+    $('#noteSearch').addEventListener('input', event => renderNotes(event.target.value));
+
+    $('#exportData').addEventListener('click', exportData);
+    $('#importFile').addEventListener('change', event => importData(event.target.files?.[0]));
+    $('#resetData').addEventListener('click', resetWorkspace);
+    $('#searchBtn').addEventListener('click', openSearch);
+    $('#searchClose').addEventListener('click', closeSearch);
+    $('#searchInput').addEventListener('input', event => runSearch(event.target.value));
+    $('#searchOverlay').addEventListener('click', event => { if (event.target.id === 'searchOverlay') closeSearch(); });
+
+    document.body.addEventListener('click', event => {
+      const heatLegend = event.target.closest('[data-heat-legend]');
+      if (heatLegend) { toast('این نمودار یک طیف تک‌رنگ دارد؛ برای حفظ معنای شدت، سری رنگی قابل‌حذف نیست.', 'info'); return; }
+      const matrixLegend = event.target.closest('[data-matrix-legend]');
+      if (matrixLegend) { toast('ماتریس یک سری فعالیت تک‌رنگ دارد و برای حفظ مقیاس شدت مخفی نمی‌شود.', 'info'); return; }
+      const sankeyLegend = event.target.closest('[data-sankey-legend]');
+      if (sankeyLegend) {
+        const id = sankeyLegend.dataset.sankeyLegend;
+        const visible = sankeyFullModel?.series.filter(series => !sankeyHiddenDomains.has(series.id)).length || 0;
+        const isVisible = !sankeyHiddenDomains.has(id);
+        if (isVisible && visible <= 1) { toast('حداقل یک حوزه باید در نمودار باقی بماند.', 'info'); return; }
+        if (isVisible) sankeyHiddenDomains.add(id); else sankeyHiddenDomains.delete(id);
+        sankeyActiveLink = -1;
+        renderSankeyLegend(); renderSankeyChart();
+        return;
+      }
+      const removeSubject=event.target.closest('[data-remove-subject]');
+      if(removeSubject){state.exam.subjects=(state.exam.subjects||[]).filter(s=>s.id!==removeSubject.dataset.removeSubject);persist();renderExam();return;}
+      const complete = event.target.closest('[data-complete]');
+      if (complete) {
+        const task = state.tasks.find(item => item.id === complete.dataset.complete);
+        if (!task) return;
+        if (task.done) {
+          task.done = false; task.lane = task.previousLane || 'inbox'; task.completedAt = null; delete task.previousLane;
+        } else {
+          task.previousLane = task.lane; task.done = true; task.lane = 'done'; task.completedAt = localISO();
+        }
+        persist(); render(); return;
+      }
+      const editTask = event.target.closest('[data-edit-task]');
+      if (editTask) { openModal('task',editTask.dataset.editTask); return; }
+      const deleteTask = event.target.closest('[data-delete-task]');
+      if (deleteTask) { deleteItem('task',deleteTask.dataset.deleteTask); return; }
+      const editProject = event.target.closest('[data-edit-project]');
+      if (editProject) { openModal('project',editProject.dataset.editProject); return; }
+      const deleteProject = event.target.closest('[data-delete-project]');
+      if (deleteProject) { deleteItem('project',deleteProject.dataset.deleteProject); return; }
+      const editEvent = event.target.closest('[data-edit-event]');
+      if (editEvent) { openModal('event',editEvent.dataset.editEvent); return; }
+      const deleteEvent = event.target.closest('[data-delete-event]');
+      if (deleteEvent) { deleteItem('event',deleteEvent.dataset.deleteEvent); return; }
+      const editNote = event.target.closest('[data-edit-note]');
+      if (editNote) { openModal('note',editNote.dataset.editNote); return; }
+      const deleteNote = event.target.closest('[data-delete-note]');
+      if (deleteNote) { deleteItem('note',deleteNote.dataset.deleteNote); return; }
+      const domainButton = event.target.closest('[data-domain]');
+      if (domainButton) { selectedDomain = domainButton.dataset.domain; renderDomains(); return; }
+      const dayButton = event.target.closest('[data-day]');
+      if (dayButton) { selectedDay = dayButton.dataset.day; renderMonthCalendar(); return; }
+      const reviewButton = event.target.closest('[data-review]');
+      if (reviewButton) { openReview(reviewButton.dataset.review); return; }
+      const searchResult = event.target.closest('[data-search-type]');
+      if (searchResult) { openSearchResult(searchResult.dataset.searchType,searchResult.dataset.searchId); return; }
+    });
+
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        if ($('#modal').classList.contains('open')) closeModal();
+        if ($('#searchOverlay').classList.contains('open')) closeSearch();
+      }
+      if (event.key === 'Tab' && $('#modal').classList.contains('open')) {
+        const focusable = $$('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])', $('#modal'));
+        if (!focusable.length) return;
+        const first = focusable[0], last = focusable[focusable.length-1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+    });
+
+    // PWA install prompt is optional; normal browser use remains available.
+    let installPrompt = null;
+    window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); installPrompt = event; $('#installApp').hidden = false; });
+    $('#installApp').addEventListener('click', async () => {
+      if (!installPrompt) { toast('برای نصب، نسخه میزبانی‌شده روی HTTPS یا localhost را باز کن.', 'info'); return; }
+      installPrompt.prompt();
+      await installPrompt.userChoice;
+      installPrompt = null; $('#installApp').hidden = true;
+    });
+  }
+
+  bind();
+  render();
+  navigate('home');
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register('./sw.js').catch(error => console.warn('K18OS offline cache unavailable:', error));
+  }
+
+  // A tiny diagnostic surface used by the included automated smoke tests.
+  window.K18OS = {
+    getState: () => safeClone(state),
+    getCalendarMode: () => calendarViewMode,
+    navigate,
+    openModal,
+    setCalendarMode,
+    render
+  };
+})();
