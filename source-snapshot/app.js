@@ -1562,6 +1562,7 @@
     navigator.serviceWorker.register('./sw.js').catch(error => console.warn('K18OS offline cache unavailable:', error));
   }
   syncCloudState();
+  window.addEventListener('k18os:localdatachange', () => { if (cloudReady) queueCloudSync(); });
   window.addEventListener('online', syncCloudState);
   window.addEventListener('focus', syncCloudState);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncCloudState(); });
