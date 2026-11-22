@@ -28,6 +28,10 @@ module.exports = async function handler(request) {
   if (request.method !== 'GET' && request.method !== 'PUT') {
     return json({ error: 'Method not allowed' }, 405, { Allow: 'GET, PUT' });
   }
+  if (request.method === 'PUT') {
+    const origin = request.headers.get('origin');
+    if (origin && new URL(origin).host !== new URL(request.url).host) return json({ error: 'Cross-origin writes are not allowed' }, 403);
+  }
 
   try {
     const { get, put } = await import('@vercel/blob');
