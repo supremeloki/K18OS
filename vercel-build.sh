@@ -34,7 +34,9 @@ test -s public/orb-loader.js
 test -s api/state.js
 test -s package.json
 node --check api/state.js
-grep -q 'K18OS V5.3.2' public/index.html
+grep -q '"type": "module"' package.json
+grep -q 'export default { fetch: handler };' api/state.js
+grep -q 'K18OS V5.3.3' public/index.html
 grep -q 'id="appSplash"' public/index.html
 grep -q 'id="thinkingOrb"' public/index.html
 grep -q 'orb-loader.js' public/index.html
