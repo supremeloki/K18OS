@@ -134,6 +134,22 @@ test('local store writes schema version, validates and preserves data across a n
   second.clear();assert.equal(second.readRaw(),null);
 });
 
+test('local storage quota failure leaves the previous persisted workspace untouched',()=>{
+  const map=new Map();
+  const initial=validWorkspace();
+  const key='k18os.quota-test';
+  map.set(key,JSON.stringify(initial));
+  const storage={
+    getItem:k=>map.has(k)?map.get(k):null,
+    setItem:(k,v)=>{throw new Error('QuotaExceededError');},
+    removeItem:k=>map.delete(k)
+  };
+  const store=Data.createLocalStore(storage,key);
+  const before=store.readRaw();
+  assert.throws(()=>store.write({...initial,tasks:[...initial.tasks,{id:'t-new',title:'جدید',lane:'next',done:false,status:'todo',priority:'متوسط',tags:[],repeat:'none',repeatUntil:'',projectId:'',area:''}]}),/QuotaExceededError/);
+  assert.equal(store.readRaw(),before,'failed setItem must not replace the previous serialized workspace');
+});
+
 test('legacy v0 state remains readable and is stamped with current schema',()=>{
   const next=Data.normalizeWorkspace({tasks:[],projects:[],domains:[],events:[],reviews:[],notes:[]},defaults());
   assert.equal(next.schemaVersion,8);
