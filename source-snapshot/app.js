@@ -361,7 +361,7 @@
   }
 
 
-  const CLOUD_LOCAL_KEYS = ['k18os.notifications.v1','k18os.notification-preferences.v1','k18os.daily-checkins.v1','k18os-theme','k18os-theme-updated','k18os.settings.v1'];
+  const CLOUD_LOCAL_KEYS = ['k18os.notifications.v1','k18os.notification-preferences.v1','k18os.daily-checkins.v1','k18os.deleted-records.v1','k18os-theme','k18os-theme-updated','k18os.settings.v1'];
 
   function cloudSnapshot() {
     const snapshot = safeClone(state);
@@ -1829,6 +1829,27 @@
     toast('ذخیره شد');
   }
 
+  function recordDeletionTombstone(collection, record) {
+    const allowed = new Set(['tasks','projects','events','timeBlocks','notes','domains']);
+    if (!allowed.has(collection) || !record?.id) return false;
+    try {
+      const raw = localStorage.getItem('k18os.deleted-records.v1');
+      const entries = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(entries)) throw new Error('Deletion tombstone store is malformed');
+      const id = collection + ':' + String(record.id);
+      const tombstone = {id,collection,recordId:String(record.id),deletedAt:new Date().toISOString()};
+      const next = entries.filter(item => item?.id !== id);
+      next.push(tombstone);
+      if (next.length > 10000) throw new Error('Deletion tombstone safety limit reached');
+      localStorage.setItem('k18os.deleted-records.v1',JSON.stringify(next));
+      return true;
+    } catch (error) {
+      console.error('K18OS: deletion tombstone could not be persisted.', error);
+      toast('ثبت امن حذف ممکن نشد؛ برای جلوگیری از بازگشت یا از دست‌رفتن داده، حذف انجام نشد.', 'error');
+      return false;
+    }
+  }
+
   function deleteItem(type, id) {
     const labels = {task:'کار',project:'پروژه',event:'رویداد',timeBlock:'Time Block',note:'یادداشت',domain:'حوزه'};
     const key = {task:'tasks',project:'projects',event:'events',timeBlock:'timeBlocks',note:'notes',domain:'domains'}[type];
@@ -1840,6 +1861,7 @@
       if(hasHistory){toast('این حوزه سابقهٔ داده یا مرور دارد؛ برای حفظ تاریخچه حذفش نمی‌کنیم.','error');return;}
     }
     if (!confirm(`این ${labels[type]} حذف شود؟`)) return;
+    if (!recordDeletionTombstone(key,target)) return;
     if (type === 'task') {
       recordTaskHistory('deleted',target,{title:{from:target.title,to:'حذف‌شده'},lane:{from:target.lane,to:''}});
       state.timeBlocks.forEach(block=>{if(block.taskId===id)block.taskId='';});
@@ -2065,6 +2087,8 @@
         window.K18SettingsUI?.reloadFromStorage?.();
         window.K18NotificationsUI?.reloadFromStorage?.();
         if (cloudReady) queueCloudSync();
+      } else {
+        try { localStorage.removeItem('k18os.deleted-records.v1'); } catch (storageError) { console.warn('K18OS: stale deletion tombstones could not be cleared after backup restore.', storageError); }
       }
       visibleTeams = new Set(state.teams.map(team => team.id));
       navigate('home'); toast('پشتیبان بازیابی شد');
