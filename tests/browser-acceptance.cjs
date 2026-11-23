@@ -221,6 +221,14 @@ async function checkNoHorizontalOverflow(page, label) {
     await desktop.locator('#inAppNotificationsEnabled').uncheck();
     await desktop.locator('#notificationCategories [data-notification-category="critical"]').uncheck();
     await desktop.locator('#notificationCategories [data-notification-priority="reminders"]').selectOption('80');
+    // Browser-owned permission is granted only through an explicit user action in a secure context.
+    await desktop.context().grantPermissions(['notifications'], { origin: new URL(BASE_URL).origin });
+    await desktop.locator('#enableNotifications').click();
+    await desktop.waitForFunction(() => 'Notification' in window && Notification.permission === 'granted');
+    await desktop.waitForFunction(() => JSON.parse(localStorage.getItem('k18os.notification-preferences.v1') || '{}').channels?.browser === true);
+    await desktop.locator('#testNotification').click();
+    await desktop.waitForFunction(() => document.querySelector('#notificationEngineStatus').textContent.includes('موفقیت'));
+
     const phase10Settings = await desktop.evaluate(() => ({
       settings: JSON.parse(localStorage.getItem('k18os.settings.v1') || '{}'),
       preferences: JSON.parse(localStorage.getItem('k18os.notification-preferences.v1') || '{}')
@@ -257,14 +265,6 @@ async function checkNoHorizontalOverflow(page, label) {
     assert.equal(await desktop.locator('#browserNotificationsEnabled').isChecked(), true);
     assert.equal(await desktop.locator('#notificationCategories [data-notification-category="critical"]').isChecked(), false);
     assert.equal(await desktop.locator('#notificationCategories [data-notification-priority="reminders"]').inputValue(), '80');
-
-    // Browser-owned permission is granted only through an explicit user action in a secure context.
-    await desktop.context().grantPermissions(['notifications'], { origin: new URL(BASE_URL).origin });
-    await desktop.locator('#enableNotifications').click();
-    await desktop.waitForFunction(() => 'Notification' in window && Notification.permission === 'granted');
-    await desktop.waitForFunction(() => JSON.parse(localStorage.getItem('k18os.notification-preferences.v1') || '{}').channels?.browser === true);
-    await desktop.locator('#testNotification').click();
-    await desktop.waitForFunction(() => document.querySelector('#notificationEngineStatus').textContent.includes('موفقیت'));
 
     // Export includes versioned workspace data plus local theme/notification preferences.
     const backupDownloadPromise = desktop.waitForEvent('download');
