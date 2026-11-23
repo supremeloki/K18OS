@@ -441,10 +441,55 @@
     };
   }
 
-    function createBackup(workspace,exportedAt) {
+    function mergeRecords(preferred = [], secondary = [], keyField = 'id') {
+    const merged = new Map();
+    for (const item of secondary) merged.set(item?.[keyField] || JSON.stringify(item), item);
+    for (const item of preferred) merged.set(item?.[keyField] || JSON.stringify(item), item);
+    return [...merged.values()];
+  }
+
+  function mergeWorkspaceStates(local, remote, mergedAt = new Date().toISOString()) {
+    const localIsNewer = Date.parse(local?.updatedAt || 0) >= Date.parse(remote?.updatedAt || 0);
+    const preferred = localIsNewer ? local : remote;
+    const secondary = localIsNewer ? remote : local;
+    const merged = { ...secondary, ...preferred };
+    for (const key of ['tasks','projects','domains','domainEntries','events','reviews','notes','teams','taskHistory']) {
+      merged[key] = mergeRecords(preferred[key] || [], secondary[key] || []);
+    }
+    merged.exam = { ...(secondary.exam || {}), ...(preferred.exam || {}) };
+    for (const key of ['target','track','date','rank','notes']) {
+      if (!merged.exam[key] && secondary.exam?.[key]) merged.exam[key] = secondary.exam[key];
+    }
+    merged.exam.subjects = mergeRecords(preferred.exam?.subjects || [], secondary.exam?.subjects || []);
+    merged.exam.studyLogs = mergeRecords(preferred.exam?.studyLogs || [], secondary.exam?.studyLogs || []);
+    const preferredLocal = preferred.__k18osLocalData || {};
+    const secondaryLocal = secondary.__k18osLocalData || {};
+    merged.__k18osLocalData = { ...secondaryLocal, ...preferredLocal };
+    const localThemeTime = Date.parse(local?.__k18osLocalData?.['k18os-theme-updated'] || 0);
+    const remoteThemeTime = Date.parse(remote?.__k18osLocalData?.['k18os-theme-updated'] || 0);
+    if (remoteThemeTime > localThemeTime && remote?.__k18osLocalData?.['k18os-theme']) {
+      merged.__k18osLocalData['k18os-theme'] = remote.__k18osLocalData['k18os-theme'];
+      merged.__k18osLocalData['k18os-theme-updated'] = remote.__k18osLocalData['k18os-theme-updated'];
+    }
+    for (const [key, field] of [['k18os.notifications.v1','id'],['k18os.daily-checkins.v1','date']]) {
+      try {
+        const a = JSON.parse(preferredLocal[key] || '[]'), b = JSON.parse(secondaryLocal[key] || '[]');
+        merged.__k18osLocalData[key] = JSON.stringify(mergeRecords(a, b, field));
+      } catch {}
+    }
+    merged.updatedAt = mergedAt;
+    return merged;
+  }
+
+  function createBackup(workspace,exportedAt) {
     const validation=validateWorkspace(workspace);
     if(!validation.valid) throw new Error('Cannot export invalid workspace: '+validation.errors.join('; '));
-    return {app:'K18OS',schemaVersion:CURRENT_SCHEMA_VERSION,exportedAt:exportedAt||new Date().toISOString(),data:{...workspace,schemaVersion:CURRENT_SCHEMA_VERSION}};
+    const backup = {app:'K18OS',schemaVersion:CURRENT_SCHEMA_VERSION,exportedAt:exportedAt||new Date().toISOString(),data:{...workspace,schemaVersion:CURRENT_SCHEMA_VERSION}};
+    const serialized = JSON.stringify(backup);
+    if (new TextEncoder().encode(serialized).byteLength > MAX_BACKUP_BYTES) {
+      throw new Error('Backup file exceeds the 5 MiB safety limit and cannot be restored by this version');
+    }
+    return backup;
   }
 
   function parseBackup(text) {
