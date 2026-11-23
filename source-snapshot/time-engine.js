@@ -69,7 +69,7 @@
   function eventInterval(event,viewerTimeZone=systemTimeZone()){
     if(event&&event.startAt&&event.endAt){
       const start=new Date(event.startAt),end=new Date(event.endAt),zone=event.timeZone||viewerTimeZone;
-      const explicit=value=>typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$/.test(value);
+      const explicit=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value);
       if(!explicit(event.startAt)||!explicit(event.endAt)||!parseISO(event.startAt.slice(0,10))||!parseISO(event.endAt.slice(0,10))||!validTimeZone(zone)||!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start)return {status:'invalid',start:null,end:null,timeZone:zone};
       return {status:'exact',start,end,timeZone:zone};
     }
