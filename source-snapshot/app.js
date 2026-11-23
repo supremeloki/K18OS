@@ -1146,6 +1146,13 @@
   }
 
   function renderTasks() {
+    $('#taskSearch').value = taskSearch;
+    $('#taskStatusFilter').value = taskStatusFilter;
+    $('#taskSort').value = taskSort;
+    $('#taskDueFilter').value = taskDueFilter;
+    $('#taskDateMode').value = taskDateMode;
+    $('#taskDateFilter').value = taskDateFilter;
+    $$('#taskFilters [data-filter]').forEach(button => button.classList.toggle('active',button.dataset.filter === taskFilter));
     let tasks = Execution.filterTasks(state.tasks, {
       lane: taskFilter,
       status: taskStatusFilter,
