@@ -254,8 +254,8 @@ test('notification center exposes seven categories, check-in and settings', () =
 
 test('versioned data layer is loaded and shipped in the PWA shell', () => {
   const dataLayer = read('../data-layer.js');
-  assert.match(index, /data-layer\\.js/);
-  assert.match(sw, /data-layer\\.js/);
-  assert.match(buildScript, /public\\/data-layer\\.js/);
-  assert.match(dataLayer, /CURRENT_SCHEMA_VERSION = 5/);
+  assert.ok(index.includes('data-layer.js'));
+  assert.ok(sw.includes('data-layer.js'));
+  assert.ok(buildScript.includes('public/data-layer.js'));
+  assert.ok(dataLayer.includes('CURRENT_SCHEMA_VERSION = 5'));
 });
