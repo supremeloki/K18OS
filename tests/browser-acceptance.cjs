@@ -56,7 +56,7 @@ async function checkNoHorizontalOverflow(page, label) {
     desktop.on('console', message => { if (message.type() === 'error') desktopDiagnostics.consoleErrors.push(message.text()); });
     desktop.on('requestfailed', request => desktopDiagnostics.requestFailures.push({ url: request.url(), error: request.failure()?.errorText }));
     await waitForReady(desktop, desktopDiagnostics);
-    assert.equal(await desktop.title(), 'K18OS V5.4.0 — سیستم‌عامل شخصی');
+    assert.equal(await desktop.title(), 'K18OS V5.6.0 — سیستم‌عامل شخصی');
     assert.ok(await desktop.locator('#sideNav').isVisible(), 'desktop sidebar navigation must be visible');
     assert.ok(!(await desktop.locator('#mobileNav').isVisible()), 'mobile navigation must be hidden on desktop');
     assert.equal(await desktop.locator('#sideNav [data-view]').count(), 5, 'desktop navigation has five destinations');
@@ -66,6 +66,136 @@ async function checkNoHorizontalOverflow(page, label) {
     await assertNavigationSynced(desktop, 'hub');
     await desktop.locator('#sideNav [data-view="home"]').click();
     await assertNavigationSynced(desktop, 'home');
+
+    // Create a real Life Domain through the UI.
+    await desktop.locator('#view-home [data-go="domains"]').click();
+    await desktop.locator('#newDomain').click();
+    await desktop.locator('#formFields [name="name"]').fill('حوزه E2E');
+    await desktop.locator('#formFields [name="category"]').selectOption('technology');
+    await desktop.locator('#formFields [name="status"]').fill('در حال اجرا');
+    await desktop.locator('#entityForm button[type="submit"]').click();
+    await desktop.locator('#modal').waitFor({ state: 'hidden' });
+    const domainId = await desktop.evaluate(() => window.K18OS.getState().domains.find(item => item.name === 'حوزه E2E')?.id);
+    assert.ok(domainId, 'domain must persist after create');
+
+    // Create a project and link it to the new domain.
+    await desktop.locator('#sideNav [data-view="home"]').click();
+    await desktop.locator('#view-home [data-go="projects"]').click();
+    await desktop.locator('#newProject').click();
+    await desktop.locator('#formFields [name="name"]').fill('پروژه E2E');
+    await desktop.locator('#formFields [name="area"]').selectOption(domainId);
+    await desktop.locator('#entityForm button[type="submit"]').click();
+    await desktop.locator('#modal').waitFor({ state: 'hidden' });
+    const projectId = await desktop.evaluate(() => window.K18OS.getState().projects.find(item => item.name === 'پروژه E2E')?.id);
+    assert.ok(projectId, 'project must persist after create');
+
+    const addTask = async (title, options = {}) => {
+      await desktop.evaluate(() => window.K18OS.navigate('home'));
+      await desktop.locator('#newTask').click();
+      const form = desktop.locator('#formFields');
+      await form.locator('[name="title"]').fill(title);
+      await form.locator('[name="area"]').selectOption(options.area || domainId);
+      await form.locator('[name="projectId"]').selectOption(options.projectId || projectId);
+      await form.locator('[name="lane"]').selectOption(options.lane || 'now');
+      await form.locator('[name="status"]').selectOption(options.status || 'todo');
+      await form.locator('[name="priority"]').selectOption(options.priority || 'بالا');
+      if (options.due) await form.locator('[name="due"]').fill(options.due);
+      if (options.repeat) await form.locator('[name="repeat"]').selectOption(options.repeat);
+      if (options.tags) await form.locator('[name="tags"]').fill(options.tags);
+      if (options.description) await form.locator('[name="description"]').fill(options.description);
+      await desktop.locator('#entityForm button[type="submit"]').click();
+      return desktop.locator('#modal').waitFor({ state: 'hidden' }).catch(() => null);
+    };
+
+    const today = await desktop.evaluate(() => {
+      const d = new Date();
+      return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+    });
+    const recurringTitle = 'کار تکرارشونده E2E';
+    await addTask(recurringTitle,{lane:'now',status:'in_progress',priority:'بالا',due:today,repeat:'weekly',tags:'E2E، AI، E2E',description:'شرح اولیه'});
+    let task = await desktop.evaluate(title => window.K18OS.getState().tasks.find(item => item.title === title), recurringTitle);
+    assert.ok(task, 'task must persist after create');
+    assert.equal(task.area,domainId);
+    assert.equal(task.projectId,projectId);
+    assert.equal(task.status,'in_progress');
+    assert.deepEqual(task.tags,['E2E','AI']);
+    assert.equal(task.repeat,'weekly');
+
+    // Search, filter and sort are bound to persisted task data.
+    await desktop.locator('#sideNav [data-view="execution"]').click();
+    await desktop.locator('#taskSearch').fill('کار تکرارشونده E2E');
+    assert.equal(await desktop.locator('#taskCount').innerText(),'۱ مورد');
+    await desktop.locator('#taskStatusFilter').selectOption('blocked');
+    assert.equal(await desktop.locator('#taskCount').innerText(),'۰ مورد');
+    await desktop.locator('#taskStatusFilter').selectOption('all');
+    await desktop.locator('#taskSort').selectOption('priority_desc');
+    await desktop.locator('#taskSearch').fill('');
+    const taskId = task.id;
+
+    // Edit the task and verify a durable change-history event.
+    await desktop.locator('#view-execution [data-edit-task="' + taskId + '"]').click();
+    assert.ok(await desktop.locator('.task-history-list li').count() >= 1, 'created history should appear in edit form');
+    await desktop.locator('#formFields [name="description"]').fill('شرح ویرایش‌شده');
+    await desktop.locator('#entityForm button[type="submit"]').click();
+    await desktop.locator('#modal').waitFor({ state: 'hidden' });
+    await desktop.locator('#view-execution [data-edit-task="' + taskId + '"]').click();
+    assert.ok((await desktop.locator('.task-history-panel').innerText()).includes('ویرایش کار'), 'edit event should be retained');
+    await desktop.locator('#closeModal').click();
+
+    // Completion creates the next recurrence and keeps both records.
+    await desktop.locator('#view-execution [data-complete="' + taskId + '"]').click();
+    const recurrenceState = await desktop.evaluate(title => {
+      const state = window.K18OS.getState();
+      return {
+        tasks: state.tasks.filter(item => item.title === title),
+        actions: state.taskHistory.filter(item => item.taskId && state.tasks.some(task => task.title === title && task.id === item.taskId)).map(item => item.action)
+      };
+    }, recurringTitle);
+    assert.equal(recurrenceState.tasks.length,2,'one completed occurrence and one next occurrence must exist');
+    assert.equal(recurrenceState.tasks.filter(item=>item.done).length,1);
+    assert.ok(recurrenceState.tasks.some(item=>!item.done && item.due && item.due>today));
+    assert.ok(recurrenceState.actions.includes('completed'));
+    assert.ok(recurrenceState.actions.includes('recurrence_created'));
+
+    // Fill the NOW lane and prove the UI refuses a fourth active item.
+    await addTask('کار NOW دوم E2E',{lane:'now',status:'todo'});
+    await addTask('کار NOW سوم E2E',{lane:'now',status:'todo'});
+    await desktop.evaluate(() => window.K18OS.navigate('home'));
+    await desktop.locator('#newTask').click();
+    await desktop.locator('#formFields [name="title"]').fill('کار NOW چهارم E2E');
+    await desktop.locator('#formFields [name="lane"]').selectOption('now');
+    await desktop.locator('#formFields [name="status"]').selectOption('todo');
+    await desktop.locator('#entityForm button[type="submit"]').click();
+    await desktop.waitForFunction(() => document.querySelector('#toast').textContent.includes('ظرفیت NOW پر است'));
+    const nowCount = await desktop.evaluate(() => window.K18OS.getState().tasks.filter(item=>!item.done&&item.lane==='now').length);
+    assert.equal(nowCount,3,'NOW must never exceed three active tasks');
+    await desktop.locator('#closeModal').click();
+
+    // Verify Home date ranges, metrics, completion drill-down and persistence after reload.
+    await desktop.evaluate(() => window.K18OS.navigate('home'));
+    await desktop.locator('#homeRangeControls [data-home-range="7"]').click();
+    assert.ok((await desktop.locator('#homeRangeLabel').innerText()).length>0);
+    assert.notEqual((await desktop.locator('#homePeriodCreated').innerText()).trim(),'۰');
+    assert.ok(await desktop.locator('#homeMilestoneProgress').count()===1);
+    const completionBar = desktop.locator('#homeCompletionTrend [data-home-drill="completion-date"]').last();
+    if (await completionBar.count()) {
+      await completionBar.click();
+      assert.ok(await desktop.locator('#view-execution').evaluate(node=>node.classList.contains('active')));
+      assert.ok(await desktop.locator('#taskDateFilter').inputValue());
+    }
+    await desktop.reload({waitUntil:'domcontentloaded'});
+    await waitForReady(desktop,{consoleErrors:[],requestFailures:[]});
+    const persisted = await desktop.evaluate(title => {
+      const state=window.K18OS.getState();
+      return {
+        task:state.tasks.some(item=>item.title===title),
+        history:state.taskHistory.some(item=>item.action==='completed'&&item.title===title),
+        linkedProject:state.tasks.some(item=>item.title===title&&item.projectId)
+      };
+    },recurringTitle);
+    assert.ok(persisted.task && persisted.history && persisted.linkedProject,'task, project relationship and history must survive reload');
+    await desktop.evaluate(() => window.K18OS.navigate('home'));
+    await desktop.locator('#homeRangeControls [data-home-range="30"]').click();
     await checkNoHorizontalOverflow(desktop, 'desktop 1440px');
     await desktop.screenshot({ path: path.join(OUTPUT_DIR, 'desktop-1440x960.png'), fullPage: true });
 

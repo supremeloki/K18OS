@@ -109,10 +109,39 @@
   }
 
   function normaliseTask(task) {
-    const requestedLane = ['inbox', 'now', 'next', 'someday', 'done'].includes(task.lane) ? task.lane : 'inbox';
-    const done = Boolean(task.done || requestedLane === 'done');
+    const source = task && typeof task === 'object' ? task : {};
+    const requestedLane = ['inbox', 'now', 'next', 'someday', 'done'].includes(source.lane) ? source.lane : 'inbox';
+    const done = Boolean(source.done || requestedLane === 'done' || source.status === 'done');
     const lane = done ? 'done' : requestedLane;
-    return { ...task, id: String(task.id || ''), title: String(task.title || '').trim(), lane, done, completedAt: task.completedAt || task.completed || null };
+    const statuses = ['todo', 'in_progress', 'blocked', 'done'];
+    const status = done ? 'done' : statuses.includes(source.status) ? source.status : 'todo';
+    const tagsSource = Array.isArray(source.tags) ? source.tags : String(source.tags || '').split(/[,،;|\n]+/);
+    const tags = [];
+    const seenTags = new Set();
+    for (const value of tagsSource) {
+      const tag = String(value || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+      const key = tag.toLocaleLowerCase('fa');
+      if (!tag || seenTags.has(key) || tags.length >= 12) continue;
+      seenTags.add(key); tags.push(tag);
+    }
+    const recurrences = ['none', 'daily', 'weekly', 'monthly'];
+    return {
+      ...source,
+      id: String(source.id || ''),
+      title: String(source.title || '').trim(),
+      lane,
+      done,
+      status,
+      priority: ['بالا', 'متوسط', 'پایین'].includes(source.priority) ? source.priority : 'متوسط',
+      due: fromISO(source.due) ? source.due : '',
+      time: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(source.time || '')) ? source.time : '',
+      area: String(source.area || ''),
+      projectId: String(source.projectId || ''),
+      tags,
+      repeat: recurrences.includes(source.repeat) ? source.repeat : 'none',
+      repeatUntil: fromISO(source.repeatUntil) && source.due && source.repeatUntil >= source.due ? source.repeatUntil : '',
+      completedAt: source.completedAt || source.completed || null
+    };
   }
 
   function normaliseEvent(event, teams = []) {
@@ -173,6 +202,7 @@
     merged.events = (Array.isArray(source.events) ? source.events : []).map(event => normaliseEvent(event, teams)).filter(event => event.title);
     merged.reviews = Array.isArray(source.reviews) ? source.reviews : [];
     merged.notes = Array.isArray(source.notes) ? source.notes : [];
+    merged.taskHistory = Array.isArray(source.taskHistory) ? source.taskHistory : [];
     return merged;
   }
 

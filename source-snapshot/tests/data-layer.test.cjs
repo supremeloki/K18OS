@@ -4,14 +4,14 @@ const Core=require('../core.js');
 global.K18Core=Core;
 const Data=require('../data-layer.js');
 
-function defaults(){return {schemaVersion:5,tasks:[],projects:[],domains:[],events:[],reviews:[],notes:[],teams:[{id:'personal',name:'شخصی'}],exam:{subjects:[],studyLogs:[]}};}
+function defaults(){return {schemaVersion:6,tasks:[],projects:[],domains:[],events:[],reviews:[],notes:[],teams:[{id:'personal',name:'شخصی'}],taskHistory:[],exam:{subjects:[],studyLogs:[]}};}
 function validWorkspace(){return {
   ...defaults(),
   tasks:[
-    {id:'t-now',title:'کار جاری',lane:'now',done:false},
-    {id:'t-done',title:'کار انجام‌شده',lane:'done',done:true,completedAt:'2026-11-23'},
-    {id:'t-inbox',title:'ورودی',lane:'inbox',done:false},
-    {id:'t-next',title:'کار بعدی',lane:'next',done:false,due:'2026-11-24'}
+    {id:'t-now',title:'کار جاری',lane:'now',done:false,status:'todo',priority:'متوسط',tags:[],repeat:'none',repeatUntil:'',projectId:'',area:''},
+    {id:'t-done',title:'کار انجام‌شده',lane:'done',done:true,status:'done',priority:'متوسط',tags:[],repeat:'none',repeatUntil:'',projectId:'',area:'',completedAt:'2026-11-23'},
+    {id:'t-inbox',title:'ورودی',lane:'inbox',done:false,status:'todo',priority:'متوسط',tags:[],repeat:'none',repeatUntil:'',projectId:'',area:''},
+    {id:'t-next',title:'کار بعدی',lane:'next',done:false,status:'todo',priority:'متوسط',tags:[],repeat:'none',repeatUntil:'',projectId:'',area:'',due:'2026-11-24'}
   ],
   projects:[{id:'p-active',name:'پروژه فعال',status:'active'},{id:'p-paused',name:'پروژه متوقف',status:'paused'}],
   domains:[{id:'career',name:'مسیر حرفه‌ای',status:'در جریان',priority:'بالا'}],
@@ -31,7 +31,7 @@ test('the twelve domain definitions match the legacy taxonomy and Hub group mapp
 test('v4 migration is additive, idempotent and preserves user records',()=>{
   const raw={schemaVersion:4,tasks:[{id:'t1',title:'کار قدیمی',lane:'next'}],projects:[{id:'p1',name:'پروژه'}],domains:[{id:'career',name:'حوزه شخصی',notes:'داده کاربر'}],events:[],reviews:[],notes:[]};
   const next=Data.normalizeWorkspace(raw,defaults());
-  assert.equal(next.schemaVersion,5);assert.equal(next.tasks[0].id,'t1');assert.equal(next.projects[0].id,'p1');
+  assert.equal(next.schemaVersion,6);assert.equal(next.tasks[0].id,'t1');assert.equal(next.projects[0].id,'p1');
   assert.equal(next.projects[0].status,'idea');assert.equal(next.domains[0].notes,'داده کاربر');
   assert.equal(Data.normalizeWorkspace(next,defaults()).domains.length,1);
 });
@@ -106,7 +106,7 @@ test('settings store reads, writes and clears a versioned settings document',()=
 
 test('backup envelope round trips and duplicate identifiers are rejected',()=>{
   const parsed=Data.parseBackup(JSON.stringify(Data.createBackup(validWorkspace(),'2026-11-23T00:00:00.000Z')));
-  assert.equal(parsed.schemaVersion,5);assert.equal(parsed.tasks.length,4);
+  assert.equal(parsed.schemaVersion,6);assert.equal(parsed.tasks.length,4);
   const invalid={...validWorkspace(),tasks:[{id:'same',title:'a',lane:'now',done:false},{id:'same',title:'b',lane:'next',done:false}]};
   assert.equal(Data.validateWorkspace(invalid).valid,false);
   assert.throws(()=>Data.parseBackup(JSON.stringify({app:'K18OS',data:invalid})),/duplicate id/);
@@ -128,7 +128,7 @@ test('local store writes schema version, validates and preserves data across a n
   const first=Data.createLocalStore(storage,'k18os.test');
   first.write(validWorkspace());
   const second=Data.createLocalStore(storage,'k18os.test');
-  assert.equal(JSON.parse(second.readRaw()).schemaVersion,5);
+  assert.equal(JSON.parse(second.readRaw()).schemaVersion,6);
   assert.equal(JSON.parse(second.readRaw()).tasks.length,4);
   assert.throws(()=>first.write({...validWorkspace(),tasks:[{id:'bad',title:'bad',lane:'urgent',done:false}]}),/invalid workspace/);
   second.clear();assert.equal(second.readRaw(),null);
@@ -136,7 +136,7 @@ test('local store writes schema version, validates and preserves data across a n
 
 test('legacy v0 state remains readable and is stamped with current schema',()=>{
   const next=Data.normalizeWorkspace({tasks:[],projects:[],domains:[],events:[],reviews:[],notes:[]},defaults());
-  assert.equal(next.schemaVersion,5);
+  assert.equal(next.schemaVersion,6);
 });
 
 test('backup preserves versioned local settings and notification records',()=>{
@@ -149,4 +149,60 @@ test('workspace validator rejects malformed local preference snapshots',()=>{
   const result=Data.validateWorkspace({...validWorkspace(),__k18osLocalData:{'k18os-theme':false}});
   assert.equal(result.valid,false);
   assert.ok(result.errors.some(x=>x.includes('__k18osLocalData.k18os-theme')));
+});
+
+test('schema v6 adds durable task history and migrates older workspaces without inventing past events',()=>{
+  const legacy={schemaVersion:5,tasks:[{id:'legacy-1',title:'کار قدیمی',lane:'next',done:false,createdAt:'2026-11-20T10:00:00.000Z'}],projects:[],domains:[],events:[],reviews:[],notes:[]};
+  const migrated=Data.normalizeWorkspace(legacy,defaults());
+  assert.equal(migrated.schemaVersion,6);
+  assert.deepEqual(migrated.taskHistory,[]);
+  assert.equal(migrated.tasks[0].status,'todo');
+  assert.deepEqual(migrated.tasks[0].tags,[]);
+  assert.equal(migrated.tasks[0].repeat,'none');
+  assert.equal(migrated.tasks[0].projectId,'');
+  assert.equal(migrated.tasks[0].createdAt,'2026-11-20T10:00:00.000Z');
+});
+
+test('strict schema validates execution fields and task history records',()=>{
+  const workspace=validWorkspace();
+  workspace.taskHistory=[{id:'h1',taskId:'t-now',title:'کار جاری',action:'created',date:'2026-11-20',at:'2026-11-20T10:00:00.000Z',changes:{lane:{from:'',to:'now'}}}];
+  assert.equal(Data.validateWorkspace(workspace).valid,true);
+  const invalid={...workspace,tasks:[{...workspace.tasks[0],status:'unknown',repeat:'yearly',tags:'bad'}],taskHistory:[{id:'h2',taskId:'',title:'',action:'unknown',date:'bad',at:'bad',changes:[]}]};
+  const result=Data.validateWorkspace(invalid);
+  assert.equal(result.valid,false);
+  assert.ok(result.errors.some(error=>error.includes('invalid status')));
+  assert.ok(result.errors.some(error=>error.includes('invalid recurrence')));
+  assert.ok(result.errors.some(error=>error.includes('tags must be an array')));
+  assert.ok(result.errors.some(error=>error.includes('taskHistory')));
+});
+
+test('period metrics use real completion history, legacy fallback, overdue tasks and explicit milestones',()=>{
+  const workspace=validWorkspace();
+  workspace.tasks.push({id:'late',title:'موعد گذشته',lane:'inbox',done:false,status:'todo',priority:'بالا',tags:[],repeat:'none',repeatUntil:'',projectId:'',area:'',due:'2026-11-20',createdAt:'2026-11-18T09:00:00.000Z'});
+  workspace.taskHistory=[
+    {id:'h-created',taskId:'new-task',title:'کار جدید',action:'created',date:'2026-11-20',at:'2026-11-20T10:00:00.000Z',changes:{}},
+    {id:'h-completed',taskId:'new-task',title:'کار جدید',action:'completed',date:'2026-11-22',at:'2026-11-22T11:00:00.000Z',changes:{}}
+  ];
+  workspace.projects.push({id:'p-milestones',name:'پروژه مراحل‌دار',status:'active',phases:[
+    {id:'ph1',title:'مرحله اول',status:'done',order:0,dependencies:[],deliverables:[]},
+    {id:'ph2',title:'مرحله دوم',status:'active',order:1,dependencies:['ph1'],deliverables:[]}
+  ]});
+  const metrics=Data.calculateHomeMetrics(workspace,'2026-11-23',{start:'2026-11-17',end:'2026-11-23'});
+  assert.equal(metrics.period.createdCount,2);
+  assert.equal(metrics.period.completedCount,2);
+  assert.equal(metrics.period.completionTrend.length,7);
+  assert.equal(metrics.period.completionTrend.find(day=>day.date==='2026-11-22').value,1);
+  assert.equal(metrics.overdueTaskCount,1);
+  assert.equal(metrics.milestones.total,2);
+  assert.equal(metrics.milestones.completed,1);
+  assert.equal(metrics.milestones.progress,50);
+  assert.equal(metrics.timeAllocation,null);
+});
+
+test('period completion does not double count a legacy completedAt when matching history exists',()=>{
+  const workspace=validWorkspace();
+  workspace.taskHistory=[{id:'h-done',taskId:'t-done',title:'کار انجام‌شده',action:'completed',date:'2026-11-23',at:'2026-11-23T10:00:00.000Z',changes:{}}];
+  const metrics=Data.calculateHomeMetrics(workspace,'2026-11-23',{start:'2026-11-23',end:'2026-11-23'});
+  assert.equal(metrics.doneToday,1);
+  assert.equal(metrics.period.completedCount,1);
 });

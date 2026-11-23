@@ -74,3 +74,25 @@ test('event normalisation rejects invalid recurrence end dates and non-weekly re
   assert.equal(noRepeat.repeatUntil,'');
   assert.equal(Core.eventOccursOn({date:'bad',repeat:'weekly'},'2026-11-14'),false);
 });
+
+test('task normalisation preserves execution metadata and sanitizes tags, dates and recurrence',()=>{
+  const task=Core.normaliseTask({
+    id:'task-meta',title:'  اجرای فاز ۶  ',lane:'next',done:false,status:'in_progress',
+    priority:'بالا',due:'2026-11-25',time:'18:30',area:'ai',projectId:'p1',
+    tags:['AI','سیستم','AI',' '.repeat(3),'x'.repeat(55)],
+    repeat:'weekly',repeatUntil:'2026-12-09'
+  });
+  assert.equal(task.title,'اجرای فاز ۶');
+  assert.equal(task.status,'in_progress');
+  assert.equal(task.priority,'بالا');
+  assert.deepEqual(task.tags,['AI','سیستم','x'.repeat(40)]);
+  assert.equal(task.projectId,'p1');
+  assert.equal(task.repeat,'weekly');
+  assert.equal(task.repeatUntil,'2026-12-09');
+  const invalid=Core.normaliseTask({id:'bad-meta',title:'Bad',due:'2026-02-30',time:'29:99',repeat:'monthly',repeatUntil:'2025-01-01'});
+  assert.equal(invalid.due,'');
+  assert.equal(invalid.time,'');
+  assert.equal(invalid.repeat,'monthly');
+  assert.equal(invalid.repeatUntil,'');
+  assert.equal(invalid.status,'todo');
+});
