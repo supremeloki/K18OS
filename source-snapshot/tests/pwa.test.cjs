@@ -266,11 +266,16 @@ test('versioned data layer is loaded and shipped in the PWA shell', () => {
   assert.ok(execution.includes('nextOccurrenceDate'));
 });
 
-test('cloud sync treats TimeBlocks and task deletion history as user data', () => {
+test('cloud sync recognizes every non-default workspace data family as user data', () => {
   const start = app.indexOf('function hasUserData(value)');
   const end = app.indexOf('\n  }', start);
   const fn = app.slice(start, end);
-  for (const key of ['timeBlocks','taskHistory']) assert.ok(fn.includes("'" + key + "'"), key + ' must prevent an empty-state cloud overwrite');
+  for (const key of ['tasks','projects','domains','domainEntries','events','timeBlocks','reviews','notes','taskHistory']) {
+    assert.ok(fn.includes("'" + key + "'"), key + ' must prevent an empty-state cloud overwrite');
+  }
+  for (const key of ['target','track','date','rank','notes','subjects','studyLogs']) assert.ok(fn.includes('exam.' + key));
+  assert.ok(fn.includes('teamsDifferFromDefaults'));
+  assert.ok(fn.includes('DEFAULT_TEAMS'));
 });
 
 test('app uses the data layer for Home calculations, versioned settings and guarded recovery', () => {
