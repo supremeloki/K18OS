@@ -298,13 +298,14 @@ test('main navigation exposes an accessible current destination and matching vie
       assert.match(nav, new RegExp('data-view="' + view + '"[^>]*aria-controls="view-' + view + '"'));
     }
   }
+  assert.ok(app.includes("$('[data-view]').forEach(button => {"));
   assert.match(app, /button\.setAttribute\('aria-controls', `view-\$\{button\.dataset\.view\}`\)/);
   assert.match(app, /button\.setAttribute\('aria-current', 'page'\)/);
   assert.match(app, /button\.removeAttribute\('aria-current'\)/);
 });
 
 test('phase 4 shell metadata matches the canonical application version and hub taxonomy', () => {
-  assert.match(html, /K18OS \/ نسخهٔ ۵\.۳\.۴/);
+  assert.match(html, /K18OS \/ نسخهٔ ۵\.۴\.۰/);
   assert.match(html, /۱۰ دسته‌بندی هاب/);
   assert.doesNotMatch(html, /K18OS \/ نسخهٔ ۵\.۳\.۲/);
 });
