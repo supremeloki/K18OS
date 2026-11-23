@@ -2,12 +2,14 @@
 
 (() => {
   const Core = window.K18Core;
+  const Data = window.K18Data;
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const fa = value => new Intl.NumberFormat('fa-IR').format(Number(value) || 0);
   const faDigits = Core.faDigits;
   const localISO = Core.localISO;
   const STORAGE_KEY = 'k18os.v4';
+  const localStore = Data.createLocalStore(localStorage, STORAGE_KEY);
   const LEGACY_KEYS = ['k18os.v3'];
   const WEEK_START_HOUR = 0;
   const WEEK_END_HOUR = 24;
@@ -48,6 +50,7 @@
   ];
 
   const defaultState = {
+    schemaVersion: Data.CURRENT_SCHEMA_VERSION,
     tasks: [], projects: projectSeed.map(x => ({...x})), domains: domainsSeed.map(x => ({...x})),
     events: [], reviews: [], notes: [], exam: {target:'',track:'',date:'',rank:'',notes:'',subjects:[],studyLogs:[]}, teams: DEFAULT_TEAMS.map(x => ({...x})),
     createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
@@ -59,7 +62,7 @@
 
   function loadState() {
     try {
-      let raw = localStorage.getItem(STORAGE_KEY);
+      let raw = localStore.readRaw();
       let migrated = false;
       if (!raw) {
         for (const key of LEGACY_KEYS) {
@@ -69,7 +72,7 @@
       }
       if (!raw) return safeClone(defaultState);
       const parsed = JSON.parse(raw);
-      const result = Core.normaliseState(parsed, defaultState);
+      const result = Data.normalizeWorkspace(parsed, defaultState);
       const beforeCleanup = JSON.stringify({projects:result.projects,domains:result.domains});
       result.projects = result.projects.filter(project => {
         const seed = LEGACY_PROJECT_SEEDS.get(project.id);
@@ -92,7 +95,7 @@
         return [clean];
       });
       const cleanupChanged = beforeCleanup !== JSON.stringify({projects:result.projects,domains:result.domains});
-      if (migrated || cleanupChanged) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(result)); } catch (migrationError) { console.warn('K18OS: legacy data loaded but could not be migrated yet.', migrationError); } }
+      if (migrated || cleanupChanged || Number(parsed.schemaVersion || 0) !== Data.CURRENT_SCHEMA_VERSION) { try { localStore.write(result); } catch (migrationError) { console.warn('K18OS: legacy data loaded but could not be migrated yet.', migrationError); } }
       return result;
     } catch (error) {
       console.warn('K18OS: local data could not be read.', error);
@@ -324,7 +327,7 @@
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.content = syncedTheme === 'light' ? '#f3f7f7' : syncedTheme === 'midnight' ? '#090e16' : syncedTheme === 'lime' ? '#0b100d' : '#080d10';
     }
-    state = Core.normaliseState(incoming, defaultState);
+    state = Data.normalizeWorkspace(incoming, defaultState);
     selectedDomain = state.domains[0]?.id || '';
     visibleTeams = new Set(state.teams.map(team => team.id));
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
@@ -424,7 +427,8 @@
     state.updatedAt = new Date().toISOString();
     localRevision++;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      state.schemaVersion = Data.CURRENT_SCHEMA_VERSION;
+      localStore.write(state);
       if (cloudReady) queueCloudSync();
       else setCloudStatus('ذخیرهٔ محلی فعال', 'در حال آماده‌سازی همگام‌سازی ابری…');
       return true;
@@ -1537,10 +1541,7 @@
   }
 
   function exportData() {
-    const payload = {
-      app:'K18OS', schemaVersion:4, exportedAt:new Date().toISOString(),
-      data:state
-    };
+    const payload = Data.createBackup(state);
     const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json;charset=utf-8'});
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
@@ -1553,11 +1554,9 @@
   async function importData(file) {
     if (!file) return;
     try {
-      const parsed = JSON.parse(await file.text());
-      const raw = parsed?.data && typeof parsed.data === 'object' ? parsed.data : parsed;
-      if (!raw || !Array.isArray(raw.tasks) || !Array.isArray(raw.projects) || !Array.isArray(raw.domains)) throw new Error('invalid backup');
+      const raw = Data.parseBackup(await file.text());
       if (!confirm('اطلاعات فعلی با محتوای فایل پشتیبان جایگزین شود؟')) return;
-      state = Core.normaliseState(raw, defaultState);
+      state = Data.normalizeWorkspace(raw, defaultState);
       visibleTeams = new Set(state.teams.map(team => team.id));
       persist(); navigate('home'); toast('پشتیبان بازیابی شد');
     } catch (error) {
@@ -1571,7 +1570,7 @@
   function resetWorkspace() {
     if (!confirm('همه اطلاعات ذخیره‌شده K18OS روی این مرورگر پاک شود؟ قبل از ادامه خروجی پشتیبان بگیر.')) return;
     try {
-      localStorage.removeItem(STORAGE_KEY);
+      localStore.clear();
       LEGACY_KEYS.forEach(key => localStorage.removeItem(key));
     } catch (error) { console.warn(error); }
     state = safeClone(defaultState);

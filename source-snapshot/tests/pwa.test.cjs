@@ -153,7 +153,7 @@ test('initial splash uses the ThinkingOrbs Composing canvas and stays visible fo
   assert.ok(buildScript.includes("grep -q 'id=") && buildScript.includes("thinkingOrb"), 'production build must assert the orb canvas is shipped');
   assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 1800' public/orb-loader.js"));
 
-  assert.ok(sw.includes('v5-3-3-api-fetch'));
+  assert.ok(sw.includes('v5-3-4-data-foundation'));
   assert.match(orbLoader, /MIN_VISIBLE_MS = 1800/);
   assert.match(orbLoader, /BOOT_TIMEOUT_MS = 12000/);
   assert.match(orbLoader, /splashRecovery/);
@@ -250,4 +250,12 @@ test('notification center exposes seven categories, check-in and settings', () =
   assert.ok(html.includes('src="notifications.js"'));
   assert.match(engine, /deduplicationKey/);
   assert.match(engine, /todayCheckin/);
+});
+
+test('versioned data layer is loaded and shipped in the PWA shell', () => {
+  const dataLayer = read('../data-layer.js');
+  assert.match(index, /data-layer\\.js/);
+  assert.match(sw, /data-layer\\.js/);
+  assert.match(buildScript, /public\\/data-layer\\.js/);
+  assert.match(dataLayer, /CURRENT_SCHEMA_VERSION = 5/);
 });
