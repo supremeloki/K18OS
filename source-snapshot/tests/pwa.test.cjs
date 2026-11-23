@@ -269,3 +269,14 @@ test('app uses the data layer for Home calculations, versioned settings and guar
   assert.ok(settings.includes('createSettingsStore'));
   assert.ok(notifications.includes('Data.normalizeSettings'));
 });
+
+test('phase documents contain the required product, design and architecture deliverables', () => {
+  const phase1 = read('../docs/phase-1-product-contract.md');
+  const phase2 = read('../docs/phase-2-ux-ia-design-system.md');
+  const phase3 = read('../docs/phase-3-core-data-foundation.md');
+  assert.ok(phase1.includes('Product-level Data Dictionary'));
+  assert.ok(phase1.includes('Twelve Life Domains'));
+  assert.ok(phase2.includes('Spacing, radius, elevation and interaction states'));
+  assert.ok(phase3.includes('Settings schema v1'));
+  assert.ok(phase3.includes('Data.calculateHomeMetrics'));
+});
