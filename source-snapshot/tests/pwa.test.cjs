@@ -266,6 +266,13 @@ test('versioned data layer is loaded and shipped in the PWA shell', () => {
   assert.ok(execution.includes('nextOccurrenceDate'));
 });
 
+test('cloud sync treats TimeBlocks and task deletion history as user data', () => {
+  const start = app.indexOf('function hasUserData(value)');
+  const end = app.indexOf('\n  }', start);
+  const fn = app.slice(start, end);
+  for (const key of ['timeBlocks','taskHistory']) assert.ok(fn.includes("'" + key + "'"), key + ' must prevent an empty-state cloud overwrite');
+});
+
 test('app uses the data layer for Home calculations, versioned settings and guarded recovery', () => {
   const app = read('app.js');
   const settings = read('settings.js');
