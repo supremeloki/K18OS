@@ -1693,7 +1693,7 @@
         task.projectId = '';
         task.phaseId = '';
         task.updatedAt = new Date().toISOString();
-        recordTaskHistory('updated',task,{projectId:{from:before,to:''},phaseId:{from:task.phaseId||'',to:''}});
+        recordTaskHistory('updated',task,{projectId:{from:before,to:''},phaseId:{from:beforePhase,to:''}});
       }
     }
     if (type === 'domain') {
