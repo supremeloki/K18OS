@@ -372,7 +372,29 @@ async function checkNoHorizontalOverflow(page, label) {
     await assertNavigationSynced(mobile, 'calendar');
     await mobile.locator('#mobileNav [data-view="home"]').click();
     await assertNavigationSynced(mobile, 'home');
-    await checkNoHorizontalOverflow(mobile, 'mobile 390px');
+
+    // The Phase 9 entry/review workflow must remain usable on a narrow touch viewport.
+    await mobile.evaluate(() => window.K18OS.navigate('domains'));
+    await mobile.locator('#newDomain').click();
+    await mobile.locator('#formFields [name="name"]').fill('حوزه موبایل E2E');
+    await mobile.locator('#formFields [name="category"]').selectOption('life');
+    await mobile.locator('#formFields [name="status"]').fill('در حال اجرا');
+    await mobile.locator('#entityForm button[type="submit"]').click();
+    await mobile.locator('#modal').waitFor({ state: 'hidden' });
+    await mobile.locator('#domainEntrySourceType').selectOption('self_assessment');
+    assert.equal(await mobile.locator('#domainEntryValueType').inputValue(),'text','qualitative self-assessment must not expose numeric scoring');
+    assert.equal(await mobile.locator('#domainEntryValueType option[value="number"]').isDisabled(),true);
+    await mobile.locator('#domainEntryValue').fill('ارزیابی کیفی موبایل');
+    await mobile.locator('#saveDomainEntry').click();
+    await mobile.waitForFunction(() => window.K18OS.getState().domainEntries.some(item => item.sourceType==='self_assessment' && item.value==='ارزیابی کیفی موبایل'));
+    const mobileEntryForm = await mobile.locator('.domain-entry-form').evaluate(element => {
+      const form=element.getBoundingClientRect();
+      const controls=Array.from(element.querySelectorAll('input,select,textarea,button')).map(node=>node.getBoundingClientRect());
+      return {left:form.left,right:form.right,controlsWithin:controls.every(rect=>rect.left>=0&&rect.right<=window.innerWidth),width:form.width};
+    });
+    assert.ok(mobileEntryForm.left>=0 && mobileEntryForm.right<=390 && mobileEntryForm.controlsWithin,'DomainEntry controls must fit the 390px viewport: '+JSON.stringify(mobileEntryForm));
+    await checkNoHorizontalOverflow(mobile, 'mobile 390px with Phase 9 domain entry form');
+    await mobile.evaluate(() => window.K18OS.navigate('home'));
     const mobileMetrics = await mobile.evaluate(() => ({
       viewport: window.innerWidth,
       topbarHeight: Math.round(document.querySelector('.topbar').getBoundingClientRect().height),
