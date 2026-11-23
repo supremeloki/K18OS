@@ -3,6 +3,8 @@
 (() => {
   const Core = window.K18Core;
   const Data = window.K18Data;
+  const Execution = window.K18Execution;
+  if (!Execution) throw new Error('K18OS Execution Engine must load before the app');
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const fa = value => new Intl.NumberFormat('fa-IR').format(Number(value) || 0);
@@ -56,7 +58,7 @@
   const defaultState = {
     schemaVersion: Data.CURRENT_SCHEMA_VERSION,
     tasks: [], projects: projectSeed.map(x => ({...x})), domains: domainsSeed.map(x => ({...x})),
-    events: [], reviews: [], notes: [], exam: {target:'',track:'',date:'',rank:'',notes:'',subjects:[],studyLogs:[]}, teams: DEFAULT_TEAMS.map(x => ({...x})),
+    events: [], reviews: [], notes: [], taskHistory: [], exam: {target:'',track:'',date:'',rank:'',notes:'',subjects:[],studyLogs:[]}, teams: DEFAULT_TEAMS.map(x => ({...x})),
     createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
   };
 
@@ -111,6 +113,11 @@
   let localRevision = 0, cloudEtag = null, cloudReady = false, cloudSyncTimer = null, cloudSyncBusy = false;
   let activeView = 'home';
   let taskFilter = 'all';
+  let taskStatusFilter = 'all';
+  let taskSort = 'updated_desc';
+  let taskSearch = '';
+  let taskDueFilter = 'all';
+  let homeRangeDays = 30;
   let projectFilter = 'all';
   let selectedDomain = state.domains[0]?.id || 'career';
   let selectedHubCategory = '';
@@ -141,6 +148,39 @@
 
   function escapeHTML(value = '') {
     return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  }
+
+  function recordTaskHistory(action, task, changes = {}) {
+    if (!task?.id) return;
+    if (!Array.isArray(state.taskHistory)) state.taskHistory = [];
+    state.taskHistory.unshift({
+      id: makeId('task-history'),
+      taskId: String(task.id),
+      title: String(task.title || 'کار حذف‌شده'),
+      action,
+      date: localISO(),
+      at: new Date().toISOString(),
+      changes: changes && typeof changes === 'object' && !Array.isArray(changes) ? safeClone(changes) : {}
+    });
+  }
+
+  function taskHistoryFor(taskId) {
+    return (Array.isArray(state.taskHistory) ? state.taskHistory : [])
+      .filter(item => item.taskId === taskId)
+      .sort((a,b) => String(b.at || '').localeCompare(String(a.at || '')));
+  }
+
+  function taskHistoryMarkup(taskId) {
+    const history = taskHistoryFor(taskId).slice(0,20);
+    if (!history.length) return '<div class="task-history-empty">برای این کار سابقه‌ای از قبل ثبت نشده؛ تاریخچه از این نسخه به بعد نگهداری می‌شود.</div>';
+    return '<ol class="task-history-list">' + history.map(item => {
+      const stamp = item.at ? new Intl.DateTimeFormat('fa-IR',{dateStyle:'medium',timeStyle:'short'}).format(new Date(item.at)) : item.date;
+      const summary = Object.entries(item.changes || {}).slice(0,3).map(([key,value]) => {
+        const labels={lane:'صف',status:'وضعیت',priority:'اولویت',due:'موعد',projectId:'پروژه',area:'حوزه',title:'عنوان'};
+        return (labels[key] || key) + ': ' + String(value?.to?.name || value?.to || '—');
+      }).join(' · ');
+      return '<li><b>' + escapeHTML(Execution.historyLabel(item.action)) + '</b><time>' + escapeHTML(stamp) + '</time>' + (summary ? '<small>' + escapeHTML(summary) + '</small>' : '') + '</li>';
+    }).join('') + '</ol>';
   }
 
 
@@ -504,10 +544,14 @@
 
   function taskCard(task) {
     const domain = domainById(task.area);
-    return `<article class="task-row">
+    const project = state.projects.find(item => item.id === task.projectId);
+    const statusLabels = {todo:'برای انجام',in_progress:'در حال انجام',blocked:'مسدود',done:'انجام‌شده'};
+    const tags = (task.tags || []).map(tag => '<span class="task-tag">' + escapeHTML(tag) + '</span>').join('');
+    return `<article class="task-row" data-task-id="${escapeHTML(task.id)}">
       <button class="check ${task.done ? 'done' : ''}" type="button" data-complete="${escapeHTML(task.id)}" aria-label="${task.done ? 'بازگرداندن کار به صف' : 'علامت‌زدن کار به‌عنوان انجام‌شده'}" aria-pressed="${String(task.done)}">${task.done ? '<svg><use href="#i-check"></use></svg>' : ''}</button>
       <div class="task-main"><div class="task-title ${task.done ? 'completed' : ''}">${escapeHTML(task.title)}</div>
-        <div class="task-meta"><span>${escapeHTML(domain?.name || 'بدون حوزه')}</span>${task.due ? `<span>موعد: ${escapeHTML(jalaliDate(Core.fromISO(task.due) || new Date()))}</span>` : ''}${task.time ? `<span>${escapeHTML(faDigits(task.time))}</span>` : ''}<span>${({inbox:'ورودی',now:'NOW',next:'NEXT',someday:'SOMEDAY',done:'انجام‌شده'})[task.lane] || 'ورودی'}</span>${task.priority ? `<span>اولویت: ${escapeHTML(task.priority)}</span>` : ''}</div>
+        <div class="task-meta"><span>${escapeHTML(domain?.name || 'بدون حوزه')}</span>${project ? `<span>پروژه: ${escapeHTML(project.name)}</span>` : ''}${task.due ? `<span>موعد: ${escapeHTML(jalaliDate(Core.fromISO(task.due) || new Date()))}</span>` : ''}${task.time ? `<span>${escapeHTML(faDigits(task.time))}</span>` : ''}<span>${({inbox:'ورودی',now:'NOW',next:'NEXT',someday:'SOMEDAY',done:'انجام‌شده'})[task.lane] || 'ورودی'}</span><span class="task-status task-status--${escapeHTML(task.status || 'todo')}">${statusLabels[task.status] || 'برای انجام'}</span>${task.priority ? `<span>اولویت: ${escapeHTML(task.priority)}</span>` : ''}${task.repeat && task.repeat !== 'none' ? '<span>تکرارشونده</span>' : ''}</div>
+        ${tags ? '<div class="task-tags">' + tags + '</div>' : ''}
         ${externalAnchor(task.url,'بازکردن منبع')}
       </div>
       <div class="task-actions"><button class="mini-icon" type="button" data-edit-task="${escapeHTML(task.id)}" aria-label="ویرایش ${escapeHTML(task.title)}">ویرایش</button><button class="mini-icon danger-link" type="button" data-delete-task="${escapeHTML(task.id)}" aria-label="حذف ${escapeHTML(task.title)}">حذف</button></div>
