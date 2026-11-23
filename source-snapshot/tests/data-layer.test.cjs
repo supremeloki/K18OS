@@ -255,3 +255,11 @@ test('domain review validation rejects duplicate period/date keys and invalid ta
   const invalidTaxonomy={...defaults(),domains:[{id:'custom-1',taxonomyId:'not-in-registry',name:'حوزه سفارشی'}]};
   assert.ok(Data.validateWorkspace(invalidTaxonomy).errors.some(error=>error.includes('unknown canonical domain')));
 });
+
+test('workspace rejects multiple user records mapped to the same canonical taxonomy ID',()=>{
+  const workspace={...defaults(),domains:[
+    {id:'career-one',taxonomyId:'career',name:'مسیر حرفه‌ای اول'},
+    {id:'career-two',taxonomyId:'career',name:'مسیر حرفه‌ای دوم'}
+  ]};
+  assert.ok(Data.validateWorkspace(workspace).errors.some(error=>error.includes('duplicates canonical taxonomy ID')));
+});
