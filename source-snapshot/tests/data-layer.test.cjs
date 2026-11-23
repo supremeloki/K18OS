@@ -1,5 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
+const Core=require('../core.js');
+global.K18Core=Core;
 const Data=require('../data-layer.js');
 function defaults(){return {schemaVersion:5,tasks:[],projects:[],domains:[],events:[],reviews:[],notes:[],teams:[{id:'personal',name:'شخصی'}],exam:{subjects:[],studyLogs:[]}};}
 test('twelve stable domain definitions do not seed personal records',()=>{
