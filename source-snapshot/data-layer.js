@@ -453,7 +453,7 @@
     const preferred = localIsNewer ? local : remote;
     const secondary = localIsNewer ? remote : local;
     const merged = { ...secondary, ...preferred };
-    for (const key of ['tasks','projects','domains','domainEntries','events','reviews','notes','teams','taskHistory']) {
+    for (const key of ['tasks','projects','domains','domainEntries','events','timeBlocks','reviews','notes','teams','taskHistory']) {
       merged[key] = mergeRecords(preferred[key] || [], secondary[key] || []);
     }
     merged.exam = { ...(secondary.exam || {}), ...(preferred.exam || {}) };
