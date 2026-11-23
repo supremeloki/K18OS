@@ -56,6 +56,10 @@
   function getDomainHistory(reviews,domainId){
     return (Array.isArray(reviews)?reviews:[]).filter(item=>item.domainId===domainId&&validDate(item.date)).slice().sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
   }
+  function getDomainEntryHistory(entries,domainId){
+    return (Array.isArray(entries)?entries:[]).filter(item=>item.domainId===domainId&&validDate(item.recordedAt)).slice().sort((a,b)=>b.recordedAt.localeCompare(a.recordedAt)||String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+  }
+  function getLatestDomainEntry(entries,domainId){return getDomainEntryHistory(entries,domainId)[0]||null;}
   function getRegistryEntry(id){return REGISTRY.find(item=>item.id===id)||null;}
-  return Object.freeze({REGISTRY,VALID_PERIODS,createReview,buildOverview,getDomainHistory,getRegistryEntry});
+  return Object.freeze({REGISTRY,VALID_PERIODS,createReview,buildOverview,getDomainHistory,getDomainEntryHistory,getLatestDomainEntry,getRegistryEntry});
 });
