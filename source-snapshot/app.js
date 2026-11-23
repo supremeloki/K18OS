@@ -459,7 +459,7 @@
     if (!valid.includes(view)) return;
     activeView = view;
     $$('.view').forEach(section => section.classList.toggle('active', section.id === `view-${view}`));
-    $('[data-view]').forEach(button => {
+    $$('[data-view]').forEach(button => {
       const active = button.dataset.view === view;
       button.classList.toggle('active', active);
       button.setAttribute('aria-controls', `view-${button.dataset.view}`);
