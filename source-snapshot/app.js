@@ -1144,13 +1144,23 @@
   }
 
   function renderTasks() {
-    let tasks = state.tasks;
-    if (taskFilter !== 'all') tasks = tasks.filter(task => taskFilter === 'done' ? task.done : !task.done && task.lane === taskFilter);
+    let tasks = Execution.filterTasks(state.tasks, {
+      lane: taskFilter,
+      status: taskStatusFilter,
+      query: taskSearch,
+      sort: taskSort,
+      projects: state.projects,
+      domains: state.domains
+    });
+    const today = localISO();
+    if (taskDueFilter === 'overdue') tasks = tasks.filter(task => !task.done && task.due && task.due < today);
+    else if (taskDueFilter === 'upcoming') tasks = tasks.filter(task => !task.done && task.due && task.due >= today);
+    else if (taskDueFilter === 'none') tasks = tasks.filter(task => !task.due);
     $('#taskCount').textContent = `${fa(tasks.length)} مورد`;
     const groups = [['inbox','ورودی‌ها'],['now','NOW — تمرکز'],['next','NEXT — صف بعدی'],['someday','SOMEDAY — بعداً'],['done','انجام‌شده']];
     if (taskFilter === 'all') {
       $('#taskBoard').innerHTML = groups.map(([key, label]) => {
-        const items = state.tasks.filter(task => key === 'done' ? task.done : !task.done && task.lane === key);
+        const items = tasks.filter(task => key === 'done' ? task.done : !task.done && task.lane === key);
         return `<section class="panel task-group"><div class="panel-head"><h2>${label}</h2><small>${fa(items.length)} مورد</small></div><div class="task-list">${items.length ? items.map(taskCard).join('') : empty('موردی ثبت نشده')}</div></section>`;
       }).join('');
     } else {
@@ -1600,14 +1610,35 @@
 
   function deleteItem(type, id) {
     const labels = {task:'کار',project:'پروژه',event:'رویداد',note:'یادداشت',domain:'حوزه'};
-    if (!confirm(`این ${labels[type]} حذف شود؟`)) return;
     const key = {task:'tasks',project:'projects',event:'events',note:'notes',domain:'domains'}[type];
+    const target = state[key]?.find(item => item.id === id);
+    if (!target) return;
+    if (!confirm(`این ${labels[type]} حذف شود؟`)) return;
+    if (type === 'task') {
+      recordTaskHistory('deleted',target,{title:{from:target.title,to:'حذف‌شده'},lane:{from:target.lane,to:''}});
+    }
+    if (type === 'project') {
+      for (const task of state.tasks.filter(item => item.projectId === id)) {
+        const before = task.projectId;
+        task.projectId = '';
+        task.updatedAt = new Date().toISOString();
+        recordTaskHistory('updated',task,{projectId:{from:before,to:''}});
+      }
+    }
+    if (type === 'domain') {
+      for (const task of state.tasks.filter(item => item.area === id)) {
+        const before = task.area;
+        task.area = '';
+        task.updatedAt = new Date().toISOString();
+        recordTaskHistory('updated',task,{area:{from:before,to:''}});
+      }
+      selectedDomain = state.domains.find(domain => domain.id !== id && (!selectedHubCategory || domainCategoryFor(domain) === selectedHubCategory))?.id || '';
+    }
     state[key] = state[key].filter(item => item.id !== id);
-    if (type === 'domain') selectedDomain = state.domains.find(domain => !selectedHubCategory || domainCategoryFor(domain) === selectedHubCategory)?.id || '';
     persist();
     if ($('#modal').classList.contains('open')) closeModal();
     render();
-    toast(`${labels[type]} حذف شد`);
+    toast(`${labels[type]} حذف شد؛ ارتباط‌های وابسته نیز پاک‌سازی شدند.`);
   }
 
   function addReview() {
@@ -1896,9 +1927,56 @@
         const task = state.tasks.find(item => item.id === complete.dataset.complete);
         if (!task) return;
         if (task.done) {
-          task.done = false; task.lane = task.previousLane || 'inbox'; task.completedAt = null; delete task.previousLane;
+          const before = safeClone(task);
+          task.done = false;
+          task.lane = task.previousLane || 'inbox';
+          task.status = task.previousStatus || 'todo';
+          task.completedAt = null;
+          delete task.previousLane;
+          delete task.previousStatus;
+          task.updatedAt = new Date().toISOString();
+          recordTaskHistory('reopened',task,Execution.diffTask(before,task));
         } else {
-          task.previousLane = task.lane; task.done = true; task.lane = 'done'; task.completedAt = localISO();
+          const before = safeClone(task);
+          task.previousLane = task.lane;
+          task.previousStatus = task.status || 'todo';
+          task.done = true;
+          task.status = 'done';
+          task.lane = 'done';
+          task.completedAt = localISO();
+          task.updatedAt = new Date().toISOString();
+          recordTaskHistory('completed',task,{...Execution.diffTask(before,task),completedAt:{from:'',to:task.completedAt}});
+          if (task.repeat && task.repeat !== 'none' && task.due) {
+            let nextDue = Execution.nextOccurrenceDate(task.due,task.repeat);
+            let attempts = 0;
+            while (nextDue && nextDue <= localISO() && attempts < 366) {
+              nextDue = Execution.nextOccurrenceDate(nextDue,task.repeat);
+              attempts++;
+            }
+            const withinEnd = nextDue && (!task.repeatUntil || nextDue <= task.repeatUntil);
+            if (withinEnd) {
+              const requestedLane = task.previousLane || 'inbox';
+              const capacity = Execution.canMoveToLane(state.tasks,requestedLane);
+              const nextLane = capacity.allowed ? requestedLane : 'inbox';
+              const nextTask = Execution.normalizeTask({
+                ...safeClone(task),
+                id:makeId('task'),
+                lane:nextLane,
+                status:'todo',
+                done:false,
+                due:nextDue,
+                completedAt:null,
+                createdAt:new Date().toISOString(),
+                updatedAt:new Date().toISOString(),
+                previousLane:undefined,
+                previousStatus:undefined
+              });
+              delete nextTask.previousLane;
+              delete nextTask.previousStatus;
+              state.tasks.unshift(nextTask);
+              recordTaskHistory('recurrence_created',nextTask,{sourceTaskId:{from:'',to:task.id},due:{from:'',to:nextDue},lane:{from:'',to:nextLane}});
+            }
+          }
         }
         persist(); render(); return;
       }
