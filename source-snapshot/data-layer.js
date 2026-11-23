@@ -458,8 +458,20 @@
     }
     // Task deletion is represented by an immutable taskHistory tombstone; honor it
     // after unioning device snapshots so a stale copy cannot resurrect the task.
-    const deletedTaskIds = new Set(merged.taskHistory.filter(item => item.action === 'deleted').map(item => String(item.taskId)));
-    if (deletedTaskIds.size) merged.tasks = merged.tasks.filter(task => !deletedTaskIds.has(String(task.id)));
+    const latestTaskDeletion = new Map();
+    for (const item of merged.taskHistory) {
+      if (item.action !== 'deleted') continue;
+      const taskId = String(item.taskId);
+      const deletedAt = Date.parse(item.at || 0);
+      if (Number.isFinite(deletedAt) && deletedAt > (latestTaskDeletion.get(taskId) || 0)) latestTaskDeletion.set(taskId, deletedAt);
+    }
+    if (latestTaskDeletion.size) {
+      merged.tasks = merged.tasks.filter(task => {
+        const deletedAt = latestTaskDeletion.get(String(task.id)) || 0;
+        const changedAt = Date.parse(task.updatedAt || task.createdAt || 0) || 0;
+        return !deletedAt || changedAt > deletedAt;
+      });
+    }
     merged.exam = { ...(secondary.exam || {}), ...(preferred.exam || {}) };
     for (const key of ['target','track','date','rank','notes']) {
       if (!merged.exam[key] && secondary.exam?.[key]) merged.exam[key] = secondary.exam[key];
