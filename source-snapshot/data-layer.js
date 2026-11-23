@@ -202,7 +202,10 @@
             if(isRecord(phase)&&phase.deliverables!==undefined&&!Array.isArray(phase.deliverables)) errors.push('phase deliverables must be an array');
           });
         }
-        if(key==='domains'&&!String(item.name||'').trim()) errors.push('domains['+index+'] requires a name');
+        if(key==='domains'){
+          if(!String(item.name||'').trim()) errors.push('domains['+index+'] requires a name');
+          if(item.taxonomyId!==undefined&&item.taxonomyId!==''&&!DOMAIN_REGISTRY.some(domain=>domain.id===item.taxonomyId)) errors.push('domains['+index+'].taxonomyId references an unknown canonical domain');
+        }
         if(key==='events'){
           if(!String(item.title||'').trim()) errors.push('events['+index+'] requires a title');
           if(!validDate(item.date)) errors.push('events['+index+'] requires a valid ISO date');
@@ -242,7 +245,9 @@
     }
     if(strict&&Array.isArray(value.tasks)&&Array.isArray(value.projects)&&Array.isArray(value.timeBlocks)){
       const projects=new Map(value.projects.map(project=>[project.id,project]));
-      const knownDomainIds=new Set([...DOMAIN_REGISTRY.map(domain=>domain.id),...(Array.isArray(value.domains)?value.domains.flatMap(domain=>[domain.id,domain.taxonomyId].filter(Boolean)):[])]);
+      // Registry entries are metadata, not user records. A review must point to an explicitly
+      // created canonical or custom domain (by record ID or preserved taxonomy ID).
+      const knownDomainIds=new Set(Array.isArray(value.domains)?value.domains.flatMap(domain=>[domain.id,domain.taxonomyId].filter(Boolean)):[]);
       const reviewKeys=new Set();
       (Array.isArray(value.reviews)?value.reviews:[]).forEach((review,index)=>{if(!review.domainId)return;if(!knownDomainIds.has(review.domainId))errors.push('reviews['+index+'].domainId references an unknown domain');const key=[review.domainId,review.period,review.date].join('|');if(reviewKeys.has(key))errors.push('duplicate domain review for the same domain, period and date');reviewKeys.add(key);});
       const taskIds=new Set(value.tasks.map(task=>task.id));
