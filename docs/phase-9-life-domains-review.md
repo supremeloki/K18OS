@@ -10,7 +10,18 @@ career, ai, products, education, legal, health, finance, relationships, personal
 
 Registry entries describe scope, inputs, outputs and Hub grouping. They are not user records and are never auto-inserted into state.domains. Existing domain IDs and custom records remain intact. A user can create a canonical record from a registry entry or keep a custom domain.
 
-## Domain data model\n\n- The workspace stores a dedicated `domainEntries` collection (schema v8) rather than overloading the domain record's descriptive fields.\n- Each entry has a stable ID, domain ID, recorded date, controlled value type, value, optional unit, note, evidence URL and creation timestamp.\n- Text, number, date, boolean, duration, currency and percentage values are supported. Numeric/duration/currency/percentage entries require an explicit unit; date and boolean values are strictly validated.\n- Every entry declares its source kind: objective metric, qualitative self-assessment or qualitative observation. Objective metrics require a note or evidence URL. Self-assessment and qualitative observations remain text-only until a transparent scoring rubric is approved; no numerical self-assessment score is accepted.\n- Entries must reference an explicitly created canonical or custom domain. Registry metadata alone cannot own an entry.\n- The domain overview displays the latest recorded value and date; a domain without entries remains Unknown / ثبت‌نشده.\n- Entry history is preserved and sorted by recorded date, then creation timestamp. Domain identity cannot be changed or deleted while entries/reviews depend on it.\n- No aggregate score, hidden weighting or cross-entry double counting is performed; entries remain individually traceable.\n\n## Review model
+## Domain data model
+
+- The workspace stores a dedicated `domainEntries` collection (schema v8) rather than overloading the domain record's descriptive fields.
+- Each entry has a stable ID, domain ID, recorded date, controlled value type, value, optional unit, note, evidence URL and creation timestamp.
+- Text, number, date, boolean, duration, currency and percentage values are supported. Numeric/duration/currency/percentage entries require an explicit unit; date and boolean values are strictly validated.
+- Every entry declares its source kind: objective metric, qualitative self-assessment or qualitative observation. Objective metrics require a note or evidence URL. Self-assessment and qualitative observations remain text-only until a transparent scoring rubric is approved; no numerical self-assessment score is accepted.
+- Entries must reference an explicitly created canonical or custom domain. Registry metadata alone cannot own an entry.
+- The domain overview displays the latest recorded value and date; a domain without entries remains Unknown / ثبت‌نشده.
+- Entry history is preserved and sorted by recorded date, then creation timestamp. Domain identity cannot be changed or deleted while entries/reviews depend on it.
+- No aggregate score, hidden weighting or cross-entry double counting is performed; entries remain individually traceable.
+
+## Review model
 
 - Domain records are explicitly user-created.
 - The Domains view shows all canonical registry entries with recorded/unrecorded and latest-review state.
@@ -33,18 +44,22 @@ Registry entries describe scope, inputs, outputs and Hub grouping. They are not 
 | Real evidence required | empty review rejection |
 | Invalid date rejected | strict ISO date test |
 | No invented score | overview schema test asserts score/rating absent |
-| Global reviews remain separate | app filters domainId reviews from global review UI |\n| Review referential integrity | strict validation rejects orphaned domain IDs, invalid taxonomy IDs and duplicate `(domainId, period, date)` keys |\n| DomainEntry persistence | schema-v8 migration, typed value/unit validation, explicit domain reference, dated history and backup compatibility tests |\n| Objective vs subjective evidence | source-kind separation; objective provenance required; self-assessment remains qualitative until a rubric exists |\n| Latest domain data | overview cards show latest recorded value/date; no entry remains Unknown |
+| Global reviews remain separate | app filters domainId reviews from global review UI |
+| Review referential integrity | strict validation rejects orphaned domain IDs, invalid taxonomy IDs and duplicate `(domainId, period, date)` keys |
+| DomainEntry persistence | schema-v8 migration, typed value/unit validation, explicit domain reference, dated history and backup compatibility tests |
+| Objective vs subjective evidence | source-kind separation; objective provenance required; self-assessment remains qualitative until a rubric exists |
+| Latest domain data | overview cards show latest recorded value/date; no entry remains Unknown |
 
 ## Data compatibility
 
-No workspace collection is renamed or removed. The reviews collection is extended with optional domainId, period, decision, nextAction and evidence fields; existing global review records remain readable.
+No existing workspace collection is renamed or removed. The reviews collection is extended with optional domainId, period, decision, nextAction and evidence fields; existing global review records remain readable. The new domainEntries collection is additive and schema-v7 backups migrate with an empty collection.
 
 
 ## Acceptance hardening
 
 - Canonical registry remains metadata-only; user records are explicit and custom domains remain separate.
 - Per-domain review histories require at least one real field and retain evidence/decision/next action; no score is generated.
-- CI verifies all twelve IDs, unknown state, review isolation and monthly cadence. The final phase gate remains dependent on the new CI run.
+- Automated tests cover registry cardinality, unknown states, review isolation, cadence separation, DomainEntry schema/migration, typed values, provenance and backup round trips. Browser acceptance covers create, render, reload, backup/restore and mobile layout; the phase gate remains blocked until CI executes these tests and passes.
 
 
 ## Duplicate prevention and validation
@@ -52,4 +67,12 @@ No workspace collection is renamed or removed. The reviews collection is extende
 - A domain review is unique per `(domainId, period, date)`. Re-submitting the same period updates the existing record instead of creating a second countable entry.
 - Strict schema validation rejects orphaned domain references, duplicate review periods, invalid timestamps, malformed evidence fields and empty domain reviews.
 - When multiple review records share a date but differ by period, the latest valid `createdAt` determines the current overview state.
-\n\n## Implementation hardening (PR #11)\n\n- Overview exposes independent weekly and monthly last-review dates, next-review dates and due states while preserving the existing `reviewDue` compatibility field.\n- Domain cards show the latest state for both cadences; review history renders every non-empty review field rather than hiding all but one field.\n- Registry metadata remains non-persistent. Reviews and DomainEntries must resolve to a user-created domain record through its record ID or preserved taxonomy ID.\n- Schema v8 adds the `domainEntries` collection additively. Schema-v7 snapshots migrate to v8 with an empty collection; schema-v5/v6 migrations remain covered. The cloud API accepts v5–v7 snapshots for client-side migration and requires the new collection for v8 writes.\n- Focused source/runtime assertions and syntax checks have been executed during implementation. The latest GitHub Actions run still needs a successful runner allocation; no passing CI or browser result is claimed until that run completes.\n
+
+
+## Implementation hardening (PR #11)
+
+- Overview exposes independent weekly and monthly last-review dates, next-review dates and due states while preserving the existing `reviewDue` compatibility field.
+- Domain cards show the latest state for both cadences; review history renders every non-empty review field rather than hiding all but one field.
+- Registry metadata remains non-persistent. Reviews and DomainEntries must resolve to a user-created domain record through its record ID or preserved taxonomy ID.
+- Schema v8 adds the `domainEntries` collection additively. Schema-v7 snapshots migrate to v8 with an empty collection; schema-v5/v6 migrations remain covered. The cloud API accepts v5–v7 snapshots for client-side migration and requires the new collection for v8 writes.
+- Focused source/runtime assertions and syntax checks have been executed during implementation. The latest GitHub Actions run still needs a successful runner allocation; no passing CI or browser result is claimed until that run completes.
