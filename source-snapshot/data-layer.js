@@ -22,6 +22,7 @@
   const DEFAULT_TIME_ZONE = (() => { try { const value=Intl.DateTimeFormat().resolvedOptions().timeZone; return Core.validTimeZone(value)?value:'UTC'; } catch { return 'UTC'; } })();
   const NOTIFICATION_CATEGORIES = ['critical','reminders','daily','insights','progress','reviews','strategic'];
   const DOMAIN_ENTRY_TYPES = ['text','number','date','boolean','duration','currency','percentage'];
+  const DOMAIN_ENTRY_SOURCES = ['objective_metric','self_assessment','qualitative_observation'];
 
   const DOMAIN_REGISTRY = Object.freeze([
     {id:'career',name:'مسیر حرفه‌ای و شغل',desc:'مهارت، فرصت شغلی، رزومه، برند حرفه‌ای و شبکه‌سازی',scope:'هویت حرفه‌ای، درآمد، فرصت‌ها و رشد شغلی',group:'career',inputs:['نقش و وضعیت شغلی','مهارت‌ها و شکاف‌ها','فرصت‌ها و موعدها','رزومه و نمونه‌کار','اقدام‌های شبکه‌سازی'],outputs:['اقدام بعدی شغلی','شواهد مهارت و دستاورد','تصمیم و موعد پیگیری']},
@@ -212,6 +213,8 @@
           if(typeof item.domainId!=='string'||!item.domainId.trim()) errors.push('domainEntries['+index+'].domainId is required');
           if(!validDate(item.recordedAt)) errors.push('domainEntries['+index+'].recordedAt must be a valid ISO date');
           if(!DOMAIN_ENTRY_TYPES.includes(item.valueType)) errors.push('domainEntries['+index+'].valueType is invalid');
+          if(!DOMAIN_ENTRY_SOURCES.includes(item.sourceType)) errors.push('domainEntries['+index+'].sourceType is invalid');
+          if(item.sourceType!=='objective_metric'&&item.valueType!=='text') errors.push('self-assessment and qualitative observations must remain text until a scoring rubric is approved');
           if(typeof item.value!=='string'||!item.value.trim()||item.value.length>2000) errors.push('domainEntries['+index+'].value must be a non-empty string of at most 2000 characters');
           if(['number','duration','currency','percentage'].includes(item.valueType)){
             if(!Number.isFinite(Number(item.value))) errors.push('domainEntries['+index+'].value must be numeric for its valueType');
@@ -221,6 +224,7 @@
           if(item.valueType==='boolean'&&!['true','false'].includes(item.value)) errors.push('domainEntries['+index+'].value must be true or false');
           if(item.note!==undefined&&(typeof item.note!=='string'||item.note.length>2000)) errors.push('domainEntries['+index+'].note must be at most 2000 characters');
           if(item.evidenceUri!==undefined&&(typeof item.evidenceUri!=='string'||item.evidenceUri.length>2048||(item.evidenceUri&&!validHttpUrl(item.evidenceUri)))) errors.push('domainEntries['+index+'].evidenceUri must be an HTTP(S) URL');
+          if(item.sourceType==='objective_metric'&&!String(item.note||'').trim()&&!String(item.evidenceUri||'').trim()) errors.push('domainEntries['+index+'] objective metrics require a note or evidence URL');
           if(typeof item.createdAt!=='string'||!Number.isFinite(Date.parse(item.createdAt))) errors.push('domainEntries['+index+'].createdAt must be a valid timestamp');
         }
         if(key==='events'){
@@ -305,7 +309,7 @@
       return next;
     });
     normalized.timeBlocks=(Array.isArray(raw.timeBlocks)?raw.timeBlocks:[]).map(item=>isRecord(item)?{...item,id:String(item.id||''),title:String(item.title||''),taskId:String(item.taskId||''),projectId:String(item.projectId||''),actualMinutesRecorded:item.actualMinutesRecorded===true,actualMinutes:item.actualMinutesRecorded===true?item.actualMinutes:null,notes:String(item.notes||'')}:item);
-    normalized.domainEntries=(Array.isArray(raw.domainEntries)?raw.domainEntries:[]).map(item=>isRecord(item)?{...item,id:String(item.id||''),domainId:String(item.domainId||''),recordedAt:String(item.recordedAt||''),valueType:String(item.valueType||''),value:String(item.value??''),unit:String(item.unit||''),note:String(item.note||''),evidenceUri:String(item.evidenceUri||''),createdAt:String(item.createdAt||'')}:item);
+    normalized.domainEntries=(Array.isArray(raw.domainEntries)?raw.domainEntries:[]).map(item=>isRecord(item)?{...item,id:String(item.id||''),domainId:String(item.domainId||''),recordedAt:String(item.recordedAt||''),valueType:String(item.valueType||''),sourceType:String(item.sourceType||''),value:String(item.value??''),unit:String(item.unit||''),note:String(item.note||''),evidenceUri:String(item.evidenceUri||''),createdAt:String(item.createdAt||'')}:item);
     normalized.tasks=normalized.tasks.map(task=>({
       ...Core.normaliseTask(task),
       status:task.done||task.lane==='done'?'done':TASK_STATUSES.includes(task.status)?task.status:'todo'
@@ -498,7 +502,7 @@
   }
 
   return Object.freeze({
-    CURRENT_SCHEMA_VERSION,SETTINGS_SCHEMA_VERSION,MAX_BACKUP_BYTES,DOMAIN_REGISTRY,DOMAIN_ENTRY_TYPES,KPI_DEFINITIONS,DEFAULT_SETTINGS,
+    CURRENT_SCHEMA_VERSION,SETTINGS_SCHEMA_VERSION,MAX_BACKUP_BYTES,DOMAIN_REGISTRY,DOMAIN_ENTRY_TYPES,DOMAIN_ENTRY_SOURCES,KPI_DEFINITIONS,DEFAULT_SETTINGS,
     validateWorkspace,normalizeWorkspace,calculateHomeMetrics,createBackup,parseBackup,createLocalStore,
     normalizeSettings,validateSettings,createSettingsStore
   });
