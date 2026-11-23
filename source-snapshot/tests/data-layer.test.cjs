@@ -316,6 +316,23 @@ test('multi-device merge honors task deletion tombstones and does not resurrect 
   assert.equal(restored.tasks.some(item=>item.id==='t-now'),true,'a task changed after its tombstone remains eligible for intentional restoration');
 });
 
+test('multi-device merge applies generic deletion tombstones to all deletable record collections',()=>{
+  const local={...validWorkspace(),updatedAt:'2026-11-24T12:05:00.000Z',tasks:validWorkspace().tasks.filter(item=>item.id!=='t-now'),projects:validWorkspace().projects.filter(item=>item.id!=='p-active'),events:[],timeBlocks:[],notes:[],domains:[],__k18osLocalData:{'k18os.deleted-records.v1':JSON.stringify([
+    {id:'tasks:t-now',collection:'tasks',recordId:'t-now',deletedAt:'2026-11-24T12:00:00.000Z'},
+    {id:'projects:p-active',collection:'projects',recordId:'p-active',deletedAt:'2026-11-24T12:00:00.000Z'},
+    {id:'events:e1',collection:'events',recordId:'e1',deletedAt:'2026-11-24T12:00:00.000Z'},
+    {id:'timeBlocks:tb1',collection:'timeBlocks',recordId:'tb1',deletedAt:'2026-11-24T12:00:00.000Z'},
+    {id:'notes:n1',collection:'notes',recordId:'n1',deletedAt:'2026-11-24T12:00:00.000Z'}
+  ])}};
+  const remote={...validWorkspace(),updatedAt:'2026-11-24T11:55:00.000Z',timeBlocks:[{id:'tb1',title:'بلوک قدیمی'}]};
+  const merged=Data.mergeWorkspaceStates(local,remote,'2026-11-24T12:10:00.000Z');
+  assert.equal(merged.tasks.some(item=>item.id==='t-now'),false);
+  assert.equal(merged.projects.some(item=>item.id==='p-active'),false);
+  assert.equal(merged.events.some(item=>item.id==='e1'),false);
+  assert.equal(merged.timeBlocks.some(item=>item.id==='tb1'),false);
+  assert.equal(merged.notes.some(item=>item.id==='n1'),false);
+});
+
 test('backup export refuses a payload larger than the import safety limit',()=>{
   const workspace={...validWorkspace(),__k18osLocalData:{'k18os.settings.v1':'x'.repeat(Data.MAX_BACKUP_BYTES)}};
   assert.throws(()=>Data.createBackup(workspace,'2026-11-24T00:00:00.000Z'),/5 MiB/);
