@@ -311,7 +311,9 @@ async function checkNoHorizontalOverflow(page, label) {
     await backupDownload.saveAs(backupPath);
     const backup = JSON.parse(fs.readFileSync(backupPath, 'utf8'));
     assert.equal(backup.app, 'K18OS');
-    assert.ok(backup.data.domainEntries.some(item => item.value === '87.2'), 'backup must include DomainEntry history');\n    assert.ok(backup.data.reviews.some(item => item.domainId === domainId && item.period === 'monthly'), 'backup must include per-domain review history');\n    assert.ok(backup.data.__k18osLocalData['k18os.settings.v1'], 'backup must include versioned settings');
+    assert.ok(backup.data.domainEntries.some(item => item.value === '87.2'), 'backup must include DomainEntry history');
+    assert.ok(backup.data.reviews.some(item => item.domainId === domainId && item.period === 'monthly'), 'backup must include per-domain review history');
+    assert.ok(backup.data.__k18osLocalData['k18os.settings.v1'], 'backup must include versioned settings');
     assert.ok(backup.data.__k18osLocalData['k18os.notification-preferences.v1'], 'backup must include notification preferences');
 
     // Import cancellation and reset cancellation must leave the current workspace intact.
