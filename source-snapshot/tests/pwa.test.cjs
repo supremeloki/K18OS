@@ -153,7 +153,7 @@ test('initial splash uses the ThinkingOrbs Composing canvas and stays visible fo
   assert.ok(buildScript.includes("grep -q 'id=") && buildScript.includes("thinkingOrb"), 'production build must assert the orb canvas is shipped');
   assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 1800' public/orb-loader.js"));
 
-  assert.ok(sw.includes('v5-4-0-app-shell'));
+  assert.ok(sw.includes('k18os-v5-6-0-command-center-execution'));
   assert.match(orbLoader, /MIN_VISIBLE_MS = 1800/);
   assert.match(orbLoader, /BOOT_TIMEOUT_MS = 12000/);
   assert.match(orbLoader, /splashRecovery/);
@@ -257,7 +257,13 @@ test('versioned data layer is loaded and shipped in the PWA shell', () => {
   assert.ok(html.includes('data-layer.js'));
   assert.ok(sw.includes('data-layer.js'));
   assert.ok(buildScript.includes('public/data-layer.js'));
-  assert.ok(dataLayer.includes('CURRENT_SCHEMA_VERSION = 5'));
+  assert.ok(dataLayer.includes('CURRENT_SCHEMA_VERSION = 6'));
+  const execution = read('execution-engine.js');
+  assert.ok(html.includes('execution-engine.js'));
+  assert.ok(sw.includes('execution-engine.js'));
+  assert.ok(buildScript.includes('public/execution-engine.js'));
+  assert.ok(execution.includes('canMoveToLane'));
+  assert.ok(execution.includes('nextOccurrenceDate'));
 });
 
 test('app uses the data layer for Home calculations, versioned settings and guarded recovery', () => {
@@ -316,4 +322,54 @@ test('mobile shell accounts for display cutouts and preserves usable navigation 
   assert.match(designSystem, /min-height:48px/);
   assert.match(designSystem, /env\(safe-area-inset-bottom\)/);
   assert.match(designSystem, /touch-action:manipulation/);
+});
+
+test('Phase 5 dashboard exposes date ranges, source drill-downs and formula boundaries',()=>{
+  assert.ok(html.includes('id="homeRangeControls"'));
+  assert.ok(html.includes('id="homeCompletionTrend"'));
+  assert.ok(html.includes('id="homeMilestoneProgress"'));
+  assert.ok(html.includes('id="homeTimeAllocation"'));
+  assert.ok(app.includes('function openHomeDrill'));
+  assert.ok(app.includes('Data.calculateHomeMetrics(state, today, {start:rangeStart,end:today})'));
+  assert.ok(app.includes('metrics.timeAllocation === null'));
+});
+
+test('Phase 6 execution UI exposes task metadata, filters, capacity guards and task history',()=>{
+  for(const id of ['taskSearch','taskStatusFilter','taskSort','taskDueFilter','taskDateFilter']) assert.ok(html.includes('id="'+id+'"'));
+  for(const field of ['projectId','status','repeat','repeatUntil','tags']) assert.ok(app.includes("field(") && app.includes("'"+field+"'"));
+  assert.ok(app.includes('Execution.canMoveToLane'));
+  assert.ok(app.includes('recordTaskHistory'));
+  assert.ok(app.includes('Execution.filterTasks'));
+  assert.ok(app.includes('Execution.nextOccurrenceDate'));
+});
+
+
+test('Phase 5 Home period analytics uses real persisted history and explicit milestone data', () => {
+  const data = read('data-layer.js');
+  assert.match(app, /Data\.calculateHomeMetrics\(state, today, \{start:rangeStart,end:today\}\)/);
+  assert.match(app, /function renderHomePeriod\(metrics\)/);
+  assert.match(app, /data-home-range/);
+  assert.match(html, /id="homePeriodCreated"/);
+  assert.match(html, /id="homePeriodCompleted"/);
+  assert.match(html, /id="homeMilestoneProgress"/);
+  assert.match(data, /timeAllocation:null/);
+  assert.match(app, /data-home-drill="completion-date"/);
+});
+
+test('Phase 6 execution workflows are integrated and history is durable', () => {
+  assert.match(html, /execution-engine\.js/);
+  assert.match(app, /Execution\.filterTasks\(/);
+  assert.match(app, /Execution\.canMoveToLane\(/);
+  assert.match(app, /Execution\.nextOccurrenceDate\(/);
+  assert.match(app, /recordTaskHistory\('created'/);
+  assert.match(app, /recordTaskHistory\('completed'/);
+  assert.match(app, /recordTaskHistory\('reopened'/);
+  assert.match(app, /recordTaskHistory\('deleted'/);
+  assert.match(app, /taskHistoryMarkup\(id\)/);
+  assert.match(app, /taskDateFilter/);
+  assert.match(app, /taskSort/);
+  assert.match(html, /id="taskSearch"/);
+  assert.match(html, /id="taskStatusFilter"/);
+  assert.match(html, /id="taskDueFilter"/);
+  assert.match(html, /id="taskDateFilter"/);
 });

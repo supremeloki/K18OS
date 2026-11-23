@@ -1,7 +1,7 @@
 'use strict';
-const CACHE_NAME = 'k18os-v5-4-0-app-shell';
+const CACHE_NAME = 'k18os-v5-6-0-command-center-execution';
 const APP_SHELL = [
-  './', './index.html', './styles.css', './design-system.css', './orb-loader.js', './core.js', './data-layer.js', './charts.js', './app.js', './notifications.js', './settings.js',
+  './', './index.html', './styles.css', './design-system.css', './orb-loader.js', './core.js', './execution-engine.js', './data-layer.js', './charts.js', './app.js', './notifications.js', './settings.js',
   './manifest.webmanifest', './icon.svg', './icon-192.webp', './icon-512.webp'
 ];
 self.addEventListener('install', event => {
