@@ -76,6 +76,7 @@
     if(!PHASE_STATUSES.includes(status))throw new Error('وضعیت فاز نامعتبر است');
     const p=normalizeProject(project),phase=p.phases.find(x=>x.id===phaseId);if(!phase)throw new Error('فاز پیدا نشد');
     if(status==='active'||status==='done'){const unmet=phase.dependencies.filter(id=>p.phases.find(x=>x.id===id)?.status!=='done');if(unmet.length)throw new Error('ابتدا فازهای وابسته را تکمیل کن');}
+    if(status!=='done'&&phase.status==='done'&&p.phases.some(item=>item.status==='done'&&item.dependencies.includes(phaseId)))throw new Error('ابتدا فازهای وابسته را بازگشایی کن');
     if(status==='done'&&!phase.deliverables.length)throw new Error('برای بستن فاز، ابتدا خروجی قابل تحویل تعریف کن');
     if(status==='done'&&phase.deliverables.some(x=>x.status!=='done'||!x.acceptanceCriteria))throw new Error('تا تکمیل خروجی‌ها و ثبت معیار پذیرش آن‌ها، امکان بستن فاز وجود ندارد');
     phase.status=status;return p;
@@ -88,7 +89,9 @@
   }
   function setDependencies(project,phaseId,dependencies){
     const p=normalizeProject(project),phase=p.phases.find(x=>x.id===phaseId);if(!phase)throw new Error('فاز پیدا نشد');
-    phase.dependencies=unique(dependencies.filter(id=>id!==phaseId));const result=validateProject(p);if(!result.valid)throw new Error(result.errors.join('; '));return result.project;
+    const nextDependencies=unique(dependencies.filter(id=>id!==phaseId));
+    if((phase.status==='active'||phase.status==='done')&&nextDependencies.some(id=>p.phases.find(item=>item.id===id)?.status!=='done'))throw new Error('فاز فعال یا تکمیل‌شده نمی‌تواند به فاز ناتمام وابسته شود');
+    phase.dependencies=nextDependencies;const result=validateProject(p);if(!result.valid)throw new Error(result.errors.join('; '));return result.project;
   }
   const api={PHASE_STATUSES,PROJECT_PRIORITIES,normalizeProject,normalizePhase,validateProject,calculateProgress,getBottlenecks,addPhase,addDeliverable,setDeliverableAcceptanceCriteria,setPhaseStatus,setDeliverableStatus,setDependencies};
   if(typeof module==='object'&&module.exports)module.exports=api;root.K18ProjectEngine=api;
