@@ -349,6 +349,59 @@ async function checkNoHorizontalOverflow(page, label) {
     assert.equal(await desktop.locator('#weeklyReviewDay').inputValue(), '1', 'backup restore must recover weekly review day');
     assert.equal(await desktop.locator('#notificationCategories [data-notification-priority="reminders"]').inputValue(), '80', 'backup restore must recover category priorities');
 
+    // Phase 8: exercise TimeBlock create, calendar visibility, edit, backup persistence and delete.
+    const timeBlockDate = await desktop.evaluate(() => {
+      const d = new Date();
+      return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+    });
+    await desktop.evaluate(() => window.K18OS.navigate('calendar'));
+    await desktop.locator('#showWeekView').click();
+    await desktop.locator('#calendarAddTimeBlock').click();
+    await desktop.locator('#formFields [name="title"]').fill('TimeBlock CRUD E2E');
+    await desktop.locator('#formFields [name="date"]').fill(timeBlockDate);
+    await desktop.locator('#formFields [name="startTime"]').fill('09:00');
+    await desktop.locator('#formFields [name="endDate"]').fill(timeBlockDate);
+    await desktop.locator('#formFields [name="endTime"]').fill('10:30');
+    await desktop.locator('#formFields [name="timeZone"]').fill('UTC');
+    await desktop.locator('#formFields [name="category"]').selectOption('study');
+    await desktop.locator('#formFields [name="actualMinutes"]').fill('45');
+    await desktop.locator('#formFields [name="notes"]').fill('Phase 8 browser acceptance');
+    await desktop.locator('#entityForm button[type="submit"]').click();
+    await desktop.locator('#modal').waitFor({ state: 'hidden' });
+    const timeBlockId = await desktop.evaluate(title => window.K18OS.getState().timeBlocks.find(item => item.title === title)?.id, 'TimeBlock CRUD E2E');
+    assert.ok(timeBlockId, 'TimeBlock must persist after create');
+    let timeBlock = await desktop.evaluate(id => window.K18OS.getState().timeBlocks.find(item => item.id === id), timeBlockId);
+    assert.equal(timeBlock.timeZone, 'UTC');
+    assert.equal(timeBlock.actualMinutesRecorded, true);
+    assert.equal(timeBlock.actualMinutes, 45);
+    await desktop.locator('#showMonthView').click();
+    const monthDay = desktop.locator('#calGrid [data-day="' + timeBlockDate + '"]');
+    await monthDay.waitFor({ state: 'visible' });
+    assert.equal(await monthDay.locator('.cal-marker').count(), 1, 'month view must mark a day containing a TimeBlock');
+    await monthDay.click();
+    assert.ok(await desktop.locator('#dayEvents [data-edit-time-block="' + timeBlockId + '"]').count() === 1, 'month day details must expose the TimeBlock');
+    await desktop.locator('#showWeekView').click();
+    const weeklyEdit = desktop.locator('#weekAgenda [data-edit-time-block="' + timeBlockId + '"]');
+    await weeklyEdit.waitFor({ state: 'visible' });
+    await weeklyEdit.click();
+    await desktop.locator('#formFields [name="actualMinutes"]').fill('50');
+    await desktop.locator('#formFields [name="notes"]').fill('Edited by browser acceptance');
+    await desktop.locator('#entityForm button[type="submit"]').click();
+    await desktop.locator('#modal').waitFor({ state: 'hidden' });
+    await desktop.waitForFunction(id => window.K18OS.getState().timeBlocks.some(item => item.id === id && item.actualMinutes === 50 && item.notes === 'Edited by browser acceptance'), timeBlockId);
+    await desktop.reload({ waitUntil: 'domcontentloaded' });
+    await waitForReady(desktop, { consoleErrors: [], requestFailures: [] });
+    timeBlock = await desktop.evaluate(id => window.K18OS.getState().timeBlocks.find(item => item.id === id), timeBlockId);
+    assert.equal(timeBlock?.actualMinutes, 50, 'TimeBlock edits must survive a full reload');
+    await desktop.evaluate(() => window.K18OS.navigate('calendar'));
+    await desktop.locator('#showMonthView').click();
+    await desktop.locator('#calGrid [data-day="' + timeBlockDate + '"]').click();
+    await desktop.locator('#dayEvents [data-edit-time-block="' + timeBlockId + '"]').click();
+    pageDialog = desktop.once('dialog', dialog => dialog.accept());
+    await desktop.locator('#formFields [data-delete-time-block="' + timeBlockId + '"]').click();
+    await pageDialog;
+    await desktop.waitForFunction(id => !window.K18OS.getState().timeBlocks.some(item => item.id === id), timeBlockId);
+
     const mobileContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
     const mobile = await mobileContext.newPage();
     const mobileDiagnostics = { consoleErrors: [], requestFailures: [] };
@@ -372,6 +425,15 @@ async function checkNoHorizontalOverflow(page, label) {
     await assertNavigationSynced(mobile, 'execution');
     await mobile.locator('#mobileNav [data-view="calendar"]').click();
     await assertNavigationSynced(mobile, 'calendar');
+    await mobile.locator('#calendarAddTimeBlock').click();
+    const mobileTimeBlockForm = await mobile.locator('#formFields').evaluate(element => {
+      const form=element.getBoundingClientRect();
+      const controls=Array.from(element.querySelectorAll('input,select,textarea,button')).map(node=>node.getBoundingClientRect());
+      return {left:form.left,right:form.right,controlsWithin:controls.every(rect=>rect.left>=0&&rect.right<=window.innerWidth)};
+    });
+    assert.ok(mobileTimeBlockForm.left>=0 && mobileTimeBlockForm.right<=390 && mobileTimeBlockForm.controlsWithin,'TimeBlock form must fit the 390px mobile viewport: '+JSON.stringify(mobileTimeBlockForm));
+    await mobile.locator('#cancelModal').click();
+
     await mobile.locator('#mobileNav [data-view="home"]').click();
     await assertNavigationSynced(mobile, 'home');
 
