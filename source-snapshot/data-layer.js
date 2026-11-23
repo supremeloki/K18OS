@@ -77,6 +77,7 @@
   const isRecord = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
   const validTime = value => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(value || ''));
   const validDate = value => Boolean(Core.fromISO(value));
+  const validHttpUrl = value => { try { const parsed=new URL(value); return parsed.protocol==='http:'||parsed.protocol==='https:'; } catch { return false; } };
   const clone = value => JSON.parse(JSON.stringify(value));
 
   function validateSettings(value) {
@@ -219,7 +220,7 @@
           if(item.valueType==='date'&&!validDate(item.value)) errors.push('domainEntries['+index+'].value must be a valid ISO date');
           if(item.valueType==='boolean'&&!['true','false'].includes(item.value)) errors.push('domainEntries['+index+'].value must be true or false');
           if(item.note!==undefined&&(typeof item.note!=='string'||item.note.length>2000)) errors.push('domainEntries['+index+'].note must be at most 2000 characters');
-          if(item.evidenceUri!==undefined&&(typeof item.evidenceUri!=='string'||item.evidenceUri.length>2048|| (item.evidenceUri&&!/^https?:\\/\\//i.test(item.evidenceUri)))) errors.push('domainEntries['+index+'].evidenceUri must be an HTTP(S) URL');
+          if(item.evidenceUri!==undefined&&(typeof item.evidenceUri!=='string'||item.evidenceUri.length>2048||(item.evidenceUri&&!validHttpUrl(item.evidenceUri)))) errors.push('domainEntries['+index+'].evidenceUri must be an HTTP(S) URL');
           if(typeof item.createdAt!=='string'||!Number.isFinite(Date.parse(item.createdAt))) errors.push('domainEntries['+index+'].createdAt must be a valid timestamp');
         }
         if(key==='events'){
