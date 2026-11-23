@@ -117,6 +117,8 @@
   let taskSort = 'updated_desc';
   let taskSearch = '';
   let taskDueFilter = 'all';
+  let taskDateFilter = '';
+  let taskDateMode = 'completed';
   let homeRangeDays = 30;
   let projectFilter = 'all';
   let selectedDomain = state.domains[0]?.id || 'career';
@@ -659,7 +661,7 @@
   function openHomeDrill(type,value) {
     if (type === 'task-lane') {
       taskFilter = value === 'done' ? 'done' : value;
-      taskStatusFilter = 'all'; taskDueFilter = 'all'; taskSearch = '';
+      taskStatusFilter = 'all'; taskDueFilter = 'all'; taskDateFilter = ''; taskSearch = '';
       navigate('execution'); renderTasks(); return;
     }
     if (type === 'project-status') {
@@ -681,11 +683,11 @@
       return;
     }
     if (type === 'completion-date') {
-      taskFilter='done'; taskStatusFilter='all'; taskDueFilter='all';
-      taskSearch=''; navigate('execution');
+      taskFilter='all'; taskStatusFilter='all'; taskDueFilter='all';
+      taskDateMode='completed'; taskDateFilter=value; taskSearch=''; navigate('execution'); renderTasks();
     }
     if (type === 'overdue') {
-      taskFilter='all'; taskDueFilter='overdue'; taskSearch='';
+      taskFilter='all'; taskDueFilter='overdue'; taskDateFilter=''; taskSearch='';
       navigate('execution'); renderTasks();
     }
     if (type === 'project') {
@@ -1156,6 +1158,15 @@
     if (taskDueFilter === 'overdue') tasks = tasks.filter(task => !task.done && task.due && task.due < today);
     else if (taskDueFilter === 'upcoming') tasks = tasks.filter(task => !task.done && task.due && task.due >= today);
     else if (taskDueFilter === 'none') tasks = tasks.filter(task => !task.due);
+    if (taskDateFilter) {
+      tasks = tasks.filter(task => {
+        if (taskDateMode === 'created') {
+          const created = task.createdAt ? localISO(new Date(task.createdAt)) : '';
+          return created === taskDateFilter;
+        }
+        return task.completedAt === taskDateFilter || taskHistoryFor(task.id).some(item => item.action === 'completed' && item.date === taskDateFilter);
+      });
+    }
     $('#taskCount').textContent = `${fa(tasks.length)} مورد`;
     const groups = [['inbox','ورودی‌ها'],['now','NOW — تمرکز'],['next','NEXT — صف بعدی'],['someday','SOMEDAY — بعداً'],['done','انجام‌شده']];
     if (taskFilter === 'all') {
@@ -1851,8 +1862,22 @@
     $('#taskFilters').addEventListener('click', event => {
       const button = event.target.closest('[data-filter]'); if (!button) return;
       taskFilter = button.dataset.filter;
+      taskDateFilter = '';
       $$('#taskFilters .filter').forEach(item => item.classList.toggle('active', item === button));
+      if ($('#taskDateFilter')) $('#taskDateFilter').value = '';
       renderTasks();
+    });
+    $('#taskSearch').addEventListener('input', event => { taskSearch = event.target.value; renderTasks(); });
+    $('#taskStatusFilter').addEventListener('change', event => { taskStatusFilter = event.target.value; renderTasks(); });
+    $('#taskSort').addEventListener('change', event => { taskSort = event.target.value; renderTasks(); });
+    $('#taskDueFilter').addEventListener('change', event => { taskDueFilter = event.target.value; taskDateFilter = ''; if ($('#taskDateFilter')) $('#taskDateFilter').value = ''; renderTasks(); });
+    $('#taskDateMode').addEventListener('change', event => { taskDateMode = event.target.value; renderTasks(); });
+    $('#taskDateFilter').addEventListener('change', event => { taskDateFilter = event.target.value; taskDueFilter = 'all'; $('#taskDueFilter').value='all'; renderTasks(); });
+    $('#homeRangeControls').addEventListener('click', event => {
+      const button = event.target.closest('[data-home-range]');
+      if (!button) return;
+      homeRangeDays = [7,30,90].includes(Number(button.dataset.homeRange)) ? Number(button.dataset.homeRange) : 30;
+      renderHome();
     });
     $('#projectFilters').addEventListener('click', event => {
       const button = event.target.closest('[data-pfilter]'); if (!button) return;
@@ -1891,6 +1916,8 @@
     $('#searchOverlay').addEventListener('click', event => { if (event.target.id === 'searchOverlay') closeSearch(); });
 
     document.body.addEventListener('click', event => {
+      const homeDrill = event.target.closest('[data-home-drill]');
+      if (homeDrill) { openHomeDrill(homeDrill.dataset.homeDrill,homeDrill.dataset.value || ''); return; }
       const hubCategoryButton = event.target.closest('[data-hub-category]');
       if (hubCategoryButton) {
         selectedHubCategory = hubCategoryButton.dataset.hubCategory;
