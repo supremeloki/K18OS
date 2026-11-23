@@ -31,10 +31,11 @@ All screens have a defined entry route, contextual return route, focus order, em
 3. Flow analytics: task-lane distribution and project-status distribution.
 4. Near-term commitments: due tasks and future events, sorted by local date.
 5. Domain priority: configured domains only, ordered high/medium/low.
-6. System health: unassigned open tasks, paused projects, event count and note/review count.
-7. Activity visualizations: task/study activity map, domain-task-project Sankey and matrix heatmap only when source records exist.
+6. Alert/attention surface (design contract; implementation belongs to the later Home/Notifications phases): unread critical notifications, overdue tasks, today's due items and project blockers/paused status. Each alert shows severity, source record, timestamp and one drill-down action; no fabricated alert counts.
+7. System health: unassigned open tasks, paused projects, event count and note/review count.
+8. Activity visualizations: 182-day task/study activity map, domain-task-project Sankey and matrix heatmap only when source records exist. Trends are historical aggregates, not forecasts or inferred progress.
 
-Every visualization must have a text no-data state and a path back to its source records. The current focus ratio is explicitly a snapshot indicator, not a completion KPI.
+Every visualization must have a text no-data state and a path back to its source records. The current focus ratio is explicitly a snapshot indicator, not a completion KPI. Skeletons are allowed only while a real asynchronous operation is pending; static empty/loading placeholders are prohibited.
 
 ## Responsive specification
 
@@ -87,7 +88,7 @@ Theme variants: turquoise, midnight, lime and light. Components consume semantic
 
 ## Component inventory
 
-App shell: sidebar, topbar, content container, mobile nav, toast, modal and overlay. Navigation: active/current, hover, focus-visible and disabled. Data surfaces: KPI/stat, project, task, domain, note, review and analytics cards. Visualization: donut, legend, tooltip/drill-down, activity map, heatmap, Sankey and no-data text. Forms: field, label, helper, validation, submit/cancel and destructive confirmation. Calendar: month cell, week column, event, deadline, team filter and overlap lane. Notifications: category, read/unread, resolve/dismiss, permission, quiet-hours and daily check-in. Feedback: empty/loading/recoverable error/offline/sync-pending.
+App shell: sidebar, topbar, content container, mobile nav, toast, modal and overlay. Icon system: the existing inline SVG symbol sprite in index.html is the single source of UI icons; reuse symbol IDs and do not mix icon fonts/libraries. Navigation: active/current, hover, focus-visible and disabled. Data surfaces: KPI/stat, project, task, domain, note, review and analytics cards. Visualization: donut, legend, tooltip/drill-down, activity map, heatmap, Sankey and no-data text. Forms: field, label, helper, validation, submit/cancel and destructive confirmation. Calendar: month cell, week column, event, deadline, team filter and overlap lane. Notifications: category, read/unread, resolve/dismiss, permission, quiet-hours and daily check-in. Feedback: empty/loading/recoverable error/offline/sync-pending.
 
 ## Accessibility and motion
 
@@ -97,7 +98,7 @@ Use semantic headings/landmarks/labels, visible keyboard focus, logical RTL tab 
 
 - [x] All nine primary/secondary screens and entry/return paths are inventoried.
 - [x] Exactly five mobile nav destinations and Hub secondary routing are specified.
-- [x] Home hierarchy matches actual data sources and charts.
+- [x] Home hierarchy matches actual data sources and charts; alert/attention surface is specified with source and drill-down behavior.
 - [x] RTL, typography, colors, spacing, radius, elevation and interaction states are defined.
 - [x] 1100px/760px breakpoints, safe-area, landscape and no-horizontal-scroll rules are defined.
 - [x] Touch targets, mobile input size, keyboard and modal behavior are defined.
