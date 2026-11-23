@@ -31,7 +31,7 @@ test('the twelve domain definitions match the legacy taxonomy and Hub group mapp
 test('v4 migration is additive, idempotent and preserves user records',()=>{
   const raw={schemaVersion:4,tasks:[{id:'t1',title:'کار قدیمی',lane:'next'}],projects:[{id:'p1',name:'پروژه'}],domains:[{id:'career',name:'حوزه شخصی',notes:'داده کاربر'}],events:[],reviews:[],notes:[]};
   const next=Data.normalizeWorkspace(raw,defaults());
-  assert.equal(next.schemaVersion,7);assert.equal(next.tasks[0].id,'t1');assert.equal(next.projects[0].id,'p1');
+  assert.equal(next.schemaVersion,8);assert.equal(next.tasks[0].id,'t1');assert.equal(next.projects[0].id,'p1');
   assert.equal(next.projects[0].status,'idea');assert.equal(next.domains[0].notes,'داده کاربر');
   assert.equal(Data.normalizeWorkspace(next,defaults()).domains.length,1);
 });
@@ -106,7 +106,7 @@ test('settings store reads, writes and clears a versioned settings document',()=
 
 test('backup envelope round trips and duplicate identifiers are rejected',()=>{
   const parsed=Data.parseBackup(JSON.stringify(Data.createBackup(validWorkspace(),'2026-11-23T00:00:00.000Z')));
-  assert.equal(parsed.schemaVersion,7);assert.equal(parsed.tasks.length,4);
+  assert.equal(parsed.schemaVersion,8);assert.equal(parsed.tasks.length,4);
   const invalid={...validWorkspace(),tasks:[{id:'same',title:'a',lane:'now',done:false},{id:'same',title:'b',lane:'next',done:false}]};
   assert.equal(Data.validateWorkspace(invalid).valid,false);
   assert.throws(()=>Data.parseBackup(JSON.stringify({app:'K18OS',data:invalid})),/duplicate id/);
@@ -128,7 +128,7 @@ test('local store writes schema version, validates and preserves data across a n
   const first=Data.createLocalStore(storage,'k18os.test');
   first.write(validWorkspace());
   const second=Data.createLocalStore(storage,'k18os.test');
-  assert.equal(JSON.parse(second.readRaw()).schemaVersion,7);
+  assert.equal(JSON.parse(second.readRaw()).schemaVersion,8);
   assert.equal(JSON.parse(second.readRaw()).tasks.length,4);
   assert.throws(()=>first.write({...validWorkspace(),tasks:[{id:'bad',title:'bad',lane:'urgent',done:false}]}),/invalid workspace/);
   second.clear();assert.equal(second.readRaw(),null);
@@ -136,7 +136,7 @@ test('local store writes schema version, validates and preserves data across a n
 
 test('legacy v0 state remains readable and is stamped with current schema',()=>{
   const next=Data.normalizeWorkspace({tasks:[],projects:[],domains:[],events:[],reviews:[],notes:[]},defaults());
-  assert.equal(next.schemaVersion,7);
+  assert.equal(next.schemaVersion,8);
 });
 
 test('backup preserves versioned local settings and notification records',()=>{
