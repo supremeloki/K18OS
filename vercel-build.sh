@@ -15,10 +15,13 @@ cp source-snapshot/index.html \
    source-snapshot/styles.css \
    source-snapshot/design-system.css \
    source-snapshot/orb-loader.js \
+   source-snapshot/time-engine.js \
+   source-snapshot/time-engine.js \
    source-snapshot/core.js \
    source-snapshot/execution-engine.js \
    source-snapshot/project-engine.js \
    source-snapshot/data-layer.js \
+   source-snapshot/life-domain-engine.js \
    source-snapshot/charts.js \
    source-snapshot/app.js \
    source-snapshot/settings.js \
@@ -37,6 +40,8 @@ test -s public/orb-loader.js
 test -s public/execution-engine.js
 test -s public/project-engine.js
 test -s public/data-layer.js
+test -s public/time-engine.js
+test -s public/life-domain-engine.js
 test -s api/state.js
 test -s package.json
 node --check api/state.js
