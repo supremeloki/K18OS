@@ -415,3 +415,21 @@ test('workspace merge delegates to the tested data-layer merge implementation', 
   assert.match(app, /Data\.mergeWorkspaceStates\(localSnapshot, remote\.state\)/);
   assert.match(read('data-layer.js'), /'taskHistory'\]\)/);
 });
+
+test('unreadable local workspace data is quarantined and destructive writes are blocked when preservation fails', () => {
+  assert.match(app, /function preserveCorruptState\(raw, error\)/);
+  assert.match(app, /localStorage\.setItem\(RECOVERY_KEY, raw\)/);
+  assert.match(app, /storageRecoveryBlocked = true/);
+  assert.match(app, /if \(storageRecoveryBlocked\)[\s\S]*?return false/);
+  assert.match(app, /function exportRecoveryData\(\)/);
+  assert.match(html, /id="recoveryCard"/);
+  assert.match(html, /id="exportRecoveryData"/);
+});
+
+test('workspace reset is blocked while corrupt source data has not been preserved', () => {
+  const start = app.indexOf('function resetWorkspace()');
+  const end = app.indexOf('\n  }', start);
+  const reset = app.slice(start, end);
+  assert.ok(reset.indexOf('storageRecoveryBlocked') >= 0);
+  assert.ok(reset.indexOf('storageRecoveryBlocked') < reset.indexOf('localStore.clear()'));
+});
