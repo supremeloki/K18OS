@@ -77,7 +77,7 @@
   const isRecord = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
   const validTime = value => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(value || ''));
   const validDate = value => Boolean(Core.fromISO(value));
-  const validHttpUrl = value => { try { const parsed=new URL(value); return parsed.protocol==='http:'||parsed.protocol==='https:'; } catch { return false; } };
+  const validHttpUrl = value => { const text=String(value||'').trim(),lower=text.toLowerCase(); return !/\\s/.test(text)&&((lower.startsWith('https://')&&text.length>8)||(lower.startsWith('http://')&&text.length>7)); };
   const clone = value => JSON.parse(JSON.stringify(value));
 
   function validateSettings(value) {
