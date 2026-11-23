@@ -1,6 +1,6 @@
 # K18OS — Phases 5–6: Command Center & Execution Engine
 
-Status: implementation integrated and CI-verified on PR #8 head `f1159f19169abc8ec98e5da204985718a0f025c3` (GitHub Actions run #153). The 73-test suite passed; the production artifact built; Chromium acceptance passed on desktop and mobile. Production deployment and physical Android acceptance remain separate.
+Status: merged into `main` by PR #8. Merge commit: `c71a7e971765c6de8e2de37e809c879a9b344166`. Post-merge GitHub Actions run #155 passed on that exact main SHA. Production deployment and physical Android acceptance remain separate.
 
 ## Phase 5 — Command Center & Analytics
 
