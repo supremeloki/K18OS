@@ -60,4 +60,4 @@ This PWA does not promise guaranteed background notifications when the browser i
 - Diagnostics report both the configured IANA timezone and the device timezone separately.
 - About displays the current application build label.
 - Browser notification permission is still browser-owned; HTTPS, API support and granted permission are required for system notifications. In-app notifications remain separate.
-- Export/import/reset continue to use the existing guarded flows; the v7 workspace migration preserves legacy data and adds an empty TimeBlock collection for v6 backups.
+- Export/import/reset continue to use the existing guarded flows; the v7 migration adds an empty TimeBlock collection for v6 backups; schema v8 adds an empty DomainEntry collection when migrating v7 workspaces.
