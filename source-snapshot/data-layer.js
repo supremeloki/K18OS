@@ -1,9 +1,10 @@
 (function (root, factory) {
   const core = root.K18Core || (typeof module === 'object' && module.exports ? require('./core.js') : null);
-  const api = factory(core);
+  const projectEngine = root.K18ProjectEngine || (typeof module === 'object' && module.exports ? require('./project-engine.js') : null);
+  const api = factory(core, projectEngine);
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.K18Data = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (Core) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (Core, ProjectEngine) {
   'use strict';
   if (!Core || typeof Core.normaliseState !== 'function') throw new Error('K18OS Core must load before Data Layer');
 
@@ -170,6 +171,7 @@
           if(item.repeatUntil&&(!validDate(item.repeatUntil)||!validDate(item.due)||item.repeatUntil<item.due)) errors.push('tasks['+index+'].repeatUntil must be on/after the due date');
           if(item.time&&!validTime(item.time)) errors.push('tasks['+index+'].time must be HH:mm');
           if(item.projectId!==undefined&&typeof item.projectId!=='string') errors.push('tasks['+index+'].projectId must be a string');
+          if(item.phaseId!==undefined&&typeof item.phaseId!=='string') errors.push('tasks['+index+'].phaseId must be a string');
           if(item.area!==undefined&&typeof item.area!=='string') errors.push('tasks['+index+'].area must be a string');
           if(item.done&&item.status!=='done') errors.push('tasks['+index+'] completed state must use status=done');
           if(!item.done&&item.status==='done') errors.push('tasks['+index+'] status=done requires done=true');
@@ -186,6 +188,7 @@
           if(!String(item.name||'').trim()) errors.push('projects['+index+'] requires a name');
           if(!PROJECT_STATUSES.includes(item.status)) errors.push('projects['+index+'] has an invalid status');
           if(item.phases!==undefined&&!Array.isArray(item.phases)) errors.push('projects['+index+'].phases must be an array');
+          if(ProjectEngine){const result=ProjectEngine.validateProject(item);if(!result.valid)errors.push(...result.errors.map(error=>'projects['+index+']: '+error));}
           if(Array.isArray(item.phases)) item.phases.forEach((phase,pIndex)=>{
             if(!isRecord(phase)||!String(phase.id||'').trim()||!String(phase.title||'').trim()) errors.push('projects['+index+'].phases['+pIndex+'] requires id and title');
             if(isRecord(phase)&&!['planned','active','blocked','done'].includes(phase.status)) errors.push('phase status must be planned/active/blocked/done');
@@ -204,6 +207,10 @@
         }
         if(key==='teams'&&!String(item.name||'').trim()) errors.push('teams['+index+'] requires a name');
       });
+    }
+    if(strict&&Array.isArray(value.tasks)&&Array.isArray(value.projects)){
+      const projects=new Map(value.projects.map(project=>[project.id,project]));
+      value.tasks.forEach((task,index)=>{if(task.phaseId){const project=projects.get(task.projectId);if(!project||!Array.isArray(project.phases)||!project.phases.some(phase=>phase.id===task.phaseId))errors.push('tasks['+index+'].phaseId must reference a phase in its linked project');}});
     }
     if(value.__k18osLocalData!==undefined){
       if(!isRecord(value.__k18osLocalData)) errors.push('__k18osLocalData must be an object');
@@ -246,6 +253,7 @@
         changes:isRecord(item.changes)?item.changes:{}
       };
     });
+    if(ProjectEngine) normalized.projects=normalized.projects.map(project=>ProjectEngine.normalizeProject(project));
     if(raw.settings!==undefined) normalized.settings=normalizeSettings(raw.settings);
     const validation=validateWorkspace(normalized);
     if(!validation.valid) throw new Error('Invalid K18OS workspace: '+validation.errors.join('; '));
