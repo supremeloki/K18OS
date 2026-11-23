@@ -155,15 +155,27 @@
   function recordTaskHistory(action, task, changes = {}) {
     if (!task?.id) return;
     if (!Array.isArray(state.taskHistory)) state.taskHistory = [];
+    const compactValue = value => {
+      if (typeof value === 'string') return value.slice(0,180);
+      if (Array.isArray(value)) return value.slice(0,12).map(item => typeof item === 'string' ? item.slice(0,40) : null);
+      if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).slice(0,8).map(([key,item]) => [key,compactValue(item)]));
+      return value === null || ['number','boolean'].includes(typeof value) ? value : '';
+    };
+    const compactChanges = {};
+    if (changes && typeof changes === 'object' && !Array.isArray(changes)) {
+      for (const [key,value] of Object.entries(changes).slice(0,16)) compactChanges[String(key).slice(0,40)] = compactValue(value);
+    }
     state.taskHistory.unshift({
       id: makeId('task-history'),
       taskId: String(task.id),
-      title: String(task.title || 'کار حذف‌شده'),
+      title: String(task.title || 'کار حذف‌شده').slice(0,180),
       action,
       date: localISO(),
       at: new Date().toISOString(),
-      changes: changes && typeof changes === 'object' && !Array.isArray(changes) ? safeClone(changes) : {}
+      changes: compactChanges
     });
+    // Bound local/cloud payload growth while retaining a useful recent audit trail.
+    if (state.taskHistory.length > 1500) state.taskHistory.length = 1500;
   }
 
   function taskHistoryFor(taskId) {
@@ -1987,7 +1999,7 @@
               nextDue = Execution.nextOccurrenceDate(nextDue,task.repeat);
               attempts++;
             }
-            const withinEnd = nextDue && (!task.repeatUntil || nextDue <= task.repeatUntil);
+            const withinEnd = nextDue && nextDue > localISO() && (!task.repeatUntil || nextDue <= task.repeatUntil);
             if (withinEnd) {
               const requestedLane = task.previousLane || 'inbox';
               const capacity = Execution.canMoveToLane(state.tasks,requestedLane);
