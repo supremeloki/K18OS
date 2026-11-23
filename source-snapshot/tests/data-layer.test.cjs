@@ -1,0 +1,152 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const Core=require('../core.js');
+global.K18Core=Core;
+const Data=require('../data-layer.js');
+
+function defaults(){return {schemaVersion:5,tasks:[],projects:[],domains:[],events:[],reviews:[],notes:[],teams:[{id:'personal',name:'شخصی'}],exam:{subjects:[],studyLogs:[]}};}
+function validWorkspace(){return {
+  ...defaults(),
+  tasks:[
+    {id:'t-now',title:'کار جاری',lane:'now',done:false},
+    {id:'t-done',title:'کار انجام‌شده',lane:'done',done:true,completedAt:'2026-11-23'},
+    {id:'t-inbox',title:'ورودی',lane:'inbox',done:false},
+    {id:'t-next',title:'کار بعدی',lane:'next',done:false,due:'2026-11-24'}
+  ],
+  projects:[{id:'p-active',name:'پروژه فعال',status:'active'},{id:'p-paused',name:'پروژه متوقف',status:'paused'}],
+  domains:[{id:'career',name:'مسیر حرفه‌ای',status:'در جریان',priority:'بالا'}],
+  events:[{id:'e1',title:'رویداد',date:'2026-11-24',time:'10:00',duration:60,repeat:'none',teamId:'personal'}],
+  notes:[{id:'n1',title:'یادداشت'}],reviews:[{id:'r1',title:'مرور'}]
+};}
+
+test('the twelve domain definitions match the legacy taxonomy and Hub group mapping',()=>{
+  assert.equal(Data.DOMAIN_REGISTRY.length,12);
+  assert.equal(new Set(Data.DOMAIN_REGISTRY.map(x=>x.id)).size,12);
+  const groups=Object.fromEntries(Data.DOMAIN_REGISTRY.map(x=>[x.id,x.group]));
+  assert.deepEqual(groups,{career:'career',ai:'technology',products:'career',education:'education',legal:'legal',health:'health',finance:'finance',relationships:'relationships',personal:'life',network:'relationships',learning:'skills',operations:'life'});
+  for(const domain of Data.DOMAIN_REGISTRY){assert.ok(domain.desc);assert.ok(domain.scope);assert.ok(domain.inputs.length);assert.ok(domain.outputs.length);}
+  assert.deepEqual(Data.normalizeWorkspace({},defaults()).domains,[]);
+});
+
+test('v4 migration is additive, idempotent and preserves user records',()=>{
+  const raw={schemaVersion:4,tasks:[{id:'t1',title:'کار قدیمی',lane:'next'}],projects:[{id:'p1',name:'پروژه'}],domains:[{id:'career',name:'حوزه شخصی',notes:'داده کاربر'}],events:[],reviews:[],notes:[]};
+  const next=Data.normalizeWorkspace(raw,defaults());
+  assert.equal(next.schemaVersion,5);assert.equal(next.tasks[0].id,'t1');assert.equal(next.projects[0].id,'p1');
+  assert.equal(next.projects[0].status,'idea');assert.equal(next.domains[0].notes,'داده کاربر');
+  assert.equal(Data.normalizeWorkspace(next,defaults()).domains.length,1);
+});
+
+test('project phases are normalized with explicit status, order and dependency arrays',()=>{
+  const raw={...defaults(),projects:[{id:'p1',name:'پروژه',status:'active',phases:[{id:'ph1',title:'فاز اول'}]}]};
+  const normalized=Data.normalizeWorkspace(raw,defaults());
+  assert.deepEqual(normalized.projects[0].phases[0],{id:'ph1',title:'فاز اول',status:'planned',order:0,dependencies:[],deliverables:[]});
+});
+
+test('future workspace and settings schema versions are rejected',()=>{
+  assert.throws(()=>Data.normalizeWorkspace({schemaVersion:99},defaults()),/newer/);
+  assert.equal(Data.validateWorkspace({schemaVersion:99}).valid,false);
+  assert.throws(()=>Data.normalizeSettings({schemaVersion:99}),/newer/);
+});
+
+test('strict schema rejects malformed task, project, phase, event and domain records',()=>{
+  const bad=validWorkspace();
+  bad.tasks[0].lane='urgent';
+  bad.projects[0].status='finished';
+  bad.projects[1].phases=[{id:'ph1',title:'فاز',status:'unknown',order:0}];
+  bad.events[0].time='29:99';
+  bad.domains[0].name='';
+  const result=Data.validateWorkspace(bad);
+  assert.equal(result.valid,false);
+  assert.ok(result.errors.some(x=>x.includes('invalid lane')));
+  assert.ok(result.errors.some(x=>x.includes('invalid status')));
+  assert.ok(result.errors.some(x=>x.includes('phase status')));
+  assert.ok(result.errors.some(x=>x.includes('HH:mm')));
+  assert.ok(result.errors.some(x=>x.includes('requires a name')));
+});
+
+test('home metrics are pure, data-derived and preserve the existing UI formulas',()=>{
+  const metrics=Data.calculateHomeMetrics(validWorkspace(),'2026-11-23');
+  assert.equal(metrics.nowTasks.length,1);
+  assert.equal(metrics.inboxTasks.length,1);
+  assert.equal(metrics.doneToday,1);
+  assert.equal(metrics.focusPercent,50);
+  assert.equal(metrics.activeProjects.length,1);
+  assert.equal(metrics.trackedDomains.length,1);
+  assert.equal(metrics.notesReviewsCount,2);
+  assert.equal(metrics.taskDistribution.find(x=>x.id==='next').value,1);
+  assert.equal(metrics.projectDistribution.find(x=>x.id==='paused').value,1);
+  assert.equal(metrics.upcoming.length,2);
+  assert.equal(metrics.health.totalEvents,1);
+  assert.equal(Data.calculateHomeMetrics(defaults(),'2026-11-23').focusPercent,null);
+});
+
+test('settings schema normalizes legacy preferences and validates fields',()=>{
+  const settings=Data.normalizeSettings({theme:'lime',enabled:false,dailyCheckinTime:'19:45',quietHours:{enabled:true,start:'22:00',end:'07:00'},channels:{inApp:false}});
+  assert.equal(settings.schemaVersion,1);
+  assert.equal(settings.theme,'lime');
+  assert.equal(settings.notifications.enabled,false);
+  assert.equal(settings.notifications.dailyCheckinTime,'19:45');
+  assert.equal(settings.notifications.channels.inApp,false);
+  assert.equal(Data.validateSettings(settings).valid,true);
+  assert.equal(Data.validateSettings({schemaVersion:1,theme:'neon'}).valid,false);
+  assert.equal(Data.validateSettings({schemaVersion:1,notifications:{dailyCheckinTime:'99:99'}}).valid,false);
+});
+
+test('settings store reads, writes and clears a versioned settings document',()=>{
+  const map=new Map();
+  const storage={getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+  const store=Data.createSettingsStore(storage);
+  assert.equal(store.read().schemaVersion,1);
+  const next=store.write({theme:'midnight',notifications:{enabled:false}});
+  assert.equal(next.theme,'midnight');
+  assert.equal(JSON.parse(store.readRaw()).schemaVersion,1);
+  assert.equal(store.read().notifications.enabled,false);
+  store.clear();assert.equal(store.readRaw(),null);
+});
+
+test('backup envelope round trips and duplicate identifiers are rejected',()=>{
+  const parsed=Data.parseBackup(JSON.stringify(Data.createBackup(validWorkspace(),'2026-11-23T00:00:00.000Z')));
+  assert.equal(parsed.schemaVersion,5);assert.equal(parsed.tasks.length,4);
+  const invalid={...validWorkspace(),tasks:[{id:'same',title:'a',lane:'now',done:false},{id:'same',title:'b',lane:'next',done:false}]};
+  assert.equal(Data.validateWorkspace(invalid).valid,false);
+  assert.throws(()=>Data.parseBackup(JSON.stringify({app:'K18OS',data:invalid})),/duplicate id/);
+});
+
+test('backup import rejects malformed JSON, wrong app and missing collections',()=>{
+  assert.throws(()=>Data.parseBackup('{'),/valid JSON/);
+  assert.throws(()=>Data.parseBackup(JSON.stringify({app:'OtherOS',data:validWorkspace()})),/another application/);
+  assert.throws(()=>Data.parseBackup(JSON.stringify({tasks:[],projects:[]})),/domains is required/);
+});
+
+test('future schema versions in the backup envelope are rejected even if data payload is older',()=>{
+  assert.throws(()=>Data.parseBackup(JSON.stringify({app:'K18OS',schemaVersion:99,data:validWorkspace()})),/newer/);
+});
+
+test('local store writes schema version, validates and preserves data across a new adapter instance',()=>{
+  const map=new Map();
+  const storage={getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+  const first=Data.createLocalStore(storage,'k18os.test');
+  first.write(validWorkspace());
+  const second=Data.createLocalStore(storage,'k18os.test');
+  assert.equal(JSON.parse(second.readRaw()).schemaVersion,5);
+  assert.equal(JSON.parse(second.readRaw()).tasks.length,4);
+  assert.throws(()=>first.write({...validWorkspace(),tasks:[{id:'bad',title:'bad',lane:'urgent',done:false}]}),/invalid workspace/);
+  second.clear();assert.equal(second.readRaw(),null);
+});
+
+test('legacy v0 state remains readable and is stamped with current schema',()=>{
+  const next=Data.normalizeWorkspace({tasks:[],projects:[],domains:[],events:[],reviews:[],notes:[]},defaults());
+  assert.equal(next.schemaVersion,5);
+});
+
+test('backup preserves versioned local settings and notification records',()=>{
+  const workspace={...validWorkspace(),__k18osLocalData:{'k18os.settings.v1':JSON.stringify(Data.normalizeSettings({theme:'lime'})),'k18os.notifications.v1':'[]'}};
+  const parsed=Data.parseBackup(JSON.stringify(Data.createBackup(workspace)));
+  assert.equal(JSON.parse(parsed.__k18osLocalData['k18os.settings.v1']).theme,'lime');
+  assert.equal(parsed.__k18osLocalData['k18os.notifications.v1'],'[]');
+});
+test('workspace validator rejects malformed local preference snapshots',()=>{
+  const result=Data.validateWorkspace({...validWorkspace(),__k18osLocalData:{'k18os-theme':false}});
+  assert.equal(result.valid,false);
+  assert.ok(result.errors.some(x=>x.includes('__k18osLocalData.k18os-theme')));
+});
