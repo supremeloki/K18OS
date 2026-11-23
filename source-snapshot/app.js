@@ -393,6 +393,8 @@
       if (meta) meta.content = syncedTheme === 'light' ? '#f3f7f7' : syncedTheme === 'midnight' ? '#090e16' : syncedTheme === 'lime' ? '#0b100d' : '#080d10';
     }
     state = Data.normalizeWorkspace(incoming, defaultState);
+    try { state = Data.applyDeletionTombstones(state, JSON.parse(localData['k18os.deleted-records.v1'] || '[]')); }
+    catch (tombstoneError) { console.warn('K18OS: cloud deletion tombstones could not be applied.', tombstoneError); }
     selectedDomain = state.domains[0]?.id || '';
     visibleTeams = new Set(state.teams.map(team => team.id));
     if (!storageRecoveryBlocked) {
@@ -2073,7 +2075,14 @@
       if (!confirm('اطلاعات فعلی با محتوای فایل پشتیبان جایگزین شود؟')) return;
       const importedLocalData = raw.__k18osLocalData && typeof raw.__k18osLocalData === 'object' ? raw.__k18osLocalData : null;
       delete raw.__k18osLocalData;
-      const nextState = Data.normalizeWorkspace(raw, defaultState);
+      let nextState = Data.normalizeWorkspace(raw, defaultState);
+      try {
+        const tombstones = importedLocalData && typeof importedLocalData['k18os.deleted-records.v1'] === 'string'
+          ? JSON.parse(importedLocalData['k18os.deleted-records.v1']) : [];
+        nextState = Data.applyDeletionTombstones(nextState, tombstones);
+      } catch (tombstoneError) {
+        console.warn('K18OS: backup deletion tombstones could not be applied.', tombstoneError);
+      }
       const previousState = state;
       const wasRecoveryBlocked = storageRecoveryBlocked;
       state = nextState;
