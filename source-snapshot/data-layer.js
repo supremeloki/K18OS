@@ -312,13 +312,15 @@
     }
     const rangeSet=new Set(rangeDates);
     const rangeHistory=taskHistory.filter(item=>rangeSet.has(item.date));
-    const createEvents=rangeHistory.filter(item=>item.action==='created');
+    const createEvents=rangeHistory.filter(item=>item.action==='created'||item.action==='recurrence_created');
     const completionEvents=rangeHistory.filter(item=>item.action==='completed');
     const createdKeys=new Set(createEvents.map(item=>item.taskId+'|'+item.date));
     const completedKeys=new Set(completionEvents.map(item=>item.taskId+'|'+item.date));
     const createdFallback=tasks.filter(task=>{
       if(!task.id||!task.createdAt)return false;
-      const date=Core.localISO(new Date(task.createdAt));
+      const createdAt=new Date(task.createdAt);
+      if(!Number.isFinite(createdAt.getTime()))return false;
+      const date=Core.localISO(createdAt);
       return rangeSet.has(date)&&!createdKeys.has(task.id+'|'+date);
     }).map(task=>({taskId:task.id,date:Core.localISO(new Date(task.createdAt)),title:task.title,legacy:true}));
     const completedFallback=tasks.filter(task=>{
