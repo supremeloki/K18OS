@@ -204,6 +204,7 @@ async function checkNoHorizontalOverflow(page, label) {
     await assertNavigationSynced(desktop, 'settings');
     await desktop.locator('#themeSelect').selectOption('midnight');
     assert.equal(await desktop.locator('html').getAttribute('data-theme'), 'midnight', 'theme selection must apply immediately');
+    assert.ok((await desktop.locator('#themePreferenceStatus').innerText()).includes('ذخیره شد'), 'theme persistence must report success');
     await desktop.locator('#timeZoneSelect').fill('Asia/Tehran');
     await desktop.locator('#timeZoneSelect').dispatchEvent('change');
     await desktop.waitForFunction(() => window.K18Data.createSettingsStore(localStorage).read().timeZone === 'Asia/Tehran');
@@ -232,11 +233,14 @@ async function checkNoHorizontalOverflow(page, label) {
     assert.equal(phase10Settings.preferences.quietHours.start, '22:00');
     assert.equal(phase10Settings.preferences.quietHours.end, '07:00');
     assert.equal(phase10Settings.preferences.channels.inApp, false);
+    assert.equal(phase10Settings.preferences.channels.browser, true);
     assert.equal(phase10Settings.preferences.categories.critical, false);
     assert.equal(phase10Settings.preferences.priorities.reminders, 80);
     assert.ok((await desktop.locator('#settingsDiagnostics').innerText()).includes('Local storage'), 'diagnostics must report local storage capability');
     assert.ok((await desktop.locator('#settingsDiagnostics').innerText()).includes('Network'), 'diagnostics must report network state');
     assert.ok((await desktop.locator('#settingsDiagnostics').innerText()).includes('Browser notifications'), 'diagnostics must report browser permission state');
+    assert.ok((await desktop.locator('#settingsDiagnostics').innerText()).includes('Secure context'), 'diagnostics must report secure-context requirements');
+    assert.ok((await desktop.locator('#settingsDiagnostics').innerText()).includes('Notification API'), 'diagnostics must report Notification API support');
     assert.ok((await desktop.locator('#settingsAboutVersion').innerText()).includes('K18OS'), 'About must expose the application identity');
 
     // Settings and notification preferences must survive a full browser reload.
@@ -250,8 +254,17 @@ async function checkNoHorizontalOverflow(page, label) {
     assert.equal(await desktop.locator('#dailyCheckinTime').inputValue(), '19:15');
     assert.equal(await desktop.locator('#quietHoursEnabled').isChecked(), true);
     assert.equal(await desktop.locator('#inAppNotificationsEnabled').isChecked(), false);
+    assert.equal(await desktop.locator('#browserNotificationsEnabled').isChecked(), true);
     assert.equal(await desktop.locator('#notificationCategories [data-notification-category="critical"]').isChecked(), false);
     assert.equal(await desktop.locator('#notificationCategories [data-notification-priority="reminders"]').inputValue(), '80');
+
+    // Browser-owned permission is granted only through an explicit user action in a secure context.
+    await desktop.context().grantPermissions(['notifications'], { origin: new URL(BASE_URL).origin });
+    await desktop.locator('#enableNotifications').click();
+    await desktop.waitForFunction(() => 'Notification' in window && Notification.permission === 'granted');
+    await desktop.waitForFunction(() => JSON.parse(localStorage.getItem('k18os.notification-preferences.v1') || '{}').channels?.browser === true);
+    await desktop.locator('#testNotification').click();
+    await desktop.waitForFunction(() => document.querySelector('#notificationEngineStatus').textContent.includes('موفقیت'));
 
     // Export includes versioned workspace data plus local theme/notification preferences.
     const backupDownloadPromise = desktop.waitForEvent('download');
