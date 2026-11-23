@@ -1420,13 +1420,19 @@
 
     if (isTask) {
       html += field('عنوان کار','title',object.title,'text',null,true,true);
-      html += field('حوزه','area',object.area || '','select',[['','بدون حوزه'],...state.domains.map(domain => [domain.id,domain.name])]);
-      html += field('جایگاه در صف','lane',object.lane || 'inbox','select',[['inbox','ورودی'],['now','NOW'],['next','NEXT'],['someday','SOMEDAY']]);
+      html += field('حوزهٔ زندگی','area',object.area || '','select',[['','بدون حوزه'],...state.domains.map(domain => [domain.id,domain.name])]);
+      html += field('پروژهٔ مرتبط','projectId',object.projectId || '','select',[['','بدون پروژه'],...state.projects.map(project => [project.id,project.name])]);
+      html += field('جایگاه در صف','lane',object.done ? (object.previousLane || 'inbox') : (object.lane || 'inbox'),'select',[['inbox','ورودی'],['now','NOW'],['next','NEXT'],['someday','SOMEDAY']]);
+      html += field('وضعیت اجرا','status',object.status || (object.done?'done':'todo'),'select',[['todo','برای انجام'],['in_progress','در حال انجام'],['blocked','مسدود'],['done','انجام‌شده']]);
       html += field('اولویت','priority',object.priority || 'متوسط','select',[['بالا','بالا'],['متوسط','متوسط'],['پایین','پایین']]);
       html += field('موعد','due',object.due || '','date');
-      html += field('ساعت موعد','time',object.time || '09:00','time');
+      html += field('ساعت موعد','time',object.time || '','time');
+      html += field('تکرار','repeat',object.repeat || 'none','select',[['none','بدون تکرار'],['daily','روزانه'],['weekly','هفتگی'],['monthly','ماهانه']]);
+      html += field('تکرار تا تاریخ (اختیاری)','repeatUntil',object.repeatUntil || '','date');
+      html += field('برچسب‌ها','tags',Array.isArray(object.tags)?object.tags.join('، '):object.tags || '','text',null,true);
       html += field('لینک مرتبط','url',object.url,'url',null,true);
       html += field('توضیح','description',object.description,'textarea',null,true);
+      html += '<div class="field full"><small id="taskCapacityHint" class="setting-hint">NOW حداکثر ۳ کار و NEXT حداکثر ۵ کار؛ محدودیت هنگام ذخیره دوباره بررسی می‌شود.</small></div>';
     } else if (isProject) {
       html += field('نام پروژه','name',object.name,'text',null,true,true);
       html += field('نوع','kind',object.kind || 'محصول','text');
@@ -1472,7 +1478,10 @@
     }
 
     if (id && isEvent) html += `<div class="field full"><button type="button" class="btn danger" data-delete-event="${escapeHTML(id)}">حذف رویداد</button></div>`;
-    if (id && isTask) html += `<div class="field full"><button type="button" class="btn danger" data-delete-task="${escapeHTML(id)}">حذف کار</button></div>`;
+    if (id && isTask) {
+      html += `<div class="field full"><button type="button" class="btn danger" data-delete-task="${escapeHTML(id)}">حذف کار</button></div>`;
+      html += '<section class="field full task-history-panel"><b>تاریخچهٔ تغییرات</b>' + taskHistoryMarkup(id) + '</section>';
+    }
     if (id && isProject) html += `<div class="field full"><button type="button" class="btn danger" data-delete-project="${escapeHTML(id)}">حذف پروژه</button></div>`;
     if (id && isNote) html += `<div class="field full"><button type="button" class="btn danger" data-delete-note="${escapeHTML(id)}">حذف یادداشت</button></div>`;
     if (id && isDomain) html += `<div class="field full"><button type="button" class="btn danger" data-delete-domain="${escapeHTML(id)}">حذف حوزه</button></div>`;
