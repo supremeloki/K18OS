@@ -74,3 +74,5 @@ test('search, lane/status filters and deterministic sort operate across related 
   assert.equal(Execution.filterTasks(tasks,{sort:'priority_desc'})[0].id,'n1');
   assert.equal(Execution.filterTasks(tasks,{sort:'created_asc'}).at(0).id,'n1');
 });
+
+test('phaseId is normalized and included in task diffs',()=>{const task=Execution.normalizeTask({id:'phase-task',title:'Linked',projectId:'p1',phaseId:'phase-1'});assert.equal(task.phaseId,'phase-1');assert.deepEqual(Execution.diffTask(task,{...task,phaseId:'phase-2'}).phaseId,{from:'phase-1',to:'phase-2'});});

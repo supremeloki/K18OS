@@ -42,6 +42,7 @@
       time: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(task.time || '')) ? task.time : '',
       area: String(task.area || ''),
       projectId: String(task.projectId || ''),
+      phaseId: String(task.phaseId || ''),
       tags: normalizeTags(task.tags),
       repeat,
       repeatUntil
@@ -77,7 +78,7 @@
   }
 
   function diffTask(previous, next) {
-    const fields = ['title', 'description', 'lane', 'status', 'priority', 'due', 'time', 'area', 'projectId', 'tags', 'repeat', 'repeatUntil', 'url'];
+    const fields = ['title', 'description', 'lane', 'status', 'priority', 'due', 'time', 'area', 'projectId', 'phaseId', 'tags', 'repeat', 'repeatUntil', 'url'];
     const changes = {};
     for (const field of fields) {
       const before = previous?.[field] ?? (field === 'tags' ? [] : '');

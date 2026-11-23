@@ -646,3 +646,14 @@ html,body{background:var(--bg);color:var(--text)}
 .project-governance-list{margin-top:10px;color:var(--text-secondary);font-size:.84rem}
 .project-governance-list p{margin:.5rem 0}
 @media(max-width:560px){.project-inline-form{align-items:stretch}.project-inline-form .btn{white-space:nowrap}.project-phase-head{align-items:flex-start;flex-direction:column}.project-phase-head select{max-width:none;width:100%}}
+
+/* Phase 7 acceptance and timeline */
+.project-phase-dates{color:var(--text-secondary);font-size:.76rem}
+.project-phase-alert{margin:0;color:var(--warning,var(--text-secondary));font-size:.8rem}
+.project-bottlenecks{display:grid;gap:5px;margin-top:8px}
+.project-bottlenecks p{margin:0;padding:7px 9px;border-radius:8px;background:var(--surface-soft,transparent);font-size:.8rem;color:var(--text-secondary)}
+.project-deliverable-row{display:grid;gap:4px;padding:5px 0}
+.project-deliverable-row>small{padding-inline-start:26px;color:var(--text-secondary);font-size:.74rem}
+.project-deliverable input:disabled{opacity:.45}
+.project-deliverable-form,.project-phase-form{flex-wrap:wrap}
+.project-deliverable-form input,.project-phase-form input{min-width:140px;flex:1 1 145px}

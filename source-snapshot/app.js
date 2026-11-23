@@ -551,14 +551,16 @@
     const progress = engine ? engine.calculateProgress(normalized) : {value:null,label:'خروجی ثبت نشده'};
     const phases = Array.isArray(normalized.phases) ? normalized.phases : [];
     const phaseStatus = {planned:'برنامه‌ریزی‌شده',active:'در حال اجرا',blocked:'مسدود',done:'تکمیل‌شده'};
+    const bottlenecks = engine ? engine.getBottlenecks(normalized) : [];
     const phaseMarkup = phases.map(phase => {
       const dependencies = phases.filter(item => item.id !== phase.id).map(item => `<option value="${escapeHTML(item.id)}" ${(phase.dependencies||[]).includes(item.id)?'selected':''}>${escapeHTML(item.title)}</option>`).join('');
-      const deliverables = (phase.deliverables||[]).map(item => `<label class="project-deliverable"><input type="checkbox" data-project-deliverable data-project-id="${escapeHTML(project.id)}" data-phase-id="${escapeHTML(phase.id)}" data-deliverable-id="${escapeHTML(item.id)}" ${item.status==='done'?'checked':''}><span>${escapeHTML(item.title)}</span></label>`).join('');
+      const linkedTasks = state.tasks.filter(task=>task.projectId===project.id&&task.phaseId===phase.id).map(task=>`<button type="button" class="link-btn" data-edit-task="${escapeHTML(task.id)}">${escapeHTML(task.title)}</button>`).join('');
+      const deliverables = (phase.deliverables||[]).map(item => `<div class="project-deliverable-row"><label class="project-deliverable"><input type="checkbox" data-project-deliverable data-project-id="${escapeHTML(project.id)}" data-phase-id="${escapeHTML(phase.id)}" data-deliverable-id="${escapeHTML(item.id)}" ${item.status==='done'?'checked':''} ${item.acceptanceCriteria?'':'disabled'}><span>${escapeHTML(item.title)}</span></label><small>معیار پذیرش: ${escapeHTML(item.acceptanceCriteria||'ثبت نشده')}</small>${!item.acceptanceCriteria?`<form class="project-inline-form" data-set-deliverable-criteria data-project-id="${escapeHTML(project.id)}" data-phase-id="${escapeHTML(phase.id)}" data-deliverable-id="${escapeHTML(item.id)}"><input name="acceptanceCriteria" required maxlength="500" placeholder="معیار پذیرش قابل سنجش"><button type="submit" class="btn ghost small">ثبت معیار</button></form>`:''}</div>`).join('');
       return `<section class="project-phase-item">
         <div class="project-phase-head"><b>${escapeHTML(phase.title)}</b><select aria-label="وضعیت فاز ${escapeHTML(phase.title)}" data-project-phase-status data-project-id="${escapeHTML(project.id)}" data-phase-id="${escapeHTML(phase.id)}">${Object.entries(phaseStatus).map(([value,label])=>`<option value="${value}" ${phase.status===value?'selected':''}>${label}</option>`).join('')}</select></div>
         <label class="project-phase-dependencies">وابستگی به فازهای قبلی <select multiple data-project-phase-deps data-project-id="${escapeHTML(project.id)}" data-phase-id="${escapeHTML(phase.id)}" aria-label="وابستگی‌های ${escapeHTML(phase.title)}">${dependencies}</select></label>
-        <div class="project-deliverables">${deliverables || '<small>برای این فاز خروجی ثبت نشده.</small>'}</div>
-        <form class="project-inline-form" data-add-project-deliverable data-project-id="${escapeHTML(project.id)}" data-phase-id="${escapeHTML(phase.id)}"><input name="title" required maxlength="180" placeholder="خروجی قابل تحویل جدید" aria-label="خروجی جدید برای ${escapeHTML(phase.title)}"><button type="submit" class="btn ghost small">افزودن خروجی</button></form>
+        <div class="project-phase-dates">${phase.startDate||phase.endDate?`<small>بازه: ${escapeHTML(phase.startDate||'—')} تا ${escapeHTML(phase.endDate||'—')}</small>`:'<small>زمان‌بندی تعیین نشده</small>'}</div>${phase.blocker?`<p class="project-phase-alert"><b>مانع:</b> ${escapeHTML(phase.blocker)}</p>`:''}${phase.risk?`<p class="project-phase-alert"><b>ریسک:</b> ${escapeHTML(phase.risk)}</p>`:''}<div class="project-deliverables">${deliverables || '<small>برای این فاز خروجی ثبت نشده.</small>'}</div><div class="project-phase-tasks"><b>کارهای متصل به فاز</b>${linkedTasks||'<small>کاری به این فاز متصل نشده.</small>'}</div>
+        <form class="project-inline-form project-deliverable-form" data-add-project-deliverable data-project-id="${escapeHTML(project.id)}" data-phase-id="${escapeHTML(phase.id)}"><input name="title" required maxlength="180" placeholder="خروجی قابل تحویل جدید" aria-label="خروجی جدید برای ${escapeHTML(phase.title)}"><input name="acceptanceCriteria" required maxlength="500" placeholder="معیار پذیرش قابل سنجش"><button type="submit" class="btn ghost small">افزودن خروجی</button></form>
       </section>`;
     }).join('');
     const governance = [project.blocker&&['مانع',project.blocker],project.risk&&['ریسک',project.risk],project.decision&&['تصمیم',project.decision],project.scopeChange&&['تغییر دامنه',project.scopeChange]].filter(Boolean);
@@ -571,9 +573,9 @@
       <div class="resource-links project-resource-links">${[externalAnchor(project.repositoryUrl,'مخزن کد'),externalAnchor(project.demoUrl,'نسخهٔ اجرا'),externalAnchor(project.url,'وب‌سایت')].filter(Boolean).join('')}</div>
       <div class="project-foot"><span>حوزه: ${escapeHTML(domain?.name || 'تعریف‌نشده')} · اولویت: ${escapeHTML(({critical:'بحرانی',high:'بالا',normal:'معمولی',low:'پایین'})[project.priority]||'معمولی')}</span><span class="project-actions"><button class="link-btn" type="button" data-edit-project="${escapeHTML(project.id)}">ویرایش</button><button class="link-btn danger-link" type="button" data-delete-project="${escapeHTML(project.id)}">حذف</button></span></div>
       <div class="project-next">اقدام بعدی: ${escapeHTML(project.next || 'تعریف نشده')}</div>
-      <details class="project-engine-details"><summary>فازها، خروجی‌ها و وابستگی‌ها (${fa(phases.length)})</summary>
+      <details class="project-engine-details"><summary>فازها، زمان‌بندی، خروجی‌ها و وابستگی‌ها (${fa(phases.length)})</summary><div class="project-bottlenecks">${bottlenecks.map(item=>`<p><b>گلوگاه:</b> ${escapeHTML(phases.find(phase=>phase.id===item.phaseId)?.title||'فاز')} — ${escapeHTML(item.message)}</p>`).join('')}</div>
         <div class="project-phase-list">${phaseMarkup || '<small>هنوز فازی برای این پروژه تعریف نشده.</small>'}</div>
-        <form class="project-inline-form" data-add-project-phase data-project-id="${escapeHTML(project.id)}"><input name="title" required maxlength="180" placeholder="عنوان فاز جدید" aria-label="عنوان فاز جدید"><button type="submit" class="btn primary small">افزودن فاز</button></form>
+        <form class="project-inline-form project-phase-form" data-add-project-phase data-project-id="${escapeHTML(project.id)}"><input name="title" required maxlength="180" placeholder="عنوان فاز جدید"><input name="startDate" type="date" aria-label="تاریخ شروع فاز"><input name="endDate" type="date" aria-label="تاریخ پایان فاز"><input name="blocker" maxlength="240" placeholder="مانع فعلی (اختیاری)"><input name="risk" maxlength="240" placeholder="ریسک (اختیاری)"><button type="submit" class="btn primary small">افزودن فاز</button></form>
       </details>
       ${governance.length?`<details class="project-engine-details"><summary>ریسک‌ها و تصمیم‌های ثبت‌شده</summary><div class="project-governance-list">${governance.map(([label,value])=>`<p><b>${label}:</b> ${escapeHTML(value)}</p>`).join('')}</div></details>`:''}
     </article>`;
@@ -581,12 +583,13 @@
   function taskCard(task) {
     const domain = domainById(task.area);
     const project = state.projects.find(item => item.id === task.projectId);
+    const phase = project?.phases?.find(item => item.id === task.phaseId);
     const statusLabels = {todo:'برای انجام',in_progress:'در حال انجام',blocked:'مسدود',done:'انجام‌شده'};
     const tags = (task.tags || []).map(tag => '<span class="task-tag">' + escapeHTML(tag) + '</span>').join('');
     return `<article class="task-row" data-task-id="${escapeHTML(task.id)}">
       <button class="check ${task.done ? 'done' : ''}" type="button" data-complete="${escapeHTML(task.id)}" aria-label="${task.done ? 'بازگرداندن کار به صف' : 'علامت‌زدن کار به‌عنوان انجام‌شده'}" aria-pressed="${String(task.done)}">${task.done ? '<svg><use href="#i-check"></use></svg>' : ''}</button>
       <div class="task-main"><div class="task-title ${task.done ? 'completed' : ''}">${escapeHTML(task.title)}</div>
-        <div class="task-meta"><span>${escapeHTML(domain?.name || 'بدون حوزه')}</span>${project ? `<span>پروژه: ${escapeHTML(project.name)}</span>` : ''}${task.due ? `<span>موعد: ${escapeHTML(jalaliDate(Core.fromISO(task.due) || new Date()))}</span>` : ''}${task.time ? `<span>${escapeHTML(faDigits(task.time))}</span>` : ''}<span>${({inbox:'ورودی',now:'NOW',next:'NEXT',someday:'SOMEDAY',done:'انجام‌شده'})[task.lane] || 'ورودی'}</span><span class="task-status task-status--${escapeHTML(task.status || 'todo')}">${statusLabels[task.status] || 'برای انجام'}</span>${task.priority ? `<span>اولویت: ${escapeHTML(task.priority)}</span>` : ''}${task.repeat && task.repeat !== 'none' ? '<span>تکرارشونده</span>' : ''}</div>
+        <div class="task-meta"><span>${escapeHTML(domain?.name || 'بدون حوزه')}</span>${project ? `<span>پروژه: ${escapeHTML(project.name)}</span>` : ''}${phase ? `<span>فاز: ${escapeHTML(phase.title)}</span>` : ''}${task.due ? `<span>موعد: ${escapeHTML(jalaliDate(Core.fromISO(task.due) || new Date()))}</span>` : ''}${task.time ? `<span>${escapeHTML(faDigits(task.time))}</span>` : ''}<span>${({inbox:'ورودی',now:'NOW',next:'NEXT',someday:'SOMEDAY',done:'انجام‌شده'})[task.lane] || 'ورودی'}</span><span class="task-status task-status--${escapeHTML(task.status || 'todo')}">${statusLabels[task.status] || 'برای انجام'}</span>${task.priority ? `<span>اولویت: ${escapeHTML(task.priority)}</span>` : ''}${task.repeat && task.repeat !== 'none' ? '<span>تکرارشونده</span>' : ''}</div>
         ${tags ? '<div class="task-tags">' + tags + '</div>' : ''}
         ${externalAnchor(task.url,'بازکردن منبع')}
       </div>
@@ -1484,6 +1487,7 @@
       html += field('عنوان کار','title',object.title,'text',null,true,true);
       html += field('حوزهٔ زندگی','area',object.area || '','select',[['','بدون حوزه'],...state.domains.map(domain => [domain.id,domain.name])]);
       html += field('پروژهٔ مرتبط','projectId',object.projectId || '','select',[['','بدون پروژه'],...state.projects.map(project => [project.id,project.name])]);
+      html += field('فاز مرتبط','phaseId',object.phaseId || '','select',[['','بدون فاز'],...state.projects.flatMap(project=>(project.phases||[]).map(phase=>[phase.id,project.name+' › '+phase.title]))]);
       html += field('جایگاه در صف','lane',object.done ? (object.previousLane || 'inbox') : (object.lane || 'inbox'),'select',[['inbox','ورودی'],['now','NOW'],['next','NEXT'],['someday','SOMEDAY']]);
       html += field('وضعیت اجرا','status',object.status || (object.done?'done':'todo'),'select',[['todo','برای انجام'],['in_progress','در حال انجام'],['blocked','مسدود'],['done','انجام‌شده']]);
       html += field('اولویت','priority',object.priority || 'متوسط','select',[['بالا','بالا'],['متوسط','متوسط'],['پایین','پایین']]);
@@ -1595,6 +1599,7 @@
       }
       if (data.area && !state.domains.some(item => item.id === data.area)) { toast('حوزهٔ انتخاب‌شده دیگر وجود ندارد.', 'error'); return; }
       if (data.projectId && !state.projects.some(item => item.id === data.projectId)) { toast('پروژهٔ انتخاب‌شده دیگر وجود ندارد.', 'error'); return; }
+      if (data.phaseId && !state.projects.some(project=>project.id===data.projectId&&(project.phases||[]).some(phase=>phase.id===data.phaseId))) { toast('فاز انتخاب‌شده به پروژهٔ مرتبط تعلق ندارد.', 'error'); return; }
       if (data.status !== 'done') {
         const capacity = Execution.canMoveToLane(state.tasks, lane, editId || '');
         if (!capacity.allowed) { toast(capacity.reason, 'error'); return; }
@@ -1611,6 +1616,7 @@
         priority: data.priority,
         area: data.area || '',
         projectId: data.projectId || '',
+        phaseId: data.phaseId || '',
         tags: Execution.normalizeTags(data.tags),
         repeat: recurrence,
         repeatUntil: recurrence === 'none' ? '' : (data.repeatUntil || ''),
@@ -1685,8 +1691,9 @@
       for (const task of state.tasks.filter(item => item.projectId === id)) {
         const before = task.projectId;
         task.projectId = '';
+        task.phaseId = '';
         task.updatedAt = new Date().toISOString();
-        recordTaskHistory('updated',task,{projectId:{from:before,to:''}});
+        recordTaskHistory('updated',task,{projectId:{from:before,to:''},phaseId:{from:beforePhase,to:''}});
       }
     }
     if (type === 'domain') {
@@ -1935,17 +1942,21 @@
     document.addEventListener('submit', event => {
       const phaseForm = event.target.closest('[data-add-project-phase]');
       const deliverableForm = event.target.closest('[data-add-project-deliverable]');
-      if (!phaseForm && !deliverableForm) return;
+      const criteriaForm = event.target.closest('[data-set-deliverable-criteria]');
+      if (!phaseForm && !deliverableForm && !criteriaForm) return;
       event.preventDefault();
-      const project = state.projects.find(item => item.id === (phaseForm || deliverableForm).dataset.projectId);
+      const form = phaseForm || deliverableForm || criteriaForm;
+      const project = state.projects.find(item => item.id === form.dataset.projectId);
       if (!project) { toast('پروژه پیدا نشد.', 'error'); return; }
       try {
-        const title = new FormData(event.target).get('title');
+        const values = Object.fromEntries(new FormData(event.target).entries());
         const next = phaseForm
-          ? window.K18ProjectEngine.addPhase(project,{id:makeId('phase'),title})
-          : window.K18ProjectEngine.addDeliverable(project,deliverableForm.dataset.phaseId,{id:makeId('deliverable'),title});
+          ? window.K18ProjectEngine.addPhase(project,{id:makeId('phase'),...values})
+          : deliverableForm
+            ? window.K18ProjectEngine.addDeliverable(project,deliverableForm.dataset.phaseId,{id:makeId('deliverable'),...values})
+            : window.K18ProjectEngine.setDeliverableAcceptanceCriteria(project,criteriaForm.dataset.phaseId,criteriaForm.dataset.deliverableId,values.acceptanceCriteria);
         Object.assign(project,next,{updatedAt:new Date().toISOString()});
-        persist(); renderProjects(); renderHome(); toast(phaseForm?'فاز اضافه شد.':'خروجی به فاز اضافه شد.');
+        persist(); renderProjects(); renderHome(); toast(phaseForm?'فاز اضافه شد.':deliverableForm?'خروجی با معیار پذیرش اضافه شد.':'معیار پذیرش ثبت شد.');
       } catch(error) { toast(error.message || 'ثبت مورد انجام نشد.','error'); }
     });
     document.addEventListener('change', event => {
