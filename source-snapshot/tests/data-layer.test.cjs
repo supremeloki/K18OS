@@ -324,13 +324,16 @@ test('multi-device merge applies generic deletion tombstones to all deletable re
     {id:'timeBlocks:tb1',collection:'timeBlocks',recordId:'tb1',deletedAt:'2026-11-24T12:00:00.000Z'},
     {id:'notes:n1',collection:'notes',recordId:'n1',deletedAt:'2026-11-24T12:00:00.000Z'}
   ])}};
-  const remote={...validWorkspace(),updatedAt:'2026-11-24T11:55:00.000Z',timeBlocks:[{id:'tb1',title:'بلوک قدیمی'}]};
+  const remote={...validWorkspace(),updatedAt:'2026-11-24T11:55:00.000Z',timeBlocks:[{id:'tb1',title:'بلوک قدیمی'}],__k18osLocalData:{'k18os.deleted-records.v1':JSON.stringify([
+    {id:'domains:career',collection:'domains',recordId:'career',deletedAt:'2026-11-24T12:00:00.000Z'}
+  ])}};
   const merged=Data.mergeWorkspaceStates(local,remote,'2026-11-24T12:10:00.000Z');
   assert.equal(merged.tasks.some(item=>item.id==='t-now'),false);
   assert.equal(merged.projects.some(item=>item.id==='p-active'),false);
   assert.equal(merged.events.some(item=>item.id==='e1'),false);
   assert.equal(merged.timeBlocks.some(item=>item.id==='tb1'),false);
   assert.equal(merged.notes.some(item=>item.id==='n1'),false);
+  assert.equal(merged.domains.some(item=>item.id==='career'),false,'remote tombstones must merge with local tombstones');
 });
 
 test('local and cloud deletion tombstones are applied consistently during workspace recovery',()=>{
