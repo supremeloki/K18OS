@@ -12,6 +12,9 @@
   const faDigits = Core.faDigits;
   const localISO = Core.localISO;
   const STORAGE_KEY = 'k18os.v4';
+  const RECOVERY_KEY = 'k18os.recovery.raw.v1';
+  let storageRecoveryBlocked = false;
+  let storageRecoveryAvailable = false;
   const localStore = Data.createLocalStore({
     getItem: key => localStorage.getItem(key),
     setItem: (key, value) => localStorage.setItem(key, value),
@@ -67,9 +70,29 @@
     return JSON.parse(JSON.stringify(value));
   }
 
-  function loadState() {
+  function preserveCorruptState(raw, error) {
+    if (typeof raw !== 'string' || !raw) return;
     try {
-      let raw = localStore.readRaw();
+      const existing = localStorage.getItem(RECOVERY_KEY);
+      if (existing === null) {
+        localStorage.setItem(RECOVERY_KEY, raw);
+        storageRecoveryAvailable = localStorage.getItem(RECOVERY_KEY) === raw;
+        if (!storageRecoveryAvailable) storageRecoveryBlocked = true;
+      } else {
+        storageRecoveryAvailable = true;
+        if (existing !== raw) storageRecoveryBlocked = true;
+      }
+    } catch (recoveryError) {
+      storageRecoveryBlocked = true;
+      console.warn('K18OS: corrupt local data could not be quarantined; writes are blocked.', recoveryError);
+    }
+    console.warn('K18OS: preserved unreadable workspace data for manual recovery.', error);
+  }
+
+  function loadState() {
+    let raw = null;
+    try {
+      raw = localStore.readRaw();
       let migrated = false;
       if (!raw) {
         for (const key of LEGACY_KEYS) {
@@ -105,6 +128,7 @@
       if (migrated || cleanupChanged || Number(parsed.schemaVersion || 0) !== Data.CURRENT_SCHEMA_VERSION) { try { localStore.write(result); } catch (migrationError) { console.warn('K18OS: legacy data loaded but could not be migrated yet.', migrationError); } }
       return result;
     } catch (error) {
+      preserveCorruptState(raw, error);
       console.warn('K18OS: local data could not be read.', error);
       return safeClone(defaultState);
     }
@@ -457,6 +481,10 @@
   }
 
   function persist(showError = true) {
+    if (storageRecoveryBlocked) {
+      if (showError) toast('دادهٔ قبلی هنوز ایمن‌سازی نشده؛ ابتدا خروجی بازیابی اضطراری بگیر یا یک پشتیبان معتبر بازیابی کن.', 'error');
+      return false;
+    }
     state.updatedAt = new Date().toISOString();
     localRevision++;
     try {
@@ -1954,6 +1982,38 @@
     if (type === 'note') { navigate('review'); openModal('note',id); }
   }
 
+  function exportRecoveryData() {
+    const snapshots = [];
+    try {
+      const quarantined = localStorage.getItem(RECOVERY_KEY);
+      const current = localStore.readRaw();
+      if (quarantined) snapshots.push({source:'quarantine',raw:quarantined});
+      if (current && current !== quarantined && storageRecoveryBlocked) snapshots.push({source:'workspace',raw:current});
+    } catch (error) {
+      console.error('K18OS: recovery export could not read local storage.', error);
+    }
+    if (!snapshots.length) {
+      toast('دادهٔ قرنطینه‌شده‌ای برای خروجی وجود ندارد.', 'info');
+      return;
+    }
+    const payload = {app:'K18OS_RECOVERY',version:1,exportedAt:new Date().toISOString(),snapshots};
+    const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url; anchor.download = `K18OS-recovery-${localISO()}.json`;
+    document.body.appendChild(anchor); anchor.click(); anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    toast('خروجی بازیابی اضطراری آماده شد');
+  }
+
+  function refreshRecoveryNotice() {
+    const card = $('#recoveryCard');
+    if (!card) return;
+    let available = storageRecoveryAvailable || storageRecoveryBlocked;
+    try { available = available || Boolean(localStorage.getItem(RECOVERY_KEY)); } catch {}
+    card.hidden = !available;
+  }
+
   function exportData() {
     try {
       const payload = Data.createBackup(cloudSnapshot());
@@ -1980,8 +2040,11 @@
       delete raw.__k18osLocalData;
       const nextState = Data.normalizeWorkspace(raw, defaultState);
       const previousState = state;
+      const wasRecoveryBlocked = storageRecoveryBlocked;
       state = nextState;
+      storageRecoveryBlocked = false;
       if (!persist(false)) {
+        storageRecoveryBlocked = wasRecoveryBlocked;
         state = previousState;
         throw new Error('K18OS_LOCAL_PERSIST_FAILED');
       }
@@ -2007,6 +2070,10 @@
   }
 
   function resetWorkspace() {
+    if (storageRecoveryBlocked) {
+      toast('به‌دلیل وجود دادهٔ آسیب‌دیده، بازنشانی تا زمان خروجی گرفتن یا بازیابی پشتیبان معتبر مسدود است.', 'error');
+      return;
+    }
     if (!confirm('همه اطلاعات ذخیره‌شده K18OS روی این مرورگر پاک شود؟ قبل از ادامه خروجی پشتیبان بگیر.')) return;
     try {
       localStore.clear();
@@ -2136,7 +2203,9 @@
     $('#noteSearch').addEventListener('input', event => renderNotes(event.target.value));
 
     $('#exportData').addEventListener('click', exportData);
+    $('#exportRecoveryData')?.addEventListener('click', exportRecoveryData);
     $('#importFile').addEventListener('change', event => importData(event.target.files?.[0]));
+    refreshRecoveryNotice();
     $('#resetData').addEventListener('click', resetWorkspace);
     $('#searchBtn').addEventListener('click', openSearch);
     $('#searchClose').addEventListener('click', closeSearch);
