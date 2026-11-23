@@ -560,7 +560,8 @@
 
   function renderHome() {
     const today = localISO();
-    const metrics = Data.calculateHomeMetrics(state, today);
+    const rangeStart = localISO(Core.addDays(Core.fromISO(today) || new Date(), -(homeRangeDays - 1)));
+    const metrics = Data.calculateHomeMetrics(state, today, {start:rangeStart,end:today});
     const {openTasks:open,nowTasks,inboxTasks:inbox,doneToday,activeProjects,focusPercent:focus} = metrics;
 
     $('#todayDate').textContent = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {weekday:'long', year:'numeric', month:'long', day:'numeric'}).format(new Date());
@@ -579,20 +580,58 @@
     $('#homeProjects').innerHTML = activeProjects.length ? activeProjects.slice(0,4).map(projectCard).join('') : empty('پروژه فعالی نیست');
     $('#systemHealth').innerHTML = `
       <div class="health-row"><span>کارهای بدون حوزه</span><b>${fa(metrics.health.unassignedOpenTasks)}</b></div>
+      <div class="health-row"><span>موعدهای عقب‌افتاده</span><b>${fa(metrics.overdueTaskCount)}</b></div>
       <div class="health-row"><span>پروژه‌های متوقف</span><b>${fa(metrics.health.pausedProjects)}</b></div>
       <div class="health-row"><span>رویدادهای ثبت‌شده</span><b>${fa(metrics.health.totalEvents)}</b></div>
       <div class="health-row"><span>یادداشت‌ها و مرورها</span><b>${fa(metrics.health.notesReviewsCount)}</b></div>`;
+    $$('#homeRangeControls [data-home-range]').forEach(button => {
+      const active = Number(button.dataset.homeRange) === homeRangeDays;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed',String(active));
+    });
+    const rangeNode = $('#homeRangeLabel');
+    if (rangeNode) rangeNode.textContent = `${jalaliDate(Core.fromISO(metrics.period.start))} تا ${jalaliDate(Core.fromISO(metrics.period.end))}`;
+    const computed = $('#homeComputedAt');
+    if (computed) computed.textContent = `محاسبه‌شده در ${new Intl.DateTimeFormat('fa-IR',{dateStyle:'medium',timeStyle:'short'}).format(new Date())}`;
     renderHomeAnalytics(today, metrics);
+    renderHomePeriod(metrics);
   }
 
-  function renderDonut(target,segments,emptyMessage) {
+  function renderHomePeriod(metrics) {
+    $('#homePeriodCreated').textContent = fa(metrics.period.createdCount);
+    $('#homePeriodCompleted').textContent = fa(metrics.period.completedCount);
+    $('#homePeriodOverdue').textContent = fa(metrics.overdueTaskCount);
+    $('#homePeriodActivity').textContent = metrics.period.hasActivity
+      ? 'تاریخچهٔ ثبت‌شده و زمان‌های قدیمی معتبر در بازه ترکیب شده‌اند.'
+      : 'در این بازه فعالیت ثبت‌شده‌ای وجود ندارد.';
+    const trend = metrics.period.completionTrend || [];
+    const max = Math.max(1,...trend.map(item=>item.value));
+    $('#homeCompletionTrend').innerHTML = trend.length && metrics.period.hasActivity
+      ? '<div class="completion-bars">' + trend.map(item => {
+          const height = item.value ? Math.max(6,Math.round(item.value/max*100)) : 0;
+          const label = jalaliDate(Core.fromISO(item.date));
+          return '<button class="completion-bar" type="button" data-home-drill="completion-date" data-value="' + item.date + '" aria-label="' + escapeHTML(label + '، ' + item.value + ' تکمیل') + '" title="' + escapeHTML(label + ' · ' + fa(item.value)) + '"><i style="height:' + height + '%"></i><small>' + escapeHTML(label.split(' ')[0]) + '</small></button>';
+        }).join('') + '</div>'
+      : empty('روندی برای نمایش وجود ندارد','با ثبت تکمیل کارها، روند روزانه در این بخش شکل می‌گیرد.');
+    const milestone = metrics.milestones;
+    $('#homeMilestoneProgress').innerHTML = milestone.projects.length
+      ? milestone.projects.map(project => '<button type="button" class="milestone-row" data-home-drill="project" data-value="' + escapeHTML(project.id) + '"><span><b>' + escapeHTML(project.name) + '</b><small>' + fa(project.completed) + ' از ' + fa(project.total) + ' مرحله</small></span><strong>' + fa(project.percent) + '٪</strong><i class="milestone-track"><em style="width:' + project.percent + '%"></em></i></button>').join('')
+      : empty('مرحلهٔ ثبت‌شده‌ای وجود ندارد','فقط milestoneهایی نمایش داده می‌شوند که در پروژه واقعاً تعریف شده باشند.');
+    const time = $('#homeTimeAllocation');
+    if (time) time.textContent = metrics.timeAllocation === null
+      ? 'تخصیص زمان ثبت نمی‌شود؛ این شاخص فعلاً قابل محاسبه نیست.'
+      : 'مجموع زمان بر اساس رکوردهای ثبت‌شده: ' + fa(metrics.timeAllocation) + ' دقیقه';
+  }
+
+  function renderDonut(target,segments,emptyMessage,drillType) {
     const total=segments.reduce((sum,item)=>sum+item.value,0);
     let cursor=0;
     const active=segments.filter(item=>item.value>0);
     const gradient=total ? `conic-gradient(${active.map(item=>{const start=cursor;cursor+=item.value/total*100;return `${item.color} ${start.toFixed(2)}% ${cursor.toFixed(2)}%`;}).join(', ')})` : 'var(--surface2)';
     const legend=segments.map(item=>{
       const pct=total?Math.round(item.value/total*100):null;
-      return `<div class="donut-legend-row"><span class="donut-legend-name"><i style="--legend-color:${item.color}"></i>${escapeHTML(item.label)}</span><b>${fa(item.value)}</b><small>${pct===null?'—':fa(pct)+'٪'}</small></div>`;
+      const content = `<span class="donut-legend-name"><i style="--legend-color:${item.color}"></i>${escapeHTML(item.label)}</span><b>${fa(item.value)}</b><small>${pct===null?'—':fa(pct)+'٪'}</small>`;
+      return drillType ? `<button type="button" class="donut-legend-row donut-legend-action" data-home-drill="${drillType}" data-value="${escapeHTML(item.id || '')}">${content}</button>` : `<div class="donut-legend-row">${content}</div>`;
     }).join('');
     const node=document.getElementById(target);
     if(!node)return;
@@ -605,16 +644,53 @@
 
   function renderHomeAnalytics(today, metrics) {
     const lanes=[['inbox','ورودی','var(--chart-6)'],['now','NOW','var(--chart-1)'],['next','NEXT','var(--chart-2)'],['someday','SOMEDAY','var(--chart-4)'],['done','انجام‌شده','var(--chart-5)']];
-    renderDonut('taskDistribution',lanes.map(([key,label,color])=>({label,color,value:metrics.taskDistribution.find(item=>item.id===key)?.value || 0})),
-      'هنوز کاری ثبت نشده؛ نمودار بعد از ثبت اولین کار شکل می‌گیرد.');
+    renderDonut('taskDistribution',lanes.map(([key,label,color])=>({id:key,label,color,value:metrics.taskDistribution.find(item=>item.id===key)?.value || 0})),
+      'هنوز کاری ثبت نشده؛ نمودار بعد از ثبت اولین کار شکل می‌گیرد.','task-lane');
     const statuses=[['active','فعال','var(--chart-1)'],['paused','متوقف','var(--chart-3)'],['idea','ایده','var(--chart-2)'],['done','تمام‌شده','var(--chart-5)']];
-    renderDonut('projectDistribution',statuses.map(([key,label,color])=>({label,color,value:metrics.projectDistribution.find(item=>item.id===key)?.value || 0})),
-      'هنوز پروژه‌ای ثبت نشده؛ هیچ پروژه نمونه‌ای نمایش داده نمی‌شود.');
+    renderDonut('projectDistribution',statuses.map(([key,label,color])=>({id:key,label,color,value:metrics.projectDistribution.find(item=>item.id===key)?.value || 0})),
+      'هنوز پروژه‌ای ثبت نشده؛ هیچ پروژه نمونه‌ای نمایش داده نمی‌شود.','project-status');
     const upcoming = metrics.upcoming;
-    $('#upcomingAnalytics').innerHTML=upcoming.length?upcoming.map(item=>`<div class="upcoming-row"><span class="upcoming-date">${escapeHTML(jalaliDate(Core.fromISO(item.date)||new Date()))}</span><span class="upcoming-title">${escapeHTML(item.title)}</span><small>${item.kind}</small></div>`).join(''):empty('تعهد زمان‌دار ثبت نشده','موعدها پس از ثبت کار یا رویداد نمایش داده می‌شوند.');
+    $('#upcomingAnalytics').innerHTML=upcoming.length?upcoming.map(item=>`<button type="button" class="upcoming-row" data-home-drill="${item.source==='task'?'task':'event'}" data-value="${escapeHTML(item.id)}"><span class="upcoming-date">${escapeHTML(jalaliDate(Core.fromISO(item.date)||new Date()))}</span><span class="upcoming-title">${escapeHTML(item.title)}</span><small>${escapeHTML(item.kind)}</small></button>`).join(''):empty('تعهد زمان‌دار ثبت نشده','موعدها پس از ثبت کار یا رویداد نمایش داده می‌شوند.');
     const configured = metrics.configuredDomains;
-    $('#domainAnalytics').innerHTML=configured.length?configured.slice(0,6).map(domain=>`<div class="domain-priority-row"><span>${escapeHTML(domain.name)}</span><i class="priority-dot ${domain.priority==='بالا'?'high':domain.priority==='متوسط'?'medium':'low'}"></i><small>${escapeHTML(domain.priority||domain.status||'بدون اولویت')}</small></div>`).join(''):empty('حوزه‌ای پیکربندی نشده','حوزه‌ها فقط بعد از ثبت خودت وارد تحلیل می‌شوند.');
+    $('#domainAnalytics').innerHTML=configured.length?configured.slice(0,6).map(domain=>`<button type="button" class="domain-priority-row" data-home-drill="domain" data-value="${escapeHTML(domain.id)}"><span>${escapeHTML(domain.name)}</span><i class="priority-dot ${domain.priority==='بالا'?'high':domain.priority==='متوسط'?'medium':'low'}"></i><small>${escapeHTML(domain.priority||domain.status||'بدون اولویت')}</small></button>`).join(''):empty('حوزه‌ای پیکربندی نشده','حوزه‌ها فقط بعد از ثبت خودت وارد تحلیل می‌شوند.');
     renderHomeVisualizations(today);
+  }
+
+  function openHomeDrill(type,value) {
+    if (type === 'task-lane') {
+      taskFilter = value === 'done' ? 'done' : value;
+      taskStatusFilter = 'all'; taskDueFilter = 'all'; taskSearch = '';
+      navigate('execution'); renderTasks(); return;
+    }
+    if (type === 'project-status') {
+      projectFilter = value;
+      navigate('projects'); renderProjects(); return;
+    }
+    if (type === 'task') {
+      if (state.tasks.some(item=>item.id===value)) openModal('task',value);
+      return;
+    }
+    if (type === 'event') {
+      if (state.events.some(item=>item.id===value)) { navigate('calendar'); openModal('event',value); }
+      return;
+    }
+    if (type === 'domain') {
+      selectedHubCategory = '';
+      selectedDomain = value;
+      navigate('domains');
+      return;
+    }
+    if (type === 'completion-date') {
+      taskFilter='done'; taskStatusFilter='all'; taskDueFilter='all';
+      taskSearch=''; navigate('execution');
+    }
+    if (type === 'overdue') {
+      taskFilter='all'; taskDueFilter='overdue'; taskSearch='';
+      navigate('execution'); renderTasks();
+    }
+    if (type === 'project') {
+      if (state.projects.some(item=>item.id===value)) openModal('project',value);
+    }
   }
 
   function chartColor(index = 0) {
