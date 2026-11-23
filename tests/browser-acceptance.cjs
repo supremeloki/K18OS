@@ -199,6 +199,104 @@ async function checkNoHorizontalOverflow(page, label) {
     await checkNoHorizontalOverflow(desktop, 'desktop 1440px');
     await desktop.screenshot({ path: path.join(OUTPUT_DIR, 'desktop-1440x960.png'), fullPage: true });
 
+    // Phase 10: exercise real Settings controls, persistence, diagnostics and recovery flows.
+    await desktop.locator('#sideNav [data-view="settings"]').click();
+    await assertNavigationSynced(desktop, 'settings');
+    await desktop.locator('#themeSelect').selectOption('midnight');
+    assert.equal(await desktop.locator('html').getAttribute('data-theme'), 'midnight', 'theme selection must apply immediately');
+    await desktop.locator('#timeZoneSelect').fill('Asia/Tehran');
+    await desktop.locator('#timeZoneSelect').dispatchEvent('change');
+    await desktop.waitForFunction(() => window.K18Data.createSettingsStore(localStorage).read().timeZone === 'Asia/Tehran');
+    await desktop.locator('#timeZoneSelect').fill('Mars/Olympus');
+    await desktop.locator('#timeZoneSelect').dispatchEvent('change');
+    assert.ok((await desktop.locator('#timeZoneStatus').innerText()).includes('معتبر نیست'), 'invalid IANA timezone must be rejected');
+    assert.equal(await desktop.locator('#timeZoneSelect').inputValue(), 'Asia/Tehran');
+    await desktop.locator('#notificationsEnabled').uncheck();
+    await desktop.locator('#weeklyReviewDay').selectOption('1');
+    await desktop.locator('#dailyCheckinTime').fill('19:15');
+    await desktop.locator('#quietHoursEnabled').check();
+    await desktop.locator('#quietHoursStart').fill('22:00');
+    await desktop.locator('#quietHoursEnd').fill('07:00');
+    await desktop.locator('#inAppNotificationsEnabled').uncheck();
+    await desktop.locator('#notificationCategories [data-notification-category="critical"]').uncheck();
+    await desktop.locator('#notificationCategories [data-notification-priority="reminders"]').selectOption('80');
+    const phase10Settings = await desktop.evaluate(() => ({
+      settings: JSON.parse(localStorage.getItem('k18os.settings.v1') || '{}'),
+      preferences: JSON.parse(localStorage.getItem('k18os.notification-preferences.v1') || '{}')
+    }));
+    assert.equal(phase10Settings.settings.theme, 'midnight');
+    assert.equal(phase10Settings.settings.timeZone, 'Asia/Tehran');
+    assert.equal(phase10Settings.preferences.enabled, false);
+    assert.equal(phase10Settings.preferences.weeklyReviewDay, 1);
+    assert.equal(phase10Settings.preferences.dailyCheckinTime, '19:15');
+    assert.equal(phase10Settings.preferences.quietHours.start, '22:00');
+    assert.equal(phase10Settings.preferences.quietHours.end, '07:00');
+    assert.equal(phase10Settings.preferences.channels.inApp, false);
+    assert.equal(phase10Settings.preferences.categories.critical, false);
+    assert.equal(phase10Settings.preferences.priorities.reminders, 80);
+    assert.ok((await desktop.locator('#settingsDiagnostics').innerText()).includes('Local storage'), 'diagnostics must report local storage capability');
+    assert.ok((await desktop.locator('#settingsDiagnostics').innerText()).includes('Network'), 'diagnostics must report network state');
+    assert.ok((await desktop.locator('#settingsDiagnostics').innerText()).includes('Browser notifications'), 'diagnostics must report browser permission state');
+    assert.ok((await desktop.locator('#settingsAboutVersion').innerText()).includes('K18OS'), 'About must expose the application identity');
+
+    // Settings and notification preferences must survive a full browser reload.
+    await desktop.reload({ waitUntil: 'domcontentloaded' });
+    await waitForReady(desktop, { consoleErrors: [], requestFailures: [] });
+    await desktop.locator('#sideNav [data-view="settings"]').click();
+    assert.equal(await desktop.locator('html').getAttribute('data-theme'), 'midnight');
+    assert.equal(await desktop.locator('#timeZoneSelect').inputValue(), 'Asia/Tehran');
+    assert.equal(await desktop.locator('#notificationsEnabled').isChecked(), false);
+    assert.equal(await desktop.locator('#weeklyReviewDay').inputValue(), '1');
+    assert.equal(await desktop.locator('#dailyCheckinTime').inputValue(), '19:15');
+    assert.equal(await desktop.locator('#quietHoursEnabled').isChecked(), true);
+    assert.equal(await desktop.locator('#inAppNotificationsEnabled').isChecked(), false);
+    assert.equal(await desktop.locator('#notificationCategories [data-notification-category="critical"]').isChecked(), false);
+    assert.equal(await desktop.locator('#notificationCategories [data-notification-priority="reminders"]').inputValue(), '80');
+
+    // Export includes versioned workspace data plus local theme/notification preferences.
+    const backupDownloadPromise = desktop.waitForEvent('download');
+    await desktop.locator('#exportData').click();
+    const backupDownload = await backupDownloadPromise;
+    const backupPath = path.join(OUTPUT_DIR, 'phase10-backup.json');
+    await backupDownload.saveAs(backupPath);
+    const backup = JSON.parse(fs.readFileSync(backupPath, 'utf8'));
+    assert.equal(backup.app, 'K18OS');
+    assert.ok(backup.data.__k18osLocalData['k18os.settings.v1'], 'backup must include versioned settings');
+    assert.ok(backup.data.__k18osLocalData['k18os.notification-preferences.v1'], 'backup must include notification preferences');
+
+    // Import cancellation and reset cancellation must leave the current workspace intact.
+    const stateBeforeCancel = await desktop.evaluate(() => window.K18OS.getState());
+    const cancelImportDialog = desktop.waitForEvent('dialog');
+    await desktop.locator('#importFile').setInputFiles(backupPath);
+    const importCancel = await cancelImportDialog;
+    await importCancel.dismiss();
+    assert.deepEqual(await desktop.evaluate(() => window.K18OS.getState()), stateBeforeCancel, 'cancelled import must not mutate workspace data');
+    const cancelResetDialog = desktop.waitForEvent('dialog');
+    await desktop.locator('#resetData').click();
+    const resetCancel = await cancelResetDialog;
+    await resetCancel.dismiss();
+    assert.deepEqual(await desktop.evaluate(() => window.K18OS.getState()), stateBeforeCancel, 'cancelled reset must preserve workspace data');
+
+    // Confirm reset, then restore the exact backup and verify settings/data recovery.
+    const confirmResetDialog = desktop.waitForEvent('dialog');
+    await desktop.locator('#resetData').click();
+    const resetConfirm = await confirmResetDialog;
+    await resetConfirm.accept();
+    await desktop.waitForFunction(() => window.K18OS.getState().tasks.length === 0);
+    const confirmImportDialog = desktop.waitForEvent('dialog');
+    await desktop.locator('#importFile').setInputFiles(backupPath);
+    const importConfirm = await confirmImportDialog;
+    await importConfirm.accept();
+    await desktop.waitForFunction(title => window.K18OS.getState().tasks.some(item => item.title === title), recurringTitle);
+    await desktop.reload({ waitUntil: 'domcontentloaded' });
+    await waitForReady(desktop, { consoleErrors: [], requestFailures: [] });
+    await desktop.locator('#sideNav [data-view="settings"]').click();
+    assert.equal(await desktop.locator('html').getAttribute('data-theme'), 'midnight', 'backup restore must recover theme');
+    assert.equal(await desktop.locator('#timeZoneSelect').inputValue(), 'Asia/Tehran', 'backup restore must recover timezone');
+    assert.equal(await desktop.locator('#notificationsEnabled').isChecked(), false, 'backup restore must recover notification master switch');
+    assert.equal(await desktop.locator('#weeklyReviewDay').inputValue(), '1', 'backup restore must recover weekly review day');
+    assert.equal(await desktop.locator('#notificationCategories [data-notification-priority="reminders"]').inputValue(), '80', 'backup restore must recover category priorities');
+
     const mobileContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
     const mobile = await mobileContext.newPage();
     const mobileDiagnostics = { consoleErrors: [], requestFailures: [] };
