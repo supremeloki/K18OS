@@ -274,12 +274,15 @@ test('startup applies local deletion tombstones before rendering stale local rec
 
 test('all deletable entity types persist and synchronize generic deletion tombstones', () => {
   assert.match(app, /function recordDeletionTombstone\(collection, record\)/);
+  assert.match(app, /if \(!recordDeletionTombstone\(key,target\)\) return/);
   assert.match(app, /recordDeletionTombstone\(key,target\)/);
   assert.match(app, /'k18os\.deleted-records\.v1'/);
   assert.match(app, /next\.length > 10000/);
   assert.match(app, /Deletion tombstone safety limit reached/);
   assert.match(read('data-layer.js'), /'k18os\.deleted-records\.v1','id'/);
   assert.match(read('data-layer.js'), /allowedCollections/);
+  assert.match(app, /Data\.applyDeletionTombstones\(state, JSON\.parse\(localData\['k18os\.deleted-records\.v1'\]/);
+  assert.match(app, /Data\.applyDeletionTombstones\(nextState, tombstones\)/);
 });
 
 test('cloud sync recognizes every non-default workspace data family as user data', () => {
