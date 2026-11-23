@@ -1,6 +1,6 @@
 # K18OS — Phases 5–6: Command Center & Execution Engine
 
-Status: implementation integrated in the canonical `source-snapshot/` application. Automated CI acceptance is pending on the pull request for this branch. This document does not claim production deployment or physical Android acceptance.
+Status: implementation integrated and CI-verified on PR #8 head `f1159f19169abc8ec98e5da204985718a0f025c3` (GitHub Actions run #153). The 73-test suite passed; the production artifact built; Chromium acceptance passed on desktop and mobile. Production deployment and physical Android acceptance remain separate.
 
 ## Phase 5 — Command Center & Analytics
 
@@ -46,9 +46,9 @@ Status: implementation integrated in the canonical `source-snapshot/` applicatio
 - [x] Search, filters and sorting are connected to the engine.
 - [x] Schema v6 migration and validation cover task history.
 - [x] Runtime, offline cache and production build include the execution engine.
-- [ ] GitHub Actions CI for the final PR head must pass before declaring the phases verified.
+- [x] GitHub Actions run #153 passed on the tested PR head: 73/73 tests, syntax checks, production artifact assertions and Chromium browser acceptance.
 - [ ] Production Vercel deployment and live acceptance remain separate release gates.
 - [ ] Physical Android installation/acceptance remains separate from browser automation.
 
 ## Verification boundary
-Implementation and source-level acceptance are recorded above. Final CI must validate syntax, unit tests, source regressions and the exact production artifact before the phases are formally closed. No Vercel settings or deployments are changed by this work.
+Implementation, source-level acceptance and automated CI are verified on the tested PR head. Browser acceptance covered 1440×960 desktop and 390×844 mobile, 48px mobile touch targets, no horizontal overflow and no uncaught runtime errors. Screenshots are retained in [GitHub Actions run #153 artifact](https://github.com/supremeloki/K18OS/actions/runs/45177351043). PR #8 remains open and unmerged. Vercel reports an authorization failure for this commit author; no Vercel settings or deployments were changed. Physical Android installation and live Production API health remain unverified.
