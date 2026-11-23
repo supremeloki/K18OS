@@ -8,10 +8,10 @@
   'use strict';
   if (!Core || typeof Core.normaliseState !== 'function') throw new Error('K18OS Core must load before Data Layer');
 
-  const CURRENT_SCHEMA_VERSION = 7;
+  const CURRENT_SCHEMA_VERSION = 8;
   const SETTINGS_SCHEMA_VERSION = 1;
   const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
-  const COLLECTIONS = ['tasks','projects','domains','events','timeBlocks','reviews','notes','teams','taskHistory'];
+  const COLLECTIONS = ['tasks','projects','domains','domainEntries','events','timeBlocks','reviews','notes','teams','taskHistory'];
   const REQUIRED = ['tasks','projects','domains','taskHistory'];
   const TASK_LANES = ['inbox','now','next','someday','done'];
   const PROJECT_STATUSES = ['active','paused','idea','done'];
@@ -21,6 +21,7 @@
   const THEMES = ['turquoise','midnight','lime','light'];
   const DEFAULT_TIME_ZONE = (() => { try { const value=Intl.DateTimeFormat().resolvedOptions().timeZone; return Core.validTimeZone(value)?value:'UTC'; } catch { return 'UTC'; } })();
   const NOTIFICATION_CATEGORIES = ['critical','reminders','daily','insights','progress','reviews','strategic'];
+  const DOMAIN_ENTRY_TYPES = ['text','number','date','boolean','duration','currency','percentage'];
 
   const DOMAIN_REGISTRY = Object.freeze([
     {id:'career',name:'مسیر حرفه‌ای و شغل',desc:'مهارت، فرصت شغلی، رزومه، برند حرفه‌ای و شبکه‌سازی',scope:'هویت حرفه‌ای، درآمد، فرصت‌ها و رشد شغلی',group:'career',inputs:['نقش و وضعیت شغلی','مهارت‌ها و شکاف‌ها','فرصت‌ها و موعدها','رزومه و نمونه‌کار','اقدام‌های شبکه‌سازی'],outputs:['اقدام بعدی شغلی','شواهد مهارت و دستاورد','تصمیم و موعد پیگیری']},
@@ -154,7 +155,7 @@
     const strict=version>=CURRENT_SCHEMA_VERSION;
     for(const key of COLLECTIONS) if(value[key]!==undefined&&!Array.isArray(value[key])) errors.push(key+' must be an array');
     for(const key of REQUIRED) if(!Array.isArray(value[key])) errors.push(key+' is required and must be an array');
-    if(strict) for(const key of COLLECTIONS) if(!Array.isArray(value[key])) errors.push(key+' is required for schema v7');
+    if(strict) for(const key of COLLECTIONS) if(!Array.isArray(value[key])) errors.push(key+' is required for schema v8');
     for(const key of COLLECTIONS) if(Array.isArray(value[key])){
       const seen=new Set();
       value[key].forEach((item,index)=>{
@@ -163,7 +164,7 @@
         if(id&&seen.has(id)) errors.push(key+' contains duplicate id: '+id);
         if(id) seen.add(id);
         if(!strict)return;
-        if(['tasks','projects','domains','events','timeBlocks','teams','taskHistory'].includes(key)&&!id) errors.push(key+'['+index+'] requires a stable id');
+        if(['tasks','projects','domains','domainEntries','events','timeBlocks','teams','taskHistory'].includes(key)&&!id) errors.push(key+'['+index+'] requires a stable id');
         if(key==='tasks'){
           if(!String(item.title||'').trim()) errors.push('tasks['+index+'] requires a title');
           if(!TASK_LANES.includes(item.lane)) errors.push('tasks['+index+'] has an invalid lane');
@@ -205,6 +206,21 @@
         if(key==='domains'){
           if(!String(item.name||'').trim()) errors.push('domains['+index+'] requires a name');
           if(item.taxonomyId!==undefined&&item.taxonomyId!==''&&!DOMAIN_REGISTRY.some(domain=>domain.id===item.taxonomyId)) errors.push('domains['+index+'].taxonomyId references an unknown canonical domain');
+        }
+        if(key==='domainEntries'){
+          if(typeof item.domainId!=='string'||!item.domainId.trim()) errors.push('domainEntries['+index+'].domainId is required');
+          if(!validDate(item.recordedAt)) errors.push('domainEntries['+index+'].recordedAt must be a valid ISO date');
+          if(!DOMAIN_ENTRY_TYPES.includes(item.valueType)) errors.push('domainEntries['+index+'].valueType is invalid');
+          if(typeof item.value!=='string'||!item.value.trim()||item.value.length>2000) errors.push('domainEntries['+index+'].value must be a non-empty string of at most 2000 characters');
+          if(['number','duration','currency','percentage'].includes(item.valueType)){
+            if(!Number.isFinite(Number(item.value))) errors.push('domainEntries['+index+'].value must be numeric for its valueType');
+            if(typeof item.unit!=='string'||!item.unit.trim()||item.unit.length>40) errors.push('domainEntries['+index+'].unit is required for numeric values');
+          } else if(item.unit!==undefined&&(typeof item.unit!=='string'||item.unit.length>40)) errors.push('domainEntries['+index+'].unit must be at most 40 characters');
+          if(item.valueType==='date'&&!validDate(item.value)) errors.push('domainEntries['+index+'].value must be a valid ISO date');
+          if(item.valueType==='boolean'&&!['true','false'].includes(item.value)) errors.push('domainEntries['+index+'].value must be true or false');
+          if(item.note!==undefined&&(typeof item.note!=='string'||item.note.length>2000)) errors.push('domainEntries['+index+'].note must be at most 2000 characters');
+          if(item.evidenceUri!==undefined&&(typeof item.evidenceUri!=='string'||item.evidenceUri.length>2048|| (item.evidenceUri&&!/^https?:\\/\\//i.test(item.evidenceUri)))) errors.push('domainEntries['+index+'].evidenceUri must be an HTTP(S) URL');
+          if(typeof item.createdAt!=='string'||!Number.isFinite(Date.parse(item.createdAt))) errors.push('domainEntries['+index+'].createdAt must be a valid timestamp');
         }
         if(key==='events'){
           if(!String(item.title||'').trim()) errors.push('events['+index+'] requires a title');
@@ -250,6 +266,7 @@
       const knownDomainIds=new Set(Array.isArray(value.domains)?value.domains.flatMap(domain=>[domain.id,domain.taxonomyId].filter(Boolean)):[]);
       const reviewKeys=new Set();
       (Array.isArray(value.reviews)?value.reviews:[]).forEach((review,index)=>{if(!review.domainId)return;if(!knownDomainIds.has(review.domainId))errors.push('reviews['+index+'].domainId references an unknown domain');const key=[review.domainId,review.period,review.date].join('|');if(reviewKeys.has(key))errors.push('duplicate domain review for the same domain, period and date');reviewKeys.add(key);});
+      (Array.isArray(value.domainEntries)?value.domainEntries:[]).forEach((entry,index)=>{if(!knownDomainIds.has(entry.domainId))errors.push('domainEntries['+index+'].domainId references an unknown domain');});
       const taskIds=new Set(value.tasks.map(task=>task.id));
       value.timeBlocks.forEach((block,index)=>{if(block.taskId&&!taskIds.has(block.taskId))errors.push('timeBlocks['+index+'].taskId references a missing task');if(block.projectId&&!projects.has(block.projectId))errors.push('timeBlocks['+index+'].projectId references a missing project');});
       value.tasks.forEach((task,index)=>{if(task.phaseId){const project=projects.get(task.projectId);if(!project||!Array.isArray(project.phases)||!project.phases.some(phase=>phase.id===task.phaseId))errors.push('tasks['+index+'].phaseId must reference a phase in its linked project');}});
@@ -270,7 +287,9 @@
     const version=Number(raw.schemaVersion||0);
     if(!Number.isInteger(version)||version<0) throw new TypeError('Unsupported workspace schema version');
     if(version>CURRENT_SCHEMA_VERSION) throw new Error('Backup was created by a newer K18OS schema');
-    if(version>=7) for(const key of COLLECTIONS) if(!Array.isArray(raw[key])) throw new Error('Schema-v7 workspace requires '+key+' to be an array');
+    const schemaV7Collections=COLLECTIONS.filter(key=>key!=='domainEntries');
+    if(version>=7) for(const key of schemaV7Collections) if(!Array.isArray(raw[key])) throw new Error('Schema-v7 workspace requires '+key+' to be an array');
+    if(version>=8) for(const key of COLLECTIONS) if(!Array.isArray(raw[key])) throw new Error('Schema-v8 workspace requires '+key+' to be an array');
     const normalized=Core.normaliseState(raw,defaults);
     normalized.schemaVersion=CURRENT_SCHEMA_VERSION;
     normalized.projects=normalized.projects.map(project=>{
@@ -280,6 +299,7 @@
       return next;
     });
     normalized.timeBlocks=(Array.isArray(raw.timeBlocks)?raw.timeBlocks:[]).map(item=>isRecord(item)?{...item,id:String(item.id||''),title:String(item.title||''),taskId:String(item.taskId||''),projectId:String(item.projectId||''),actualMinutesRecorded:item.actualMinutesRecorded===true,actualMinutes:item.actualMinutesRecorded===true?item.actualMinutes:null,notes:String(item.notes||'')}:item);
+    normalized.domainEntries=(Array.isArray(raw.domainEntries)?raw.domainEntries:[]).map(item=>isRecord(item)?{...item,id:String(item.id||''),domainId:String(item.domainId||''),recordedAt:String(item.recordedAt||''),valueType:String(item.valueType||''),value:String(item.value??''),unit:String(item.unit||''),note:String(item.note||''),evidenceUri:String(item.evidenceUri||''),createdAt:String(item.createdAt||'')}:item);
     normalized.tasks=normalized.tasks.map(task=>({
       ...Core.normaliseTask(task),
       status:task.done||task.lane==='done'?'done':TASK_STATUSES.includes(task.status)?task.status:'todo'
@@ -472,7 +492,7 @@
   }
 
   return Object.freeze({
-    CURRENT_SCHEMA_VERSION,SETTINGS_SCHEMA_VERSION,MAX_BACKUP_BYTES,DOMAIN_REGISTRY,KPI_DEFINITIONS,DEFAULT_SETTINGS,
+    CURRENT_SCHEMA_VERSION,SETTINGS_SCHEMA_VERSION,MAX_BACKUP_BYTES,DOMAIN_REGISTRY,DOMAIN_ENTRY_TYPES,KPI_DEFINITIONS,DEFAULT_SETTINGS,
     validateWorkspace,normalizeWorkspace,calculateHomeMetrics,createBackup,parseBackup,createLocalStore,
     normalizeSettings,validateSettings,createSettingsStore
   });
