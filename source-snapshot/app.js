@@ -352,9 +352,12 @@
   }
 
   function hasUserData(value) {
+    const exam = value?.exam || {};
+    const teamsDifferFromDefaults = Array.isArray(value?.teams) && JSON.stringify(value.teams) !== JSON.stringify(DEFAULT_TEAMS);
     return Object.keys(value?.__k18osLocalData || {}).length > 0 ||
       ['tasks','projects','domains','domainEntries','events','timeBlocks','reviews','notes','taskHistory'].some(key => Array.isArray(value?.[key]) && value[key].length > 0) ||
-      Boolean(value?.exam?.target || value?.exam?.date || value?.exam?.subjects?.length || value?.exam?.studyLogs?.length);
+      teamsDifferFromDefaults ||
+      Boolean(exam.target || exam.track || exam.date || exam.rank || exam.notes || exam.subjects?.length || exam.studyLogs?.length);
   }
 
 
