@@ -43,3 +43,8 @@ test('legacy v0 state remains readable',()=>{
   const next=Data.normalizeWorkspace({tasks:[],projects:[],domains:[],events:[],reviews:[],notes:[]},defaults());
   assert.equal(next.schemaVersion,5);
 });
+
+test('future schema versions in the backup envelope are rejected even if data payload is older',()=>{
+  const payload={app:'K18OS',schemaVersion:99,data:defaults()};
+  assert.throws(()=>Data.parseBackup(JSON.stringify(payload)),/newer/);
+});
