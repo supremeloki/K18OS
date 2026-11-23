@@ -136,7 +136,7 @@ test('local store writes schema version, validates and preserves data across a n
 
 test('legacy v0 state remains readable and is stamped with current schema',()=>{
   const next=Data.normalizeWorkspace({tasks:[],projects:[],domains:[],events:[],reviews:[],notes:[]},defaults());
-  assert.equal(next.schemaVersion,5);
+  assert.equal(next.schemaVersion,6);
 });
 
 test('backup preserves versioned local settings and notification records',()=>{
