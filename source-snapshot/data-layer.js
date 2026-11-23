@@ -70,6 +70,9 @@
     try{parsed=JSON.parse(text);}catch{throw new Error('Backup is not valid JSON');}
     if(!isRecord(parsed)) throw new Error('Backup root must be an object');
     if(parsed.app!==undefined&&parsed.app!=='K18OS') throw new Error('Backup belongs to another application');
+    const envelopeVersion=Number(parsed.schemaVersion||0);
+    if(!Number.isInteger(envelopeVersion)||envelopeVersion<0) throw new Error('Backup envelope has an invalid schema version');
+    if(envelopeVersion>CURRENT_SCHEMA_VERSION) throw new Error('Backup envelope was created by a newer K18OS schema');
     const raw=isRecord(parsed.data)?parsed.data:parsed;
     const validation=validateWorkspace(raw);
     if(!validation.valid) throw new Error('Invalid K18OS backup: '+validation.errors.join('; '));
