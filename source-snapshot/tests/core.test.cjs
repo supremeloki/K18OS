@@ -99,3 +99,5 @@ test('task normalisation preserves execution metadata and sanitizes tags, dates 
 
 
 test('normalised events retain explicit IANA timezone and DST fold policy',()=>{const event=Core.normaliseEvent({id:'tz',title:'Timezone event',date:'2026-11-01',time:'01:30',duration:60,timeZone:'America/New_York',dstDisambiguation:'later'},[{id:'personal'}]);assert.equal(event.timeZone,'America/New_York');assert.equal(event.dstDisambiguation,'later');const invalid=Core.normaliseEvent({id:'bad-tz',title:'Fallback',date:'2026-11-01',time:'09:00',timeZone:'Mars/Olympus'},[{id:'personal'}]);assert.equal(Core.validTimeZone(invalid.timeZone),true);});
+
+test('legacy workspace normalization preserves TimeBlock records and defaults missing collection to empty',()=>{const defaults={schemaVersion:7,tasks:[],projects:[],domains:[],events:[],timeBlocks:[],reviews:[],notes:[],taskHistory:[],teams:[{id:'personal'}]};const block={id:'tb1',title:'Study',startAt:'2026-11-23T09:00:00Z',endAt:'2026-11-23T10:00:00Z',timeZone:'UTC'};assert.deepEqual(Core.normaliseState({timeBlocks:[block]},defaults).timeBlocks,[block]);assert.deepEqual(Core.normaliseState({},defaults).timeBlocks,[]);});

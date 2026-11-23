@@ -205,6 +205,7 @@
     merged.projects = Array.isArray(source.projects) ? source.projects : defaults.projects.map(project => ({ ...project }));
     merged.domains = Array.isArray(source.domains) ? source.domains : defaults.domains.map(domain => ({ ...domain }));
     merged.events = (Array.isArray(source.events) ? source.events : []).map(event => normaliseEvent(event, teams)).filter(event => event.title);
+    merged.timeBlocks = Array.isArray(source.timeBlocks) ? source.timeBlocks : [];
     merged.reviews = Array.isArray(source.reviews) ? source.reviews : [];
     merged.notes = Array.isArray(source.notes) ? source.notes : [];
     merged.taskHistory = Array.isArray(source.taskHistory) ? source.taskHistory : [];

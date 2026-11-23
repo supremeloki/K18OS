@@ -1,6 +1,6 @@
 # Phase 10 — Settings, Notifications & User Controls
 
-Status: implementation prepared; acceptance is pending CI and browser verification.
+Status: implementation updated; final acceptance remains pending the new CI run and browser verification.
 
 ## Settings
 
@@ -43,3 +43,11 @@ The existing Settings flows remain the canonical data controls: versioned JSON e
 ## Explicit limitations
 
 This PWA does not promise guaranteed background notifications when the browser is closed. Notification permission, secure-context support and Service Worker state are shown separately. Cloud sync health remains separate from local settings persistence.
+
+
+## Acceptance hardening
+
+- Diagnostics report both the configured IANA timezone and the device timezone separately.
+- About displays the current application build label.
+- Browser notification permission is still browser-owned; HTTPS, API support and granted permission are required for system notifications. In-app notifications remain separate.
+- Export/import/reset continue to use the existing guarded flows; the v7 workspace migration preserves legacy data and adds an empty TimeBlock collection for v6 backups.

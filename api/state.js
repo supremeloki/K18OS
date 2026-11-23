@@ -24,6 +24,8 @@ function validState(state) {
   // Keep schema-v5 cloud snapshots readable for client-side migration; validate the new
   // history collection whenever it is present in a schema-v6 payload.
   if (state.taskHistory !== undefined && !Array.isArray(state.taskHistory)) return false;
+  if (Number(state.schemaVersion || 0) >= 7 && !Array.isArray(state.timeBlocks)) return false;
+  if (state.timeBlocks !== undefined && !Array.isArray(state.timeBlocks)) return false;
   return typeof state.updatedAt === 'string' && Number.isFinite(Date.parse(state.updatedAt));
 }
 

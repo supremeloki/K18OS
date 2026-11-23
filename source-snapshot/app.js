@@ -3,6 +3,7 @@
 (() => {
   const Core = window.K18Core;
   const Data = window.K18Data;
+  const Time = window.K18Time;
   const Execution = window.K18Execution;
   if (!Execution) throw new Error('K18OS Execution Engine must load before the app');
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -58,7 +59,7 @@
   const defaultState = {
     schemaVersion: Data.CURRENT_SCHEMA_VERSION,
     tasks: [], projects: projectSeed.map(x => ({...x})), domains: domainsSeed.map(x => ({...x})),
-    events: [], reviews: [], notes: [], taskHistory: [], exam: {target:'',track:'',date:'',rank:'',notes:'',subjects:[],studyLogs:[]}, teams: DEFAULT_TEAMS.map(x => ({...x})),
+    events: [], timeBlocks: [], reviews: [], notes: [], taskHistory: [], exam: {target:'',track:'',date:'',rank:'',notes:'',subjects:[],studyLogs:[]}, teams: DEFAULT_TEAMS.map(x => ({...x})),
     createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
   };
 
@@ -258,7 +259,8 @@
         .sort((a,b) => Core.parseTime(a.time) - Core.parseTime(b.time));
       const tasks = state.tasks.filter(item => item.due === iso && !item.done)
         .sort((a,b) => Core.parseTime(a.time || '09:00') - Core.parseTime(b.time || '09:00'));
-      totalMinutes += events.reduce((sum,item) => sum + (Number(item.duration) || 0), 0);
+      const timeBlocks = state.timeBlocks.filter(block=>{try{const p=Time.getZonedParts(block.startAt,block.timeZone);return [p.year,String(p.month).padStart(2,'0'),String(p.day).padStart(2,'0')].join('-')===iso;}catch{return false;}});
+      totalMinutes += events.reduce((sum,item) => sum + (Number(item.duration) || 0), 0)+timeBlocks.reduce((sum,item)=>sum+(Date.parse(item.endAt)-Date.parse(item.startAt))/60000,0);
       const items = [];
       events.forEach(item => {
         const team = teamById(item.teamId);
@@ -271,6 +273,7 @@
           (link ? '<div class="resource-links">' + link + '</div>' : '') +
           '</div><button class="mini-icon" type="button" data-edit-event="' + escapeHTML(item.id) + '">ویرایش</button></article>'});
       });
+      timeBlocks.forEach(block=>{const p=Time.getZonedParts(block.startAt,block.timeZone),time=String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0');items.push({time,html:'<article class="week-agenda-item week-agenda-time-block"><div class="week-agenda-time">'+escapeHTML(faDigits(time))+'</div><div class="week-agenda-copy"><b>'+escapeHTML(block.title)+'</b><small>Time Block · '+escapeHTML(block.category)+' · '+escapeHTML(block.timeZone)+(block.actualMinutesRecorded?' · واقعی: '+fa(block.actualMinutes)+' دقیقه':' · زمان واقعی ثبت نشده')+'</small>'+(block.notes?'<p>'+escapeHTML(block.notes)+'</p>':'')+'</div><button class="mini-icon" type="button" data-edit-time-block="'+escapeHTML(block.id)+'">ویرایش</button></article>'});});
       tasks.forEach(item => {
         const link = externalAnchor(item.url, 'بازکردن منبع');
         const domain = domainById(item.area);
@@ -285,7 +288,7 @@
       const parts = Core.jalaliParts(day);
       const weekday = new Intl.DateTimeFormat('fa-IR',{weekday:'long'}).format(day);
       return '<section class="week-agenda-day"><header><div><b>' + escapeHTML(weekday) + '</b><small>' + fa(parts.day) + ' · ' + escapeHTML(getJalaliMonthLabel(day)) + '</small></div><span>' +
-        fa(events.length) + ' رویداد · ' + fa(tasks.length) + ' موعد</span></header><div class="week-agenda-items">' +
+        fa(events.length) + ' رویداد · ' + fa(timeBlocks.length) + ' Time Block · ' + fa(tasks.length) + ' موعد</span></header><div class="week-agenda-items">' +
         (items.length ? items.map(item => item.html).join('') : empty('برنامه‌ای ثبت نشده','برای افزودن رویداد، از دکمهٔ ثبت رویداد استفاده کن.')) +
         '</div></section>';
     }).join('');
@@ -1305,7 +1308,8 @@
     month.days.forEach(item => {
       const hasEvents = state.events.some(event => eventOccursOn(event, item.iso) && visibleTeams.has(event.teamId));
       const hasTasks = state.tasks.some(task => task.due === item.iso && !task.done);
-      cells += `<button type="button" class="cal-date ${item.iso === today ? 'today' : ''} ${item.iso === selectedDay ? 'selected' : ''}" data-day="${item.iso}" aria-label="${faDigits(item.day)} ${getJalaliMonthLabel(item.date)}" aria-pressed="${String(item.iso === selectedDay)}">${fa(item.day)}${hasEvents || hasTasks ? '<i class="cal-marker"></i>' : ''}</button>`;
+      const hasTimeBlocks = state.timeBlocks.some(block=>{try{const p=Time.getZonedParts(block.startAt,block.timeZone);return [p.year,String(p.month).padStart(2,'0'),String(p.day).padStart(2,'0')].join('-')===item.iso;}catch{return false;}});
+      cells += `<button type="button" class="cal-date ${item.iso === today ? 'today' : ''} ${item.iso === selectedDay ? 'selected' : ''}" data-day="${item.iso}" aria-label="${faDigits(item.day)} ${getJalaliMonthLabel(item.date)}" aria-pressed="${String(item.iso === selectedDay)}">${fa(item.day)}${hasEvents || hasTasks || hasTimeBlocks ? '<i class="cal-marker"></i>' : ''}</button>`;
     });
     $('#calGrid').innerHTML = cells;
     renderDayEvents();
@@ -1316,12 +1320,14 @@
     $('#selectedDateTitle').textContent = jalaliDate(date);
     const events = state.events.filter(event => eventOccursOn(event, selectedDay) && visibleTeams.has(event.teamId));
     const tasks = state.tasks.filter(task => task.due === selectedDay && !task.done);
+    const timeBlocks=state.timeBlocks.filter(block=>{try{const p=Time.getZonedParts(block.startAt,block.timeZone);return [p.year,String(p.month).padStart(2,'0'),String(p.day).padStart(2,'0')].join('-')===selectedDay;}catch{return false;}});
     const eventHTML = events.sort((a,b) => Core.parseTime(a.time) - Core.parseTime(b.time)).map(event => {
       const team = teamById(event.teamId);
       return `<div class="event"><button class="event-edit" type="button" data-edit-event="${escapeHTML(event.id)}"><b>${escapeHTML(event.title)}</b></button><small>${escapeHTML(faDigits(event.time))} · ${escapeHTML(team.name)} · ${fa(event.duration)} دقیقه · ${escapeHTML(event.timeZone || 'منطقه زمانی دستگاه')}${event.repeat === 'weekly' ? ' · هر هفته' : ''}</small>${event.location ? `<small>${escapeHTML(event.location)}</small>` : ''}${event.description ? `<p>${escapeHTML(event.description)}</p>` : ''}${externalAnchor(event.url,'بازکردن لینک')}</div>`;
     }).join('');
+    const timeBlockHTML=timeBlocks.map(block=>{const p=Time.getZonedParts(block.startAt,block.timeZone),e=Time.getZonedParts(block.endAt,block.timeZone),start=String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0'),end=String(e.hour).padStart(2,'0')+':'+String(e.minute).padStart(2,'0');return `<div class="event time-block-event"><button class="event-edit" type="button" data-edit-time-block="${escapeHTML(block.id)}"><b>${escapeHTML(block.title)}</b></button><small>${escapeHTML(faDigits(start))}–${escapeHTML(faDigits(end))} · Time Block · ${escapeHTML(block.category)} · ${escapeHTML(block.timeZone)}</small><small>${block.actualMinutesRecorded?'زمان واقعی: '+fa(block.actualMinutes)+' دقیقه':'زمان واقعی ثبت نشده'}</small></div>`;}).join('');
     const taskHTML = tasks.map(task => `<div class="event task-event"><button class="event-edit" type="button" data-edit-task="${escapeHTML(task.id)}"><b>${escapeHTML(task.title)}</b></button><small>موعد کار · ${escapeHTML(task.lane.toUpperCase())}</small></div>`).join('');
-    $('#dayEvents').innerHTML = eventHTML + taskHTML || empty('برای این روز چیزی ثبت نشده');
+    $('#dayEvents').innerHTML = eventHTML + timeBlockHTML + taskHTML || empty('برای این روز چیزی ثبت نشده');
   }
 
   function getOccasions() {
@@ -1395,6 +1401,8 @@
         const inlineStart = event.lane * width;
         dayMarkup += `<button type="button" class="week-event team-${escapeHTML(team.color)}" draggable="${event.repeat === 'weekly' ? 'false' : 'true'}" data-week-event="${escapeHTML(event.id)}" style="top:${pos.top+2}px;height:${pos.height-4}px;inset-inline-start:${inlineStart}%;width:${width}%" aria-label="${escapeHTML(event.title)}؛ ${escapeHTML(faDigits(event.time))}؛ ${escapeHTML(team.name)}"><strong>${escapeHTML(event.title)}</strong><small>${escapeHTML(faDigits(event.time))} · ${escapeHTML(team.name)} · ${escapeHTML(event.timeZone || 'منطقه زمانی دستگاه')}</small></button>`;
       }
+      const blocks=state.timeBlocks.filter(block=>{try{const p=Time.getZonedParts(block.startAt,block.timeZone);return [p.year,String(p.month).padStart(2,'0'),String(p.day).padStart(2,'0')].join('-')===date;}catch{return false;}});
+      blocks.forEach(block=>{const start=Time.getZonedParts(block.startAt,block.timeZone),end=Time.getZonedParts(block.endAt,block.timeZone),startMinutes=start.hour*60+start.minute,endDate=[end.year,String(end.month).padStart(2,'0'),String(end.day).padStart(2,'0')].join('-'),endMinutes=endDate===date?end.hour*60+end.minute:1440,top=(startMinutes/60)*SLOT_HEIGHT,height=Math.max(14,((Math.max(startMinutes+15,Math.min(1440,endMinutes))-startMinutes)/60)*SLOT_HEIGHT);dayMarkup+=`<button type="button" class="week-time-block" data-week-time-block="${escapeHTML(block.id)}" style="top:${top+2}px;height:${height-4}px" aria-label="Time Block: ${escapeHTML(block.title)}"><strong>${escapeHTML(block.title)}</strong><small>${escapeHTML(faDigits(String(start.hour).padStart(2,'0')+':'+String(start.minute).padStart(2,'0')))}</small></button>`;});
       tasks.forEach(task => {
         const dueMinutes = Core.parseTime(task.time || '09:00');
         if (dueMinutes >= WEEK_START_HOUR*60 && dueMinutes < WEEK_END_HOUR*60) {
@@ -1413,7 +1421,23 @@
     $('#weekTaskCount').textContent = fa(visibleTasks.length);
     $('#weekTeamCount').textContent = fa(new Set(visibleEvents.map(event => event.teamId)).size);
     renderWeeklyAgenda(days);
+    renderTimeAllocationSummary(days);
+    renderCalendarConflicts(days);
     renderUpcomingOccasions();
+  }
+
+  function renderTimeAllocationSummary(days){
+    const start=localISO(days[0]),end=localISO(days[6]),zone=Data.normalizeSettings({}).timeZone;
+    const rows=Time.aggregateTimeAllocation(state.timeBlocks,start,end,zone);
+    const target=$('#timeAllocationSummary');if(!target)return;
+    target.innerHTML=rows.length?rows.map(row=>'<div class="week-summary-row"><span>'+escapeHTML(row.category)+' · '+fa(row.count)+' ثبت</span><b>'+fa(row.minutes)+' دقیقه</b></div>').join(''):'<div class="muted">هنوز دقیقه واقعی ثبت نشده است؛ زمان برنامه‌ریزی‌شده به‌عنوان زمان انجام‌شده محاسبه نمی‌شود.</div>';
+  }
+  function renderCalendarConflicts(days){
+    const target=$('#calendarConflictSummary');if(!target)return;
+    const records=[...state.events,...state.timeBlocks],byId=new Map(records.map(item=>[item.id,item]));
+    const conflicts=Time.findConflicts(records).filter(item=>{const instant=Date.parse(item.startsAt);return instant>=days[0].getTime()-86400000&&instant<=days[6].getTime()+2*86400000;});
+    target.hidden=!conflicts.length;
+    target.innerHTML=conflicts.length?'<b>تداخل زمانی شناسایی شد</b><ul>'+conflicts.map(item=>'<li>'+escapeHTML(byId.get(item.firstId)?.title||item.firstId)+' با '+escapeHTML(byId.get(item.secondId)?.title||item.secondId)+' · '+escapeHTML(item.startsAt)+'</li>').join('')+'</ul>':'';
   }
 
   function setCalendarMode(mode) {
@@ -1493,15 +1517,16 @@
     formType = type;
     editId = id;
     modalReturnFocus = document.activeElement;
-    const list = type === 'task' ? state.tasks : type === 'project' ? state.projects : type === 'event' ? state.events : type === 'domain' ? state.domains : state.notes;
+    const list = type === 'task' ? state.tasks : type === 'project' ? state.projects : type === 'event' ? state.events : type === 'timeBlock' ? state.timeBlocks : type === 'domain' ? state.domains : state.notes;
     const object = template || (id ? list.find(item => item.id === id) : {});
     if (id && !object) { toast('مورد موردنظر پیدا نشد.', 'error'); return; }
     const isTask = type === 'task';
     const isProject = type === 'project';
     const isEvent = type === 'event';
+    const isTimeBlock = type === 'timeBlock';
     const isNote = type === 'note';
     const isDomain = type === 'domain';
-    const headings = {task:id?'ویرایش کار':'ثبت کار یا ورودی',project:id?'ویرایش پروژه':'پروژه جدید',event:id?'ویرایش رویداد':'ثبت رویداد',note:id?'ویرایش یادداشت':'یادداشت جدید',domain:id?'ویرایش حوزه':'حوزه جدید'};
+    const headings = {task:id?'ویرایش کار':'ثبت کار یا ورودی',project:id?'ویرایش پروژه':'پروژه جدید',event:id?'ویرایش رویداد':'ثبت رویداد',timeBlock:id?'ویرایش Time Block':'ثبت Time Block',note:id?'ویرایش یادداشت':'یادداشت جدید',domain:id?'ویرایش حوزه':'حوزه جدید'};
     $('#modalTitle').textContent = headings[type] || 'ثبت مورد جدید';
     let html = '';
 
@@ -1553,6 +1578,23 @@
       html += field('تکرار تا تاریخ (اختیاری)','repeatUntil',object.repeatUntil || '','date');
       html += field('لینک جلسه / منبع','url',object.url,'url',null,true);
       html += field('توضیح و جزئیات','description',object.description,'textarea',null,true);
+    } else if (isTimeBlock) {
+      const zone=object.timeZone||Data.normalizeSettings({}).timeZone;
+      let startDate=selectedDay||localISO(),startTime='09:00',endDate=selectedDay||localISO(),endTime='10:00';
+      try{if(object.startAt){const p=Time.getZonedParts(object.startAt,zone);startDate=[p.year,String(p.month).padStart(2,'0'),String(p.day).padStart(2,'0')].join('-');startTime=String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0');}if(object.endAt){const p=Time.getZonedParts(object.endAt,zone);endDate=[p.year,String(p.month).padStart(2,'0'),String(p.day).padStart(2,'0')].join('-');endTime=String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0');}}catch{}
+      html += field('عنوان Time Block','title',object.title,'text',null,true,true);
+      html += field('تاریخ شروع','date',startDate,'date',null,false,true);
+      html += field('ساعت شروع','startTime',startTime,'time',null,false,true);
+      html += field('تاریخ پایان','endDate',endDate,'date',null,false,true);
+      html += field('ساعت پایان','endTime',endTime,'time',null,false,true);
+      html += field('منطقه زمانی (IANA)','timeZone',zone,'text',null,true,true);
+      html += field('ابهام ساعت DST','dstDisambiguation',object.dstDisambiguation||'ask','select',[['ask','در صورت ابهام، ثبت را متوقف کن'],['earlier','زمان اول'],['later','زمان دوم']],true);
+      html += field('دسته زمان','category',object.category||'work','select',[['work','کار'],['study','مطالعه'],['health','سلامت'],['project','پروژه'],['personal','شخصی'],['other','سایر']]);
+      html += field('کار مرتبط','taskId',object.taskId||'','select',[['','بدون کار'],...state.tasks.map(item=>[item.id,item.title])],true);
+      html += field('پروژه مرتبط','projectId',object.projectId||'','select',[['','بدون پروژه'],...state.projects.map(item=>[item.id,item.name])],true);
+      html += field('دقیقه واقعی انجام‌شده (اختیاری)','actualMinutes',object.actualMinutesRecorded?String(object.actualMinutes):'','number');
+      html += field('یادداشت','notes',object.notes||'','textarea',null,true);
+      html += '<div class="field full"><small class="setting-hint">زمان برنامه‌ریزی‌شده با زمان واقعی یکی نیست؛ تا وقتی دقیقه واقعی را ثبت نکنی در تحلیل تخصیص زمان محاسبه نمی‌شود.</small></div>';
     } else if (isDomain) {
       html += field('نام حوزه','name',object.name,'text',null,true,true);
       html += field('شناسه حوزه مادر','taxonomyId',object.taxonomyId || (Data.DOMAIN_REGISTRY.some(item=>item.id===object.id)?object.id:''),'select',[['','حوزه سفارشی'],...Data.DOMAIN_REGISTRY.map(item=>[item.id,item.name])],true);
@@ -1575,6 +1617,7 @@
     }
 
     if (id && isEvent) html += `<div class="field full"><button type="button" class="btn danger" data-delete-event="${escapeHTML(id)}">حذف رویداد</button></div>`;
+    if (id && isTimeBlock) html += `<div class="field full"><button type="button" class="btn danger" data-delete-time-block="${escapeHTML(id)}">حذف Time Block</button></div>`;
     if (id && isTask) {
       html += `<div class="field full"><button type="button" class="btn danger" data-delete-task="${escapeHTML(id)}">حذف کار</button></div>`;
       html += '<section class="field full task-history-panel"><b>تاریخچهٔ تغییرات</b>' + taskHistoryMarkup(id) + '</section>';
@@ -1618,6 +1661,25 @@
       if (wall.status === 'ambiguous' && !['earlier','later'].includes(data.dstDisambiguation)) { toast('این ساعت دو بار رخ می‌دهد؛ زمان اول یا دوم را در گزینه مربوط انتخاب کن.', 'error'); return; }
       data.timeZone = zone;
       data.dstDisambiguation = ['earlier','later'].includes(data.dstDisambiguation) ? data.dstDisambiguation : 'ask';
+    }
+
+    if (formType === 'timeBlock') {
+      const zone=String(data.timeZone||Data.normalizeSettings({}).timeZone).trim();
+      if(!Time.validTimeZone(zone)){toast('منطقه زمانی معتبر نیست.','error');return;}
+      if(!Core.fromISO(data.date)||!Core.fromISO(data.endDate)){toast('تاریخ شروع و پایان معتبر نیست.','error');return;}
+      const policy=['earlier','later'].includes(data.dstDisambiguation)?data.dstDisambiguation:'ask';
+      const resolve=(date,time,label)=>{const wall=Time.resolveZonedDateTime(date,time,zone);if(wall.status==='nonexistent')throw new Error('ساعت '+label+' به‌دلیل تغییر ساعت فصلی وجود ندارد.');if(wall.status==='ambiguous'&&policy==='ask')throw new Error('ساعت '+label+' مبهم است؛ زمان اول یا دوم را انتخاب کن.');if(!wall.instants.length)throw new Error('زمان '+label+' قابل تبدیل نیست.');return wall.instants[policy==='later'?wall.instants.length-1:0];};
+      let startAt,endAt;try{startAt=resolve(data.date,data.startTime,'شروع');endAt=resolve(data.endDate,data.endTime,'پایان');}catch(error){toast(error.message,'error');return;}
+      const actualRaw=String(data.actualMinutes??'').trim();
+      const actualMinutesRecorded=actualRaw!=='';
+      const actualMinutes=actualMinutesRecorded?Number(actualRaw):null;
+      if(actualMinutesRecorded&&(!Number.isInteger(actualMinutes)||actualMinutes<0||actualMinutes>1440)){toast('دقیقه واقعی باید عدد صحیح بین صفر تا ۱۴۴۰ باشد.','error');return;}
+      if(data.taskId&&!state.tasks.some(item=>item.id===data.taskId)){toast('کار مرتبط دیگر وجود ندارد.','error');return;}
+      if(data.projectId&&!state.projects.some(item=>item.id===data.projectId)){toast('پروژه مرتبط دیگر وجود ندارد.','error');return;}
+      const existing=editId?state.timeBlocks.find(item=>item.id===editId):null;
+      if(editId&&!existing){toast('Time Block موردنظر پیدا نشد.','error');return;}
+      let normalized;try{normalized=Time.normalizeTimeBlock({id:existing?.id||makeId('time-block'),title:data.title,startAt,endAt,timeZone:zone,category:data.category,taskId:data.taskId,projectId:data.projectId,actualMinutesRecorded,actualMinutes,notes:data.notes,createdAt:existing?.createdAt||now,updatedAt:now});}catch(error){toast(error.message,'error');return;}
+      if(existing)Object.assign(existing,normalized);else state.timeBlocks.unshift(normalized);
     }
 
     if (formType === 'task') {
@@ -1713,15 +1775,17 @@
   }
 
   function deleteItem(type, id) {
-    const labels = {task:'کار',project:'پروژه',event:'رویداد',note:'یادداشت',domain:'حوزه'};
-    const key = {task:'tasks',project:'projects',event:'events',note:'notes',domain:'domains'}[type];
+    const labels = {task:'کار',project:'پروژه',event:'رویداد',timeBlock:'Time Block',note:'یادداشت',domain:'حوزه'};
+    const key = {task:'tasks',project:'projects',event:'events',timeBlock:'timeBlocks',note:'notes',domain:'domains'}[type];
     const target = state[key]?.find(item => item.id === id);
     if (!target) return;
     if (!confirm(`این ${labels[type]} حذف شود؟`)) return;
     if (type === 'task') {
       recordTaskHistory('deleted',target,{title:{from:target.title,to:'حذف‌شده'},lane:{from:target.lane,to:''}});
+      state.timeBlocks.forEach(block=>{if(block.taskId===id)block.taskId='';});
     }
     if (type === 'project') {
+      state.timeBlocks.forEach(block=>{if(block.projectId===id)block.projectId='';});
       for (const task of state.tasks.filter(item => item.projectId === id)) {
         const before = task.projectId;
         task.projectId = '';
@@ -1784,7 +1848,7 @@
   function handleCalendarKeyDown(event) {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     const dayColumn = event.target.closest('[data-week-date]');
-    if (!dayColumn || event.target.closest('[data-week-event],[data-edit-task]')) return;
+    if (!dayColumn || event.target.closest('[data-week-event],[data-week-time-block],[data-edit-task]')) return;
     event.preventDefault();
     selectedDay = dayColumn.dataset.weekDate;
     eventDraftTime = '09:00';
@@ -1794,6 +1858,8 @@
   function handleCalendarClick(event) {
     const eventButton = event.target.closest('[data-week-event]');
     if (eventButton) { openModal('event', eventButton.dataset.weekEvent); return; }
+    const timeBlockButton=event.target.closest('[data-week-time-block]');
+    if(timeBlockButton){openModal('timeBlock',timeBlockButton.dataset.weekTimeBlock);return;}
     const taskButton = event.target.closest('[data-edit-task]');
     if (taskButton) return; // Let the global task editor handle the click; do not open a new event.
     const dayColumn = event.target.closest('[data-week-date]');
@@ -1947,6 +2013,7 @@
     $('#saveExamNotes').addEventListener('click', () => { state.exam=state.exam||{}; state.exam.notes=$('#examNotes').value; persist(); toast('یادداشت کنکور ذخیره شد'); });
     $('#studyDate').value=localISO();
     $('#calendarAddEvent').addEventListener('click', () => openModal('event'));
+    $('#calendarAddTimeBlock').addEventListener('click', () => openModal('timeBlock'));
     $('#addDeadline').addEventListener('click', () => openModal('event'));
 
     $('#closeModal').addEventListener('click', closeModal);
@@ -2149,6 +2216,10 @@
       if (editEvent) { openModal('event',editEvent.dataset.editEvent); return; }
       const deleteEvent = event.target.closest('[data-delete-event]');
       if (deleteEvent) { deleteItem('event',deleteEvent.dataset.deleteEvent); return; }
+      const editTimeBlock = event.target.closest('[data-edit-time-block]');
+      if (editTimeBlock) { openModal('timeBlock',editTimeBlock.dataset.editTimeBlock); return; }
+      const deleteTimeBlock = event.target.closest('[data-delete-time-block]');
+      if (deleteTimeBlock) { deleteItem('timeBlock',deleteTimeBlock.dataset.deleteTimeBlock); return; }
       const editNote = event.target.closest('[data-edit-note]');
       if (editNote) { openModal('note',editNote.dataset.editNote); return; }
       const deleteNote = event.target.closest('[data-delete-note]');

@@ -67,6 +67,12 @@
     return (b-a)>0&&(b-a)% (7*86400000)===0;
   }
   function eventInterval(event,viewerTimeZone=systemTimeZone()){
+    if(event&&event.startAt&&event.endAt){
+      const start=new Date(event.startAt),end=new Date(event.endAt),zone=event.timeZone||viewerTimeZone;
+      const explicit=value=>typeof value==='string'&&/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$/.test(value);
+      if(!explicit(event.startAt)||!explicit(event.endAt)||!parseISO(event.startAt.slice(0,10))||!parseISO(event.endAt.slice(0,10))||!validTimeZone(zone)||!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start)return {status:'invalid',start:null,end:null,timeZone:zone};
+      return {status:'exact',start,end,timeZone:zone};
+    }
     const zone=event.timeZone||viewerTimeZone;
     let starts;try{starts=zonedDateTimeToInstants(event.date,event.time,zone);}catch{return {status:'invalid',start:null,end:null,timeZone:zone};}
     if(!starts.length)return {status:'nonexistent',start:null,end:null,timeZone:zone};
@@ -74,6 +80,36 @@
     const duration=Math.max(1,Math.min(1440,Number(event.duration)||60));
     const chosen=starts.length>1&&event.dstDisambiguation==='later'?starts[starts.length-1]:starts[0];
     return {status:starts.length>1?'ambiguous':'exact',start:chosen,end:new Date(chosen.getTime()+duration*60000),timeZone:zone};
+  }
+  const TIME_BLOCK_CATEGORIES=Object.freeze(['work','study','health','project','personal','other']);
+  function normalizeTimeBlock(input){
+    if(!input||typeof input!=='object')throw new TypeError('TimeBlock must be an object');
+    const id=String(input.id||'').trim(),title=String(input.title||'').trim();
+    if(!id||!title)throw new TypeError('TimeBlock requires a stable id and title');
+    const interval=eventInterval(input);
+    if(interval.status!=='exact')throw new TypeError('TimeBlock requires valid absolute start/end instants and an IANA timezone');
+    const minutes=(interval.end-interval.start)/60000;
+    if(minutes<=0||minutes>1440)throw new RangeError('TimeBlock duration must be between 1 minute and 24 hours');
+    const category=String(input.category||'other');
+    if(!TIME_BLOCK_CATEGORIES.includes(category))throw new TypeError('TimeBlock category is invalid');
+    const actualMinutesRecorded=input.actualMinutesRecorded===true;
+    if(!actualMinutesRecorded&&input.actualMinutes!==undefined&&input.actualMinutes!==null&&input.actualMinutes!=='')throw new TypeError('Unrecorded actual minutes must be empty');
+    const actualMinutes=actualMinutesRecorded?Number(input.actualMinutes):null;
+    if(actualMinutesRecorded&&(!Number.isInteger(actualMinutes)||actualMinutes<0||actualMinutes>1440))throw new RangeError('Recorded actual minutes must be an integer from 0 to 1440');
+    return {id,title,startAt:interval.start.toISOString(),endAt:interval.end.toISOString(),timeZone:interval.timeZone,category,taskId:String(input.taskId||''),projectId:String(input.projectId||''),actualMinutesRecorded,actualMinutes,notes:String(input.notes||'').slice(0,2000),createdAt:String(input.createdAt||new Date().toISOString()),updatedAt:String(input.updatedAt||new Date().toISOString())};
+  }
+  function aggregateTimeAllocation(blocks,startDate,endDate,viewerTimeZone=systemTimeZone()){
+    if(!parseISO(startDate)||!parseISO(endDate)||startDate>endDate)throw new TypeError('Valid inclusive ISO date range required');
+    const totals=new Map();
+    for(const block of Array.isArray(blocks)?blocks:[]){
+      if(block?.actualMinutesRecorded!==true||!Number.isInteger(block.actualMinutes)||block.actualMinutes<0)continue;
+      let parts;try{parts=getZonedParts(block.startAt,block.timeZone||viewerTimeZone);}catch{continue;}
+      const date=[parts.year,String(parts.month).padStart(2,'0'),String(parts.day).padStart(2,'0')].join('-');
+      if(date<startDate||date>endDate)continue;
+      const category=TIME_BLOCK_CATEGORIES.includes(block.category)?block.category:'other';
+      const current=totals.get(category)||{category,minutes:0,count:0};current.minutes+=block.actualMinutes;current.count++;totals.set(category,current);
+    }
+    return [...totals.values()].sort((a,b)=>b.minutes-a.minutes||a.category.localeCompare(b.category));
   }
   function findConflicts(events,viewerTimeZone=systemTimeZone()){
     const sorted=(Array.isArray(events)?events:[]).map(event=>({event,interval:eventInterval(event,viewerTimeZone)})).filter(x=>x.interval.start&&x.interval.end).sort((a,b)=>a.interval.start-b.interval.start);
@@ -83,5 +119,5 @@
     }
     return conflicts;
   }
-  return Object.freeze({parseISO,validTimeZone,systemTimeZone,getZonedParts,zonedDateTimeToInstants,resolveZonedDateTime,gregorianToJalali,jalaliToGregorian,addCalendarDays,occursOn,eventInterval,findConflicts});
+  return Object.freeze({parseISO,validTimeZone,systemTimeZone,getZonedParts,zonedDateTimeToInstants,resolveZonedDateTime,gregorianToJalali,jalaliToGregorian,addCalendarDays,occursOn,eventInterval,findConflicts,TIME_BLOCK_CATEGORIES,normalizeTimeBlock,aggregateTimeAllocation});
 });
