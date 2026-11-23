@@ -26,6 +26,18 @@ Status: implementation updated; final acceptance remains pending the new CI run 
 | DST-safe date arithmetic | date-only day arithmetic across DST |
 | Existing event compatibility | core normalization test for legacy/default timezone |
 | Invalid imported timezone | workspace validation test |
+| Desktop TimeBlock create/edit/delete and persistence | `tests/browser-acceptance.cjs` Phase 8 CRUD flow |
+| Monthly calendar marker and day detail | `tests/browser-acceptance.cjs` month-view assertion |
+| Mobile TimeBlock form fit | `tests/browser-acceptance.cjs` 390px touch viewport assertion |
+
+
+## Supplemental verification — 2026-11-23
+
+- Executed the repository's 8 synchronous unit-test files against the current source in a JavaScript test harness: 103/103 assertions passed. This is supplemental evidence, not a substitute for the official `node --test` run.
+- Executed the PWA static acceptance test file with a filesystem shim backed by the fetched repository files: 36/36 tests passed.
+- Parsed all 12 JavaScript files listed by the source package check plus `tests/browser-acceptance.cjs`: 13/13 syntax checks passed.
+- Added browser acceptance for TimeBlock create/edit/delete, persistence after reload, monthly marker/day details and mobile form bounds. The browser suite has not yet run in Chromium.
+- GitHub Actions run #225 failed before any job step started (`steps: []`); its job log artifact is unavailable. The run therefore provides no evidence that npm, production-artifact or Chromium tests executed. Phase 8 remains open until the official CI and browser acceptance run successfully.
 
 ## Known boundary
 
