@@ -1,0 +1,10 @@
+const test=require('node:test');const assert=require('node:assert/strict');const P=require('../project-engine.js');
+const base={id:'p1',name:'Project',status:'active',phases:[]};
+test('progress stays unknown without deliverables',()=>assert.equal(P.calculateProgress(base).value,null));
+test('progress derives only from completed deliverables',()=>{const p={...base,phases:[{id:'a',title:'A',deliverables:[{id:'d1',title:'One',status:'done'},{id:'d2',title:'Two'}]}]};assert.equal(P.calculateProgress(p).value,50);});
+test('missing and cyclic dependencies are rejected',()=>{assert.equal(P.validateProject({...base,phases:[{id:'a',title:'A',dependencies:['missing']}]}).valid,false);assert.equal(P.validateProject({...base,phases:[{id:'a',title:'A',dependencies:['b']},{id:'b',title:'B',dependencies:['a']}]}).valid,false);});
+test('dependent phase cannot activate before dependency is done',()=>{const p={...base,phases:[{id:'a',title:'A',status:'active'},{id:'b',title:'B',dependencies:['a']}]};assert.throws(()=>P.setPhaseStatus(p,'b','active'),/وابسته/);});
+test('phase cannot complete while deliverables remain open',()=>{const p={...base,phases:[{id:'a',title:'A',status:'active',deliverables:[{id:'d',title:'Output'}]}]};assert.throws(()=>P.setPhaseStatus(p,'a','done'),/خروجی/);});
+test('phase and deliverable creation preserves records',()=>{let p=P.addPhase(base,{id:'a',title:'Analysis'});p=P.addDeliverable(p,'a',{id:'d',title:'Spec'});assert.equal(p.phases[0].deliverables[0].title,'Spec');});
+test('reopening a deliverable reopens its completed phase',()=>{const p={...base,phases:[{id:'a',title:'A',status:'done',deliverables:[{id:'d',title:'Output',status:'done'}]}]};assert.equal(P.setDeliverableStatus(p,'a','d','todo').phases[0].status,'active');});
+test('dependency changes reject cycles',()=>{const p={...base,phases:[{id:'a',title:'A'},{id:'b',title:'B',dependencies:['a']}]};assert.throws(()=>P.setDependencies(p,'a',['b']),/cycle/);});
