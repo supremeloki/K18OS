@@ -279,4 +279,5 @@ test('phase documents contain the required product, design and architecture deli
   assert.ok(phase2.includes('Spacing, radius, elevation and interaction states'));
   assert.ok(phase3.includes('Settings schema v1'));
   assert.ok(phase3.includes('Data.calculateHomeMetrics'));
+  assert.ok(phase3.includes('55/55 tests'));
 });
