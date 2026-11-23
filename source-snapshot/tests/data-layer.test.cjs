@@ -4,7 +4,7 @@ const Core=require('../core.js');
 global.K18Core=Core;
 const Data=require('../data-layer.js');
 
-function defaults(){return {schemaVersion:6,tasks:[],projects:[],domains:[],events:[],reviews:[],notes:[],teams:[{id:'personal',name:'شخصی'}],taskHistory:[],exam:{subjects:[],studyLogs:[]}};}
+function defaults(){return {schemaVersion:7,tasks:[],projects:[],domains:[],events:[],timeBlocks:[],reviews:[],notes:[],teams:[{id:'personal',name:'شخصی'}],taskHistory:[],exam:{subjects:[],studyLogs:[]}};}
 function validWorkspace(){return {
   ...defaults(),
   tasks:[
@@ -31,7 +31,7 @@ test('the twelve domain definitions match the legacy taxonomy and Hub group mapp
 test('v4 migration is additive, idempotent and preserves user records',()=>{
   const raw={schemaVersion:4,tasks:[{id:'t1',title:'کار قدیمی',lane:'next'}],projects:[{id:'p1',name:'پروژه'}],domains:[{id:'career',name:'حوزه شخصی',notes:'داده کاربر'}],events:[],reviews:[],notes:[]};
   const next=Data.normalizeWorkspace(raw,defaults());
-  assert.equal(next.schemaVersion,6);assert.equal(next.tasks[0].id,'t1');assert.equal(next.projects[0].id,'p1');
+  assert.equal(next.schemaVersion,7);assert.equal(next.tasks[0].id,'t1');assert.equal(next.projects[0].id,'p1');
   assert.equal(next.projects[0].status,'idea');assert.equal(next.domains[0].notes,'داده کاربر');
   assert.equal(Data.normalizeWorkspace(next,defaults()).domains.length,1);
 });
@@ -154,7 +154,7 @@ test('workspace validator rejects malformed local preference snapshots',()=>{
 test('schema v6 adds durable task history and migrates older workspaces without inventing past events',()=>{
   const legacy={schemaVersion:5,tasks:[{id:'legacy-1',title:'کار قدیمی',lane:'next',done:false,createdAt:'2026-11-20T10:00:00.000Z'}],projects:[],domains:[],events:[],reviews:[],notes:[]};
   const migrated=Data.normalizeWorkspace(legacy,defaults());
-  assert.equal(migrated.schemaVersion,6);
+  assert.equal(migrated.schemaVersion,7);
   assert.deepEqual(migrated.taskHistory,[]);
   assert.equal(migrated.tasks[0].status,'todo');
   assert.deepEqual(migrated.tasks[0].tags,[]);
@@ -209,3 +209,7 @@ test('period completion does not double count a legacy completedAt when matching
 
 test('workspace rejects task phase links that do not belong to the linked project',()=>{const w=validWorkspace();w.projects=[{id:'p1',name:'P',status:'active',phases:[{id:'phase-1',title:'One',status:'planned',order:0,dependencies:[],deliverables:[]}]}];w.tasks=[{id:'t1',title:'Task',lane:'inbox',done:false,status:'todo',priority:'متوسط',tags:[],repeat:'none',repeatUntil:'',projectId:'p1',phaseId:'missing',area:''}];assert.equal(Data.validateWorkspace(w).valid,false);});
 test('workspace validates phase dependency cycles and invalid timelines',()=>{const w=validWorkspace();w.projects=[{id:'p1',name:'P',status:'active',phases:[{id:'a',title:'A',status:'planned',order:0,dependencies:['b'],deliverables:[]},{id:'b',title:'B',status:'planned',order:1,dependencies:['a'],deliverables:[]}]}];assert.equal(Data.validateWorkspace(w).valid,false);});
+
+test('schema v7 migrates schema-v6 workspaces with an empty TimeBlock collection and preserves user records',()=>{const legacy={schemaVersion:6,tasks:[{id:'t1',title:'Old task',lane:'next',done:false}],projects:[{id:'p1',name:'Old project'}],domains:[],events:[],reviews:[],notes:[],teams:[],taskHistory:[]};const migrated=Data.normalizeWorkspace(legacy,defaults());assert.equal(migrated.schemaVersion,7);assert.deepEqual(migrated.timeBlocks,[]);assert.equal(migrated.tasks[0].id,'t1');assert.equal(migrated.projects[0].id,'p1');});
+
+test('schema v7 validates TimeBlock interval, timezone, actual-minute provenance and task/project references',()=>{const workspace={...validWorkspace(),schemaVersion:7,timeBlocks:[{id:'tb1',title:'Deep work',startAt:'2026-11-23T09:00:00.000Z',endAt:'2026-11-23T10:00:00.000Z',timeZone:'UTC',category:'work',taskId:'t-now',projectId:'p-active',actualMinutesRecorded:true,actualMinutes:45,notes:''}]};assert.equal(Data.validateWorkspace(workspace).valid,true);workspace.timeBlocks[0].taskId='missing';assert.equal(Data.validateWorkspace(workspace).valid,false);workspace.timeBlocks[0].taskId='t-now';workspace.timeBlocks[0].endAt='2026-11-23T08:00:00.000Z';assert.equal(Data.validateWorkspace(workspace).valid,false);});

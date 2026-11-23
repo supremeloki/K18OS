@@ -1,6 +1,6 @@
 # Phase 8 — Time Engine, Calendar & Jalali Support
 
-Status: implementation prepared; acceptance is pending CI and browser verification.
+Status: implementation updated; final acceptance remains pending the new CI run and production artifact checks.
 
 ## Scope and implementation
 
@@ -30,3 +30,12 @@ Status: implementation prepared; acceptance is pending CI and browser verificati
 ## Known boundary
 
 The UI stores each event's own timezone and labels it. The calendar does not silently reinterpret historical wall times when the user's global timezone preference changes. Cross-zone conflicts use absolute instants. Native Android background alarms and guaranteed push delivery are outside this web/PWA phase.
+
+
+## TimeBlock completion update
+
+- Schema v7 adds a first-class `timeBlocks` collection with stable IDs, absolute ISO intervals, IANA timezone, category, optional task/project references and explicit actual-minute provenance.
+- Calendar UI supports create/edit/delete, weekly and monthly visibility, overlap warnings and actual-only allocation summaries.
+- Actual minutes are never inferred from planned duration. Empty actual-minute fields remain unrecorded.
+- The service worker precaches both time-engine.js and life-domain-engine.js under a new cache version; production artifact checks cover both.
+- CI acceptance must verify schema migration from v6, invalid references, DST ambiguity handling, conflict detection and offline shell assets.

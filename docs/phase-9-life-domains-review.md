@@ -1,6 +1,6 @@
 # Phase 9 — Life Domains & Review System
 
-Status: implementation prepared; acceptance is pending CI and browser verification.
+Status: implementation updated; final acceptance remains pending the new CI run and browser verification.
 
 ## Canonical taxonomy
 
@@ -38,3 +38,10 @@ Registry entries describe scope, inputs, outputs and Hub grouping. They are not 
 ## Data compatibility
 
 No workspace collection is renamed or removed. The reviews collection is extended with optional domainId, period, decision, nextAction and evidence fields; existing global review records remain readable.
+
+
+## Acceptance hardening
+
+- Canonical registry remains metadata-only; user records are explicit and custom domains remain separate.
+- Per-domain review histories require at least one real field and retain evidence/decision/next action; no score is generated.
+- CI verifies all twelve IDs, unknown state, review isolation and monthly cadence. The final phase gate remains dependent on the new CI run.
