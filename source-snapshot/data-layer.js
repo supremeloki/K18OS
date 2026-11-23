@@ -178,6 +178,10 @@
         if(key==='teams'&&!String(item.name||'').trim()) errors.push('teams['+index+'] requires a name');
       });
     }
+    if(value.__k18osLocalData!==undefined){
+      if(!isRecord(value.__k18osLocalData)) errors.push('__k18osLocalData must be an object');
+      else for(const [key,item] of Object.entries(value.__k18osLocalData)) if(typeof item!=='string') errors.push('__k18osLocalData.'+key+' must be a string');
+    }
     if(strict&&value.settings!==undefined){
       const settings=validateSettings(value.settings);
       if(!settings.valid) errors.push(...settings.errors.map(error=>'settings: '+error));

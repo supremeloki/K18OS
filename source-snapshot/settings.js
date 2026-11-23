@@ -3,6 +3,15 @@
   const $ = id => document.getElementById(id);
   const themes = ['turquoise','midnight','lime','light'];
   const settingsStore = window.K18Data.createSettingsStore({getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value),removeItem:key=>localStorage.removeItem(key)}, 'k18os.settings.v1');
+  function reloadFromStorage() {
+    let stored = 'turquoise';
+    try {
+      const raw = settingsStore.readRaw();
+      if (raw) stored = settingsStore.read().theme;
+      else stored = localStorage.getItem('k18os-theme') || 'turquoise';
+    } catch { try { stored = localStorage.getItem('k18os-theme') || 'turquoise'; } catch {} }
+    setTheme(stored);
+  }
   function setTheme(theme, announce = false) {
     if (!themes.includes(theme)) theme = 'turquoise';
     document.documentElement.dataset.theme = theme;
@@ -29,6 +38,7 @@
       else { stored=localStorage.getItem('k18os-theme') || 'turquoise'; settingsStore.write({theme:stored}); }
     } catch { try { stored=localStorage.getItem('k18os-theme') || 'turquoise'; } catch {} }
     setTheme(stored);
+    window.K18SettingsUI = { reloadFromStorage };
     $('themeSelect')?.addEventListener('change', e => setTheme(e.target.value, true));
     document.querySelectorAll('[data-theme-choice]').forEach(btn => btn.addEventListener('click', () => setTheme(btn.dataset.themeChoice, true)));
     $('enableNotifications')?.addEventListener('click', async () => {

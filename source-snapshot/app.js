@@ -254,6 +254,16 @@
     toastTimer = setTimeout(() => element.classList.remove('show'), 2600);
   }
 
+  window.addEventListener('error', event => {
+    console.error('K18OS runtime error:', String(event.message || 'unknown error'));
+    toast('خطای غیرمنتظره رخ داد؛ داده‌های ذخیره‌شده حفظ شده‌اند. صفحه را تازه‌سازی کن.', 'error');
+  });
+  window.addEventListener('unhandledrejection', event => {
+    const reason = event.reason;
+    console.error('K18OS unhandled rejection:', reason instanceof Error ? reason.message : 'non-error rejection');
+    toast('یک عملیات کامل نشد؛ داده‌های محلی حفظ شده‌اند. وضعیت اتصال یا ذخیره‌سازی را بررسی کن.', 'error');
+  });
+
   function setCloudStatus(message, detail = message) {
     const status = $('#storageStatus'), info = $('#cloudSyncDetail');
     if (status) status.textContent = message;
@@ -337,6 +347,7 @@
     try { localStore.write(state); }
     catch (error) { console.warn('K18OS: cloud data loaded but local cache failed.', error); }
     render();
+    window.K18SettingsUI?.reloadFromStorage?.();
     window.K18NotificationsUI?.reloadFromStorage?.();
     return true;
   }
@@ -1535,7 +1546,7 @@
   }
 
   function exportData() {
-    const payload = Data.createBackup(state);
+    const payload = Data.createBackup(cloudSnapshot());
     const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json;charset=utf-8'});
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
@@ -1550,7 +1561,19 @@
     try {
       const raw = Data.parseBackup(await file.text());
       if (!confirm('اطلاعات فعلی با محتوای فایل پشتیبان جایگزین شود؟')) return;
+      const importedLocalData = raw.__k18osLocalData && typeof raw.__k18osLocalData === 'object' ? raw.__k18osLocalData : null;
+      delete raw.__k18osLocalData;
       state = Data.normalizeWorkspace(raw, defaultState);
+      if (importedLocalData) {
+        for (const key of CLOUD_LOCAL_KEYS) {
+          try {
+            if (Object.prototype.hasOwnProperty.call(importedLocalData, key)) localStorage.setItem(key, importedLocalData[key]);
+            else localStorage.removeItem(key);
+          } catch {}
+        }
+        window.K18SettingsUI?.reloadFromStorage?.();
+        window.K18NotificationsUI?.reloadFromStorage?.();
+      }
       visibleTeams = new Set(state.teams.map(team => team.id));
       persist(); navigate('home'); toast('پشتیبان بازیابی شد');
     } catch (error) {
@@ -1566,6 +1589,9 @@
     try {
       localStore.clear();
       LEGACY_KEYS.forEach(key => localStorage.removeItem(key));
+      CLOUD_LOCAL_KEYS.forEach(key => localStorage.removeItem(key));
+      window.K18SettingsUI?.reloadFromStorage?.();
+      window.K18NotificationsUI?.reloadFromStorage?.();
     } catch (error) { console.warn(error); }
     state = safeClone(defaultState);
     visibleTeams = new Set(state.teams.map(team => team.id));
