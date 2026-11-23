@@ -345,6 +345,15 @@ test('local and cloud deletion tombstones are applied consistently during worksp
   assert.equal(withTaskHistory.tasks.some(item=>item.id==='t-now'),false);
 });
 
+test('malformed deletion tombstones without a valid timestamp never delete user records',()=>{
+  const workspace=validWorkspace();
+  const result=Data.applyDeletionTombstones(workspace,[
+    {id:'tasks:t-now',collection:'tasks',recordId:'t-now'},
+    {id:'tasks:t-next',collection:'tasks',recordId:'t-next',deletedAt:'not-a-date'}
+  ]);
+  assert.equal(result.tasks.length,workspace.tasks.length);
+});
+
 test('backup export refuses a payload larger than the import safety limit',()=>{
   const workspace={...validWorkspace(),__k18osLocalData:{'k18os.settings.v1':'x'.repeat(Data.MAX_BACKUP_BYTES)}};
   assert.throws(()=>Data.createBackup(workspace,'2026-11-24T00:00:00.000Z'),/5 MiB/);
