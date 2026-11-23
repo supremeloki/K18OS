@@ -288,6 +288,15 @@ test('multi-device workspace merge preserves task history from both devices and 
   assert.equal(merged.updatedAt,'2026-11-24T13:00:00.000Z');
 });
 
+test('multi-device merge honors task deletion tombstones and does not resurrect stale tasks',()=>{
+  const deleted={id:'h-delete',taskId:'t-now',title:'کار جاری',action:'deleted',date:'2026-11-24',at:'2026-11-24T12:00:00.000Z',changes:{title:{from:'کار جاری',to:'حذف‌شده'}}};
+  const local={...validWorkspace(),updatedAt:'2026-11-24T12:05:00.000Z',tasks:validWorkspace().tasks.filter(item=>item.id!=='t-now'),taskHistory:[deleted]};
+  const remote={...validWorkspace(),updatedAt:'2026-11-24T11:55:00.000Z',taskHistory:[]};
+  const merged=Data.mergeWorkspaceStates(local,remote,'2026-11-24T12:10:00.000Z');
+  assert.equal(merged.tasks.some(item=>item.id==='t-now'),false);
+  assert.ok(merged.taskHistory.some(item=>item.id==='h-delete'&&item.action==='deleted'));
+});
+
 test('backup export refuses a payload larger than the import safety limit',()=>{
   const workspace={...validWorkspace(),__k18osLocalData:{'k18os.settings.v1':'x'.repeat(Data.MAX_BACKUP_BYTES)}};
   assert.throws(()=>Data.createBackup(workspace,'2026-11-24T00:00:00.000Z'),/5 MiB/);
