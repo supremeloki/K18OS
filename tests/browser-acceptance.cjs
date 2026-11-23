@@ -82,6 +82,7 @@ async function checkNoHorizontalOverflow(page, label) {
     // Record a typed, dated DomainEntry and verify it survives reload.
     const domainEntryDate = await desktop.evaluate(() => { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); });
     await desktop.locator('#domainEntryRecordedAt').fill(domainEntryDate);
+    await desktop.locator('#domainEntrySourceType').selectOption('objective_metric');
     await desktop.locator('#domainEntryValueType').selectOption('number');
     await desktop.locator('#domainEntryValue').fill('87.2');
     await desktop.locator('#domainEntryUnit').fill('kg');
