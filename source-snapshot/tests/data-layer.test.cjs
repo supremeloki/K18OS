@@ -4,7 +4,7 @@ const Core=require('../core.js');
 global.K18Core=Core;
 const Data=require('../data-layer.js');
 
-function defaults(){return {schemaVersion:7,tasks:[],projects:[],domains:[],events:[],timeBlocks:[],reviews:[],notes:[],teams:[{id:'personal',name:'شخصی'}],taskHistory:[],exam:{subjects:[],studyLogs:[]}};}
+function defaults(){return {schemaVersion:8,tasks:[],projects:[],domains:[],domainEntries:[],events:[],timeBlocks:[],reviews:[],notes:[],teams:[{id:'personal',name:'شخصی'}],taskHistory:[],exam:{subjects:[],studyLogs:[]}};}
 function validWorkspace(){return {
   ...defaults(),
   tasks:[
@@ -210,13 +210,35 @@ test('period completion does not double count a legacy completedAt when matching
 test('workspace rejects task phase links that do not belong to the linked project',()=>{const w=validWorkspace();w.projects=[{id:'p1',name:'P',status:'active',phases:[{id:'phase-1',title:'One',status:'planned',order:0,dependencies:[],deliverables:[]}]}];w.tasks=[{id:'t1',title:'Task',lane:'inbox',done:false,status:'todo',priority:'متوسط',tags:[],repeat:'none',repeatUntil:'',projectId:'p1',phaseId:'missing',area:''}];assert.equal(Data.validateWorkspace(w).valid,false);});
 test('workspace validates phase dependency cycles and invalid timelines',()=>{const w=validWorkspace();w.projects=[{id:'p1',name:'P',status:'active',phases:[{id:'a',title:'A',status:'planned',order:0,dependencies:['b'],deliverables:[]},{id:'b',title:'B',status:'planned',order:1,dependencies:['a'],deliverables:[]}]}];assert.equal(Data.validateWorkspace(w).valid,false);});
 
-test('schema v7 migrates schema-v6 workspaces with an empty TimeBlock collection and preserves user records',()=>{const legacy={schemaVersion:6,tasks:[{id:'t1',title:'Old task',lane:'next',done:false}],projects:[{id:'p1',name:'Old project'}],domains:[],events:[],reviews:[],notes:[],teams:[],taskHistory:[]};const migrated=Data.normalizeWorkspace(legacy,defaults());assert.equal(migrated.schemaVersion,7);assert.deepEqual(migrated.timeBlocks,[]);assert.equal(migrated.tasks[0].id,'t1');assert.equal(migrated.projects[0].id,'p1');});
+test('schema v8 migrates schema-v6 workspaces with empty TimeBlock and DomainEntry collections and preserves user records',()=>{const legacy={schemaVersion:6,tasks:[{id:'t1',title:'Old task',lane:'next',done:false}],projects:[{id:'p1',name:'Old project'}],domains:[],events:[],reviews:[],notes:[],teams:[],taskHistory:[]};const migrated=Data.normalizeWorkspace(legacy,defaults());assert.equal(migrated.schemaVersion,8);assert.deepEqual(migrated.timeBlocks,[]);assert.deepEqual(migrated.domainEntries,[]);assert.equal(migrated.tasks[0].id,'t1');assert.equal(migrated.projects[0].id,'p1');});
 
-test('schema v7 validates TimeBlock interval, timezone, actual-minute provenance and task/project references',()=>{const workspace={...validWorkspace(),schemaVersion:7,timeBlocks:[{id:'tb1',title:'Deep work',startAt:'2026-11-23T09:00:00.000Z',endAt:'2026-11-23T10:00:00.000Z',timeZone:'UTC',category:'work',taskId:'t-now',projectId:'p-active',actualMinutesRecorded:true,actualMinutes:45,notes:'',createdAt:'2026-11-23T10:00:00.000Z',updatedAt:'2026-11-23T10:00:00.000Z'}]};assert.equal(Data.validateWorkspace(workspace).valid,true);workspace.timeBlocks[0].taskId='missing';assert.equal(Data.validateWorkspace(workspace).valid,false);workspace.timeBlocks[0].taskId='t-now';workspace.timeBlocks[0].projectId='missing';assert.equal(Data.validateWorkspace(workspace).valid,false);workspace.timeBlocks[0].projectId='p-active';workspace.timeBlocks[0].endAt='2026-11-23T08:00:00.000Z';assert.equal(Data.validateWorkspace(workspace).valid,false);});
+test('schema v8 validates TimeBlock interval, timezone, actual-minute provenance and task/project references',()=>{const workspace={...validWorkspace(),schemaVersion:8,timeBlocks:[{id:'tb1',title:'Deep work',startAt:'2026-11-23T09:00:00.000Z',endAt:'2026-11-23T10:00:00.000Z',timeZone:'UTC',category:'work',taskId:'t-now',projectId:'p-active',actualMinutesRecorded:true,actualMinutes:45,notes:'',createdAt:'2026-11-23T10:00:00.000Z',updatedAt:'2026-11-23T10:00:00.000Z'}]};assert.equal(Data.validateWorkspace(workspace).valid,true);workspace.timeBlocks[0].taskId='missing';assert.equal(Data.validateWorkspace(workspace).valid,false);workspace.timeBlocks[0].taskId='t-now';workspace.timeBlocks[0].projectId='missing';assert.equal(Data.validateWorkspace(workspace).valid,false);workspace.timeBlocks[0].projectId='p-active';workspace.timeBlocks[0].endAt='2026-11-23T08:00:00.000Z';assert.equal(Data.validateWorkspace(workspace).valid,false);});
 
 test('domain reviews reject orphan references and duplicate period/date records',()=>{const base=validWorkspace();base.reviews=[{id:'dr1',domainId:'career',period:'weekly',date:'2026-11-23',wins:'واقعیت ثبت‌شده',createdAt:'2026-11-23T10:00:00.000Z'}];assert.equal(Data.validateWorkspace(base).valid,true);base.reviews.push({id:'dr2',domainId:'career',period:'weekly',date:'2026-11-23',decision:'تصمیم',createdAt:'2026-11-23T11:00:00.000Z'});assert.equal(Data.validateWorkspace(base).valid,false);base.reviews.pop();base.reviews[0].domainId='unknown';assert.equal(Data.validateWorkspace(base).valid,false);});
 
-test('schema v7 rejects missing collection arrays instead of silently normalizing them',()=>{const raw=validWorkspace();delete raw.reviews;assert.throws(()=>Data.normalizeWorkspace(raw,defaults()),/reviews/);});
+test('schema v8 rejects missing collection arrays instead of silently normalizing them',()=>{const raw=validWorkspace();delete raw.reviews;assert.throws(()=>Data.normalizeWorkspace(raw,defaults()),/reviews/);});
+test('schema v7 upgrades additively to v8 with an empty DomainEntry collection',()=>{
+  const legacy={...defaults(),schemaVersion:7};
+  delete legacy.domainEntries;
+  const migrated=Data.normalizeWorkspace(legacy,defaults());
+  assert.equal(migrated.schemaVersion,8);
+  assert.deepEqual(migrated.domainEntries,[]);
+  assert.equal(migrated.domains[0]?.id,'career');
+});
+test('DomainEntry validation enforces domain references, typed values, units and timestamps',()=>{
+  const entry={id:'de1',domainId:'career',recordedAt:'2026-11-23',valueType:'number',value:'87.2',unit:'kg',note:'اندازه‌گیری ثبت‌شده',evidenceUri:'',createdAt:'2026-11-23T10:00:00Z'};
+  const valid={...defaults(),domains:[{id:'career',name:'مسیر حرفه‌ای'}],domainEntries:[entry]};
+  assert.equal(Data.validateWorkspace(valid).valid,true);
+  const orphan={...defaults(),domainEntries:[entry]};
+  assert.ok(Data.validateWorkspace(orphan).errors.some(error=>error.includes('domainEntries[0].domainId')));
+  const missingUnit={...valid,domainEntries:[{...entry,unit:''}]};
+  assert.ok(Data.validateWorkspace(missingUnit).errors.some(error=>error.includes('.unit is required')));
+  const invalidDate={...valid,domainEntries:[{...entry,recordedAt:'2026-02-30'}]};
+  assert.ok(Data.validateWorkspace(invalidDate).errors.some(error=>error.includes('.recordedAt')));
+  const invalidType={...valid,domainEntries:[{...entry,valueType:'score'}]};
+  assert.ok(Data.validateWorkspace(invalidType).errors.some(error=>error.includes('.valueType is invalid')));
+});
+
 
 test('domain review references require an explicitly created domain record',()=>{
   const review={id:'dr1',domainId:'career',period:'weekly',date:'2026-11-23',createdAt:'2026-11-23T10:00:00Z',wins:'خروجی واقعی'};
