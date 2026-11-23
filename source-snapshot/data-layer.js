@@ -548,7 +548,7 @@
 
   return Object.freeze({
     CURRENT_SCHEMA_VERSION,SETTINGS_SCHEMA_VERSION,MAX_BACKUP_BYTES,DOMAIN_REGISTRY,DOMAIN_ENTRY_TYPES,DOMAIN_ENTRY_SOURCES,KPI_DEFINITIONS,DEFAULT_SETTINGS,
-    validateWorkspace,normalizeWorkspace,calculateHomeMetrics,createBackup,parseBackup,createLocalStore,
+    validateWorkspace,normalizeWorkspace,calculateHomeMetrics,mergeRecords,mergeWorkspaceStates,createBackup,parseBackup,createLocalStore,
     normalizeSettings,validateSettings,createSettingsStore
   });
 });
