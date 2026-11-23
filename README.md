@@ -1,6 +1,6 @@
 # K18OS — Personal Operating System
 
-**Release:** 5.7.1 · Persian RTL · Mobile-first · Installable PWA
+**Release:** 6.0.0 · Persian RTL · Mobile-first · Installable PWA
 
 K18OS is a local-first personal operating system with private cross-device cloud sync for daily execution, study, projects and life tracking.
 
