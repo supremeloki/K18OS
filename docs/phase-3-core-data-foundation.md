@@ -1,6 +1,6 @@
 # K18OS — Phase 3: Core Architecture & Data Foundation
 
-Status: implementation and automated verification completed; GitHub Actions run 124 passed on code commit 92971e8f441a95182cbbcf7282a4ad51b67b4a81. Follow-up schema and calculation hardening is included in this PR and must pass the latest CI run before merge.
+Status: implementation and automated verification completed. GitHub Actions run 129 passed on runtime commit 1f2519f496f8b6f14ddddf39684ff9809cf7bfd0: 54 tests passed, 0 failed, including production build/artifact assertions. This phase is complete at the code/CI gate; Vercel Preview authorization and production release remain separate.
 
 ## Existing architecture retained
 
@@ -76,6 +76,6 @@ The test suite covers twelve-domain registry/group mapping, no-seed guarantee, v
 - [x] Home calculation logic is separated from UI rendering.
 - [x] Storage/cloud error behavior and shared empty states are defined.
 - [x] Unit tests cover models, calculations, migration and persistence.
-- [x] Full production build/test verification passes on the latest PR commit.
+- [x] Full production build/test verification passed on runtime commit 1f2519f496f8b6f14ddddf39684ff9809cf7bfd0 (run 129; 54/54 tests).
 
 Production Vercel deployment, live cloud API health, browser E2E and Android device acceptance remain separate release gates.

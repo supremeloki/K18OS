@@ -27,6 +27,31 @@ Primary persona: one owner using the same workspace on Android and desktop, Pers
 4. **Weekly review:** Hub → Reviews/Notes → compare planned work with completed records → record decisions and unresolved risks → convert each accepted decision into a task with an owner/date.
 5. **Recovery:** Settings → export JSON → keep the file outside browser storage → choose import → validate app/schema/collections/IDs/size → confirm replacement → normalize/migrate → persist locally → verify records after reload. Invalid input must leave the current workspace untouched.
 
+## Product-level Data Dictionary
+
+| Entity | Required fields | Optional fields | Owner / source |
+|---|---|---|---|
+| Task | id, title, lane, done | completedAt, previousLane, due, time, priority, area, projectId, url, timestamps | Execution; local workspace |
+| Project | id, name, status | kind, area, desc, stack, next, repository/demo URLs, deliverables, phases | Projects; local workspace |
+| Phase | id, title, status, order | startDate, endDate, dependencies, deliverables | nested under Project; no inferred progress |
+| Event / TimeBlock | id, title, date, time, duration, teamId | repeat, repeatUntil, taskId, projectId | Calendar/Time; local date and time |
+| Domain Entry | id, name | desc, scope, status, priority, notes, taxonomy id | Domains; user-entered record only |
+| Settings | schemaVersion, theme, notifications | categories, priorities, check-in time, weekly review day, quiet hours, channels | Settings; separate versioned local document |
+
+Unknown optional fields remain absent/Unknown; the app must not manufacture values. Browser permission is browser-owned and is not equivalent to the app's browser-notification channel preference.
+
+## Capability input/output/error contracts
+
+| Capability | Input | Output | Failure behavior | Acceptance |
+|---|---|---|---|---|
+| Execution | task title, lane, optional area/due/time/priority | persisted task and queue position | reject or explain cap/validation error; preserve record | NOW<=3, NEXT<=5; completion timestamp recorded |
+| Projects | name, status, area, next action and optional deliverables | project record and linked next action | invalid status/required field reported; no fake progress | project appears in correct status and can be reopened |
+| Calendar | local date, time, duration, recurrence, team | event/time block and agenda slot | invalid date/time/repeat rejected or normalized visibly | reload preserves date; overlap is visible, not dropped |
+| Domains | selected taxonomy/custom domain and user-entered fields | domain record and priority view | missing data remains Unknown; no fabricated score | record appears only after user saves it |
+| Notifications | source event/task, category, preference and browser permission | deduplicated in-app notification; optional browser notification | denied permission disables browser channel without disabling local records | dedupe and quiet-hours behavior covered by tests |
+| Reviews/Notes | text, date, decision and follow-up | saved review/note and actionable tasks | invalid/empty submission is explained; draft is not reported saved | record remains after reload |
+| Settings/Data | theme/preferences or backup file | versioned preference or validated restore | unsupported schema, blocked storage or invalid file fails safely | no mutation before validation/confirmation; restart preserves data |
+
 ## Five-destination navigation contract
 
 The mobile bottom navigation has exactly five destinations, in order:
