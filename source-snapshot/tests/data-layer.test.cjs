@@ -39,7 +39,7 @@ test('v4 migration is additive, idempotent and preserves user records',()=>{
 test('project phases are normalized with explicit status, order and dependency arrays',()=>{
   const raw={...defaults(),projects:[{id:'p1',name:'پروژه',status:'active',phases:[{id:'ph1',title:'فاز اول'}]}]};
   const normalized=Data.normalizeWorkspace(raw,defaults());
-  assert.deepEqual(normalized.projects[0].phases[0],{id:'ph1',title:'فاز اول',status:'planned',order:0,dependencies:[],deliverables:[]});
+  assert.deepEqual(normalized.projects[0].phases[0],{id:'ph1',title:'فاز اول',status:'planned',order:0,dependencies:[],deliverables:[],startDate:'',endDate:'',blocker:'',risk:'',decision:'',scopeChange:''});
 });
 
 test('future workspace and settings schema versions are rejected',()=>{
