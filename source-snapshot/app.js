@@ -386,8 +386,12 @@
     state = Data.normalizeWorkspace(incoming, defaultState);
     selectedDomain = state.domains[0]?.id || '';
     visibleTeams = new Set(state.teams.map(team => team.id));
-    try { localStore.write(state); }
-    catch (error) { console.warn('K18OS: cloud data loaded but local cache failed.', error); }
+    if (!storageRecoveryBlocked) {
+      try { localStore.write(state); }
+      catch (error) { console.warn('K18OS: cloud data loaded but local cache failed.', error); }
+    } else {
+      console.warn('K18OS: cloud state is available, but damaged local source remains untouched until recovery.');
+    }
     render();
     window.K18SettingsUI?.reloadFromStorage?.();
     window.K18NotificationsUI?.reloadFromStorage?.();
