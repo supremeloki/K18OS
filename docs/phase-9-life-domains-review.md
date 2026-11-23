@@ -98,3 +98,24 @@ No existing workspace collection is renamed or removed. The reviews collection i
 - The workflow runner was restored to `ubuntu-latest` after the `ubuntu-slim` fallback also failed before runner allocation.
 - The GitHub Actions permissions/billing controls could not be inspected through the connected GitHub integration. No cause is asserted without evidence.
 - Phase 9 remains **BLOCKED**. Do not merge or mark DONE until the repository's Actions runner allocation is restored, the workflow executes all steps successfully on the current SHA, and desktop/mobile browser acceptance passes.
+
+
+## Blocker diagnosis — 2026-11-23
+
+### GitHub Actions runner allocation
+
+- The current verification job on commit `e64580a1647c19839f8bd391b7000fff3c1b9811` (run [#231](https://github.com/supremeloki/K18OS/actions/runs/45223148813), job `137862477985`) completed as failure with `runner_id: 0`, empty runner name, and `steps: []`. Fetching job logs returned `BlobNotFound`; the steps endpoint independently confirms an empty list.
+- Reproduced on both `ubuntu-latest` and a temporary `ubuntu-slim` runner label. The temporary label change was reverted; the workflow remains on `ubuntu-latest`.
+- This confirms the job is rejected before any workflow step executes. It does not identify whether the cause is billing/spending limits, repository Actions policy, an account-level restriction, or a GitHub runner orchestration fault. The GitHub connector cannot read the required billing and Actions settings. Do not alter repository visibility or disable security controls as a workaround.
+- Required account-side diagnosis: check GitHub **Settings → Billing and licensing → Budgets and alerts / Actions usage** and **Repository Settings → Actions → General**. If budgets/payment and policy are clear, contact GitHub Support with run IDs `45222415294`, `45223042586`, `45223148813` and job IDs `137860146163`, `137862109313`, `137862477985`.
+
+### Vercel private-repository author verification
+
+- The Vercel project `k18os` is owned by Hobby team `loki ai team` and is linked to private repository `supremeloki/K18OS`. The team has one confirmed owner.
+- The Vercel GitHub namespace lookup returned an empty list for the authenticated Vercel account. The latest deployment is `BLOCKED` and its troubleshooting link is the Vercel team-configuration guide. The current GitHub commit identity is `M.K. XVIII <kooroushmasoumi@gmail.com>`.
+- Vercel's Hobby/private-repository rules require the commit author to resolve to the Hobby team owner through the Git provider login connection. The available Vercel integration cannot modify Account Settings → Login Connections.
+- Required account-side fix: connect the GitHub account `supremeloki` to the Vercel account under [Vercel Account Settings → Login Connections](https://vercel.com/account/settings/authentication). After the connection is confirmed, push a fresh commit to trigger a new Preview check. Do not make the private repository public or upgrade the plan as a workaround without an explicit decision.
+
+### Current gate
+
+Phase 9 stays **BLOCKED** until (1) GitHub assigns a runner and the full CI + Chromium desktop/mobile tests pass on the current head, and (2) the Vercel author check is resolved or explicitly classified as non-required for the phase acceptance. No merge or DONE status is authorized by these checks alone.
