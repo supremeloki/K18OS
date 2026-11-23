@@ -59,7 +59,7 @@
   const defaultState = {
     schemaVersion: Data.CURRENT_SCHEMA_VERSION,
     tasks: [], projects: projectSeed.map(x => ({...x})), domains: domainsSeed.map(x => ({...x})),
-    events: [], timeBlocks: [], reviews: [], notes: [], taskHistory: [], exam: {target:'',track:'',date:'',rank:'',notes:'',subjects:[],studyLogs:[]}, teams: DEFAULT_TEAMS.map(x => ({...x})),
+    events: [], timeBlocks: [], reviews: [], domainEntries: [], notes: [], taskHistory: [], exam: {target:'',track:'',date:'',rank:'',notes:'',subjects:[],studyLogs:[]}, teams: DEFAULT_TEAMS.map(x => ({...x})),
     createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
   };
 
@@ -329,7 +329,7 @@
 
   function hasUserData(value) {
     return Object.keys(value?.__k18osLocalData || {}).length > 0 ||
-      ['tasks','projects','domains','events','reviews','notes'].some(key => Array.isArray(value?.[key]) && value[key].length > 0) ||
+      ['tasks','projects','domains','domainEntries','events','reviews','notes'].some(key => Array.isArray(value?.[key]) && value[key].length > 0) ||
       Boolean(value?.exam?.target || value?.exam?.date || value?.exam?.subjects?.length || value?.exam?.studyLogs?.length);
   }
 
@@ -345,7 +345,7 @@
     const preferred = localIsNewer ? local : remote;
     const secondary = localIsNewer ? remote : local;
     const merged = { ...secondary, ...preferred };
-    for (const key of ['tasks','projects','domains','events','reviews','notes','teams']) {
+    for (const key of ['tasks','projects','domains','domainEntries','events','reviews','notes','teams']) {
       merged[key] = mergeRecords(preferred[key] || [], secondary[key] || []);
     }
     merged.exam = { ...(secondary.exam || {}), ...(preferred.exam || {}) };
