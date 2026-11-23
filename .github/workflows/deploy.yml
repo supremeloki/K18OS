@@ -10,7 +10,7 @@ on:
 jobs:
   verify:
     name: Verify canonical source and interactions
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
