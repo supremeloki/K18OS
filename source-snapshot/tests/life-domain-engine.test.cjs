@@ -35,3 +35,15 @@ test('history uses creation timestamp to order different cadence reviews on the 
   ],'career');
   assert.equal(rows[0].period,'monthly');
 });
+
+test('domain entry history is isolated and ordered by recorded date then creation time',()=>{
+  const entries=[
+    {domainId:'career',recordedAt:'2026-11-20',createdAt:'2026-11-20T09:00:00Z',value:'A'},
+    {domainId:'health',recordedAt:'2026-11-23',createdAt:'2026-11-23T10:00:00Z',value:'B'},
+    {domainId:'career',recordedAt:'2026-11-23',createdAt:'2026-11-23T09:00:00Z',value:'C'},
+    {domainId:'career',recordedAt:'2026-11-23',createdAt:'2026-11-23T11:00:00Z',value:'D'}
+  ];
+  assert.equal(Domains.getLatestDomainEntry(entries,'career').value,'D');
+  assert.deepEqual(Domains.getDomainEntryHistory(entries,'career').map(item=>item.value),['D','C','A']);
+  assert.equal(Domains.getLatestDomainEntry(entries,'missing'),null);
+});
