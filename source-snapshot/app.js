@@ -333,45 +333,6 @@
       Boolean(value?.exam?.target || value?.exam?.date || value?.exam?.subjects?.length || value?.exam?.studyLogs?.length);
   }
 
-  function mergeRecords(preferred = [], secondary = [], keyField = 'id') {
-    const merged = new Map();
-    for (const item of secondary) merged.set(item?.[keyField] || JSON.stringify(item), item);
-    for (const item of preferred) merged.set(item?.[keyField] || JSON.stringify(item), item);
-    return [...merged.values()];
-  }
-
-  function mergeWorkspaceStates(local, remote) {
-    const localIsNewer = Date.parse(local?.updatedAt || 0) >= Date.parse(remote?.updatedAt || 0);
-    const preferred = localIsNewer ? local : remote;
-    const secondary = localIsNewer ? remote : local;
-    const merged = { ...secondary, ...preferred };
-    for (const key of ['tasks','projects','domains','domainEntries','events','reviews','notes','teams']) {
-      merged[key] = mergeRecords(preferred[key] || [], secondary[key] || []);
-    }
-    merged.exam = { ...(secondary.exam || {}), ...(preferred.exam || {}) };
-    for (const key of ['target','track','date','rank','notes']) {
-      if (!merged.exam[key] && secondary.exam?.[key]) merged.exam[key] = secondary.exam[key];
-    }
-    merged.exam.subjects = mergeRecords(preferred.exam?.subjects || [], secondary.exam?.subjects || []);
-    merged.exam.studyLogs = mergeRecords(preferred.exam?.studyLogs || [], secondary.exam?.studyLogs || []);
-    const preferredLocal = preferred.__k18osLocalData || {};
-    const secondaryLocal = secondary.__k18osLocalData || {};
-    merged.__k18osLocalData = { ...secondaryLocal, ...preferredLocal };
-    const localThemeTime = Date.parse(local.__k18osLocalData?.['k18os-theme-updated'] || 0);
-    const remoteThemeTime = Date.parse(remote.__k18osLocalData?.['k18os-theme-updated'] || 0);
-    if (remoteThemeTime > localThemeTime && remote.__k18osLocalData?.['k18os-theme']) {
-      merged.__k18osLocalData['k18os-theme'] = remote.__k18osLocalData['k18os-theme'];
-      merged.__k18osLocalData['k18os-theme-updated'] = remote.__k18osLocalData['k18os-theme-updated'];
-    }
-    for (const [key, field] of [['k18os.notifications.v1','id'],['k18os.daily-checkins.v1','date']]) {
-      try {
-        const a = JSON.parse(preferredLocal[key] || '[]'), b = JSON.parse(secondaryLocal[key] || '[]');
-        merged.__k18osLocalData[key] = JSON.stringify(mergeRecords(a, b, field));
-      } catch {}
-    }
-    merged.updatedAt = new Date().toISOString();
-    return merged;
-  }
 
   const CLOUD_LOCAL_KEYS = ['k18os.notifications.v1','k18os.notification-preferences.v1','k18os.daily-checkins.v1','k18os-theme','k18os-theme-updated','k18os.settings.v1'];
 
@@ -465,7 +426,7 @@
         setCloudStatus('همگام‌سازی فعال', 'آخرین اطلاعات مشترک از فضای ابری دریافت شد.');
         cloudReady = true;
       } else {
-        const merged = mergeWorkspaceStates(localSnapshot, remote.state);
+        const merged = Data.mergeWorkspaceStates(localSnapshot, remote.state);
         applyCloudState(merged);
         cloudReady = true;
         await writeCloudState(cloudSnapshot(), cloudEtag);
@@ -1994,19 +1955,25 @@
   }
 
   function exportData() {
-    const payload = Data.createBackup(cloudSnapshot());
-    const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json;charset=utf-8'});
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url; anchor.download = `K18OS-backup-${localISO()}.json`;
-    document.body.appendChild(anchor); anchor.click(); anchor.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-    toast('فایل پشتیبان آماده شد');
+    try {
+      const payload = Data.createBackup(cloudSnapshot());
+      const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url; anchor.download = `K18OS-backup-${localISO()}.json`;
+      document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      toast('فایل پشتیبان آماده شد');
+    } catch (error) {
+      console.error('K18OS: backup export failed.', error);
+      toast(error?.message || 'ساخت فایل پشتیبان ناموفق بود.', 'error');
+    }
   }
 
   async function importData(file) {
     if (!file) return;
     try {
+      if (Number(file.size) > Data.MAX_BACKUP_BYTES) throw new Error('Backup file exceeds the 5 MiB safety limit');
       const raw = Data.parseBackup(await file.text());
       if (!confirm('اطلاعات فعلی با محتوای فایل پشتیبان جایگزین شود؟')) return;
       const importedLocalData = raw.__k18osLocalData && typeof raw.__k18osLocalData === 'object' ? raw.__k18osLocalData : null;
