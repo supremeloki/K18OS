@@ -353,7 +353,7 @@
 
   function hasUserData(value) {
     return Object.keys(value?.__k18osLocalData || {}).length > 0 ||
-      ['tasks','projects','domains','domainEntries','events','reviews','notes'].some(key => Array.isArray(value?.[key]) && value[key].length > 0) ||
+      ['tasks','projects','domains','domainEntries','events','timeBlocks','reviews','notes','taskHistory'].some(key => Array.isArray(value?.[key]) && value[key].length > 0) ||
       Boolean(value?.exam?.target || value?.exam?.date || value?.exam?.subjects?.length || value?.exam?.studyLogs?.length);
   }
 
