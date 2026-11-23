@@ -279,6 +279,7 @@ test('phase documents contain the required product, design and architecture deli
   assert.ok(phase2.includes('Spacing, radius, elevation and interaction states'));
   assert.ok(phase2.includes('Alert/attention surface'));
   assert.ok(phase2.includes('inline SVG symbol sprite'));
+  assert.ok(phase2.includes('182-day task/study activity map'));
   assert.ok(phase3.includes('Settings schema v1'));
   assert.ok(phase3.includes('Data.calculateHomeMetrics'));
   assert.ok(phase3.includes('55/55 tests'));
