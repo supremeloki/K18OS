@@ -115,11 +115,11 @@
     const lane = done ? 'done' : requestedLane;
     const statuses = ['todo', 'in_progress', 'blocked', 'done'];
     const status = done ? 'done' : statuses.includes(source.status) ? source.status : 'todo';
-    const tagsSource = Array.isArray(source.tags) ? source.tags : String(source.tags || '').split(/[,،;|\\n]+/);
+    const tagsSource = Array.isArray(source.tags) ? source.tags : String(source.tags || '').split(/[,،;|\n]+/);
     const tags = [];
     const seenTags = new Set();
     for (const value of tagsSource) {
-      const tag = String(value || '').trim().replace(/\\s+/g, ' ').slice(0, 40);
+      const tag = String(value || '').trim().replace(/\s+/g, ' ').slice(0, 40);
       const key = tag.toLocaleLowerCase('fa');
       if (!tag || seenTags.has(key) || tags.length >= 12) continue;
       seenTags.add(key); tags.push(tag);
@@ -134,7 +134,7 @@
       status,
       priority: ['بالا', 'متوسط', 'پایین'].includes(source.priority) ? source.priority : 'متوسط',
       due: fromISO(source.due) ? source.due : '',
-      time: /^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(source.time || '')) ? source.time : '',
+      time: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(source.time || '')) ? source.time : '',
       area: String(source.area || ''),
       projectId: String(source.projectId || ''),
       tags,
