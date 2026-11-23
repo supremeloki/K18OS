@@ -266,6 +266,12 @@ test('versioned data layer is loaded and shipped in the PWA shell', () => {
   assert.ok(execution.includes('nextOccurrenceDate'));
 });
 
+test('startup applies local deletion tombstones before rendering stale local records', () => {
+  assert.match(app, /Data\.applyDeletionTombstones\(result, tombstones\)/);
+  assert.match(read('data-layer.js'), /function applyDeletionTombstones\(workspace, tombstones = \[\]\)/);
+  assert.match(read('data-layer.js'), /applyDeletionTombstones,mergeWorkspaceStates/);
+});
+
 test('all deletable entity types persist and synchronize generic deletion tombstones', () => {
   assert.match(app, /function recordDeletionTombstone\(collection, record\)/);
   assert.match(app, /recordDeletionTombstone\(key,target\)/);
