@@ -81,6 +81,14 @@
  <div class="content">
  <section class="view active" id="view-home">
   <div class="heading"><div><div class="date-line" id="todayDate"></div><div class="eyebrow">مرکز فرماندهی / شخصی</div><h1>مرکز فرماندهی</h1><p>تصویر واقعی از وضعیتت؛ بعد تصمیم، بعد اجرا.</p></div><button type="button" class="btn primary" id="newTask"><svg><use href="#i-plus"/></svg> ثبت ورودی جدید</button></div>
+    <section class="panel home-range-panel" aria-label="بازهٔ تحلیل مرکز فرماندهی">
+   <div class="home-range-copy"><b>بازهٔ تحلیل</b><span id="homeRangeLabel">—</span><small id="homeComputedAt">زمان محاسبه پس از بارگذاری داده‌ها</small></div>
+   <div class="filters" id="homeRangeControls" role="group" aria-label="انتخاب بازهٔ تحلیل">
+    <button type="button" class="filter" data-home-range="7" aria-pressed="false">۷ روز</button>
+    <button type="button" class="filter active" data-home-range="30" aria-pressed="true">۳۰ روز</button>
+    <button type="button" class="filter" data-home-range="90" aria-pressed="false">۹۰ روز</button>
+   </div>
+  </section>
   <div class="analytics-grid">
 <section class="panel analytics-panel analytics-panel--donut">
     <div class="panel-head"><div><div class="eyebrow">WORKLOAD ANALYTICS</div><h2>توزیع جریان کار</h2></div><span class="muted-chip">وضعیت فعلی</span></div>
@@ -101,6 +109,22 @@
    <div class="stat"><div class="stat-label">حوزه‌های پیکربندی‌شده</div><div class="stat-value" id="statDomains">۰</div><div class="stat-note">بر اساس اولویت فعلی</div></div>
    <div class="stat"><div class="stat-label">یادداشت‌های ثبت‌شده</div><div class="stat-value" id="statNotes">۰</div><div class="stat-note">تصمیم‌ها و زمینه‌ها</div></div>
   </div>
+    <div class="stats home-period-stats">
+   <button type="button" class="stat stat-action" data-home-drill="task-lane" data-value="all"><div class="stat-label">کارهای ایجادشده در بازه</div><div class="stat-value" id="homePeriodCreated">—</div><div class="stat-note">بر اساس تاریخچه و تاریخ ثبت معتبر</div></button>
+   <button type="button" class="stat stat-action" data-home-drill="task-lane" data-value="done"><div class="stat-label">کارهای تکمیل‌شده در بازه</div><div class="stat-value" id="homePeriodCompleted">—</div><div class="stat-note">رویدادهای تکمیل بدون شمارش دوباره</div></button>
+   <button type="button" class="stat stat-action" data-home-drill="overdue"><div class="stat-label">موعدهای عقب‌افتاده</div><div class="stat-value" id="homePeriodOverdue">—</div><div class="stat-note">کار باز با موعد قبل از امروز</div></button>
+   <div class="stat"><div class="stat-label">تخصیص زمان</div><div class="stat-value">—</div><div class="stat-note" id="homeTimeAllocation">دادهٔ زمان ثبت نمی‌شود؛ قابل محاسبه نیست.</div></div>
+  </div>
+  <div class="insight-grid home-period-grid">
+   <section class="panel analytics-panel">
+    <div class="panel-head"><div><div class="eyebrow">EXECUTION HISTORY</div><h2>روند تکمیل روزانه</h2></div><span class="muted-chip" id="homePeriodActivity">—</span></div>
+    <div id="homeCompletionTrend" class="completion-trend"></div>
+   </section>
+   <section class="panel analytics-panel">
+    <div class="panel-head"><div><div class="eyebrow">PROJECT MILESTONES</div><h2>پیشرفت milestoneها</h2></div><span class="muted-chip">فقط مراحل ثبت‌شده</span></div>
+    <div id="homeMilestoneProgress" class="milestone-progress-list"></div>
+   </section>
+  </div>
   <div class="insight-grid">
 <section class="panel analytics-panel">
     <div class="panel-head"><div><div class="eyebrow">UPCOMING / DEADLINES</div><h2>فشار زمانی پیش‌رو</h2></div><button type="button" class="link-btn" data-go="calendar">تقویم ←</button></div>
@@ -111,7 +135,18 @@
     <div id="domainAnalytics" class="domain-analytics"></div>
    </section>
 </div>
-<div class="visualization-grid">
+  <details class="panel home-formulas">
+   <summary>منبع داده و فرمول شاخص‌ها</summary>
+   <div class="formula-list">
+    <p><b>شاخص اجرا:</b> تکمیل‌های امروز ÷ (تکمیل‌های امروز + تعداد کارهای باز NOW) × ۱۰۰. این نسبت snapshot است و معیار بهره‌وری یا درصد تحقق برنامه نیست؛ در نبود مخرج با «—» نمایش داده می‌شود.</p>
+    <p><b>تکمیل بازه:</b> تعداد رویدادهای تکمیل در تاریخچهٔ Task؛ برای داده‌های قدیمی فقط از completedAt استفاده می‌شود، آن هم وقتی رویداد متناظر تاریخچه وجود نداشته باشد.</p>
+    <p><b>کارهای ایجادشده:</b> رویدادهای created در بازه؛ برای کارهای قدیمی، createdAt فقط در نبود رویداد متناظر استفاده می‌شود.</p>
+    <p><b>پیشرفت milestone:</b> مراحل دارای وضعیت done ÷ تمام مراحل صریحاً تعریف‌شده × ۱۰۰. پروژهٔ بدون مرحله وارد محاسبه نمی‌شود.</p>
+    <p><b>تخصیص زمان:</b> سیستم در حال حاضر time tracking ندارد؛ بنابراین این شاخص محاسبه یا تخمین زده نمی‌شود.</p>
+    <small>منابع: Task، taskHistory، Project phases، Life Domains، Events، Notes و Reviews ذخیره‌شده در فضای کاری.</small>
+   </div>
+  </details>
+  <div class="visualization-grid">
    <section class="panel visualization-panel heatmap-panel">
     <div class="panel-head"><div><div class="eyebrow">فعالیت روزانه / تقویم شمسی</div><h2>نقشه فعالیت روزانه</h2><p class="chart-subtitle">شدت فعالیت ثبت‌شده در ۱۸۲ روز اخیر؛ کارهای تکمیل‌شده و مطالعه</p></div><span class="muted-chip" id="heatmapRangeLabel">شش ماه اخیر</span></div>
     <div id="heatmapLegend" class="chart-legend" aria-label="راهنمای شدت فعالیت"></div>
@@ -144,6 +179,12 @@
  <section class="view" id="view-execution">
   <div class="heading"><div><div class="eyebrow">ثبت → شفاف‌سازی → اجرا</div><h1>میز اجرا</h1><p>هر ورودی اول ثبت می‌شود؛ بعد جای درستش را پیدا می‌کند.</p></div><button type="button" class="btn primary" id="newTask2"><svg><use href="#i-plus"/></svg> ثبت کار یا ورودی</button></div>
   <div class="toolbar"><div class="filters" id="taskFilters"><button type="button" class="filter active" data-filter="all">همه</button><button type="button" class="filter" data-filter="inbox">ورودی</button><button type="button" class="filter" data-filter="now">NOW</button><button type="button" class="filter" data-filter="next">NEXT</button><button type="button" class="filter" data-filter="someday">SOMEDAY</button><button type="button" class="filter" data-filter="done">انجام‌شده</button></div><span id="taskCount" style="font-size:10px;color:var(--muted)"></span></div>
+  <div class="execution-controls panel">
+   <label class="execution-search"><span>جست‌وجو</span><input id="taskSearch" type="search" autocomplete="off" placeholder="عنوان، توضیح، برچسب، پروژه یا حوزه..."></label>
+   <label><span>وضعیت</span><select id="taskStatusFilter"><option value="all">همهٔ وضعیت‌ها</option><option value="todo">برای انجام</option><option value="in_progress">در حال انجام</option><option value="blocked">مسدود</option><option value="done">انجام‌شده</option></select></label>
+   <label><span>مرتب‌سازی</span><select id="taskSort"><option value="updated_desc">آخرین تغییر</option><option value="due_asc">نزدیک‌ترین موعد</option><option value="priority_desc">اولویت بالا به پایین</option><option value="created_asc">قدیمی‌ترین ثبت</option><option value="title_asc">عنوان</option></select></label>
+   <label><span>موعد</span><select id="taskDueFilter"><option value="all">همه</option><option value="overdue">عقب‌افتاده</option><option value="upcoming">موعد آینده</option><option value="none">بدون موعد</option></select></label>
+  </div>
   <div id="taskBoard"></div>
  </section>
  <section class="view" id="view-projects">
