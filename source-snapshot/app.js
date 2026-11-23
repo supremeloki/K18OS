@@ -306,7 +306,7 @@
     return merged;
   }
 
-  const CLOUD_LOCAL_KEYS = ['k18os.notifications.v1','k18os.notification-preferences.v1','k18os.daily-checkins.v1','k18os-theme','k18os-theme-updated'];
+  const CLOUD_LOCAL_KEYS = ['k18os.notifications.v1','k18os.notification-preferences.v1','k18os.daily-checkins.v1','k18os-theme','k18os-theme-updated','k18os.settings.v1'];
 
   function cloudSnapshot() {
     const snapshot = safeClone(state);
@@ -334,7 +334,7 @@
     state = Data.normalizeWorkspace(incoming, defaultState);
     selectedDomain = state.domains[0]?.id || '';
     visibleTeams = new Set(state.teams.map(team => team.id));
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    try { localStore.write(state); }
     catch (error) { console.warn('K18OS: cloud data loaded but local cache failed.', error); }
     render();
     window.K18NotificationsUI?.reloadFromStorage?.();
@@ -505,13 +505,8 @@
 
   function renderHome() {
     const today = localISO();
-    const open = state.tasks.filter(task => !task.done);
-    const nowTasks = open.filter(task => task.lane === 'now');
-    const inbox = open.filter(task => task.lane === 'inbox');
-    const doneToday = state.tasks.filter(task => task.done && task.completedAt === today).length;
-    const activeProjects = state.projects.filter(project => project.status === 'active');
-    const focusBase = doneToday + nowTasks.length;
-    const focus = focusBase ? Math.min(100, Math.round(doneToday / focusBase * 100)) : null;
+    const metrics = Data.calculateHomeMetrics(state, today);
+    const {openTasks:open,nowTasks,inboxTasks:inbox,doneToday,activeProjects,focusPercent:focus} = metrics;
 
     $('#todayDate').textContent = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {weekday:'long', year:'numeric', month:'long', day:'numeric'}).format(new Date());
     $('#nowMetric').textContent = `${fa(nowTasks.length)}/۳`;
@@ -521,18 +516,18 @@
     $('#focusBar').style.width = `${focus || 0}%`;
     $('#statProjects').textContent = fa(activeProjects.length);
     $('#statTasks').textContent = fa(open.length);
-    $('#statDomains').textContent = fa(state.domains.filter(domain => String(domain.status || '').trim() || String(domain.priority || '').trim() || String(domain.notes || '').trim()).length);
-    $('#statNotes').textContent = fa(state.notes.length + state.reviews.length);
+    $('#statDomains').textContent = fa(metrics.trackedDomains.length);
+    $('#statNotes').textContent = fa(metrics.notesReviewsCount);
     $('#homeNow').innerHTML = nowTasks.length ? nowTasks.map(taskCard).join('') : empty('هنوز اولویتی برای امروز انتخاب نشده', 'از میز اجرا حداکثر سه کار را به NOW منتقل کن.');
     $('#homeInbox').innerHTML = inbox.length ? inbox.slice(0,4).map(task => `<div class="inbox-item"><span>${escapeHTML(task.title)}</span><small>${escapeHTML(domainById(task.area)?.name || 'عمومی')}</small></div>`).join('') : empty('ورودی بررسی‌نشده‌ای نداری', 'ذهن آزادتر، تصمیم دقیق‌تر.');
     $('#inboxCount').textContent = `${fa(inbox.length)} مورد`;
     $('#homeProjects').innerHTML = activeProjects.length ? activeProjects.slice(0,4).map(projectCard).join('') : empty('پروژه فعالی نیست');
     $('#systemHealth').innerHTML = `
-      <div class="health-row"><span>کارهای بدون حوزه</span><b>${fa(open.filter(task => !task.area).length)}</b></div>
-      <div class="health-row"><span>پروژه‌های متوقف</span><b>${fa(state.projects.filter(project => project.status === 'paused').length)}</b></div>
-      <div class="health-row"><span>رویدادهای ثبت‌شده</span><b>${fa(state.events.length)}</b></div>
-      <div class="health-row"><span>یادداشت‌ها و مرورها</span><b>${fa(state.notes.length + state.reviews.length)}</b></div>`;
-    renderHomeAnalytics(today);
+      <div class="health-row"><span>کارهای بدون حوزه</span><b>${fa(metrics.health.unassignedOpenTasks)}</b></div>
+      <div class="health-row"><span>پروژه‌های متوقف</span><b>${fa(metrics.health.pausedProjects)}</b></div>
+      <div class="health-row"><span>رویدادهای ثبت‌شده</span><b>${fa(metrics.health.totalEvents)}</b></div>
+      <div class="health-row"><span>یادداشت‌ها و مرورها</span><b>${fa(metrics.health.notesReviewsCount)}</b></div>`;
+    renderHomeAnalytics(today, metrics);
   }
 
   function renderDonut(target,segments,emptyMessage) {
@@ -553,21 +548,16 @@
      </div><p class="donut-footnote">${total?'محاسبه از داده‌های ذخیره‌شده روی همین دستگاه':escapeHTML(emptyMessage)}</p>`;
   }
 
-  function renderHomeAnalytics(today) {
+  function renderHomeAnalytics(today, metrics) {
     const lanes=[['inbox','ورودی','var(--chart-6)'],['now','NOW','var(--chart-1)'],['next','NEXT','var(--chart-2)'],['someday','SOMEDAY','var(--chart-4)'],['done','انجام‌شده','var(--chart-5)']];
-    renderDonut('taskDistribution',lanes.map(([key,label,color])=>({label,color,value:state.tasks.filter(task=>key==='done'?task.done:!task.done&&task.lane===key).length})),
+    renderDonut('taskDistribution',lanes.map(([key,label,color])=>({label,color,value:metrics.taskDistribution.find(item=>item.id===key)?.value || 0})),
       'هنوز کاری ثبت نشده؛ نمودار بعد از ثبت اولین کار شکل می‌گیرد.');
     const statuses=[['active','فعال','var(--chart-1)'],['paused','متوقف','var(--chart-3)'],['idea','ایده','var(--chart-2)'],['done','تمام‌شده','var(--chart-5)']];
-    renderDonut('projectDistribution',statuses.map(([key,label,color])=>({label,color,value:state.projects.filter(project=>project.status===key).length})),
+    renderDonut('projectDistribution',statuses.map(([key,label,color])=>({label,color,value:metrics.projectDistribution.find(item=>item.id===key)?.value || 0})),
       'هنوز پروژه‌ای ثبت نشده؛ هیچ پروژه نمونه‌ای نمایش داده نمی‌شود.');
-    const dueTasks=state.tasks.filter(task=>!task.done&&task.due&&task.due>=today).sort((a,b)=>a.due.localeCompare(b.due)).slice(0,4);
-    const events=state.events.filter(event=>event.date>=today).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)).slice(0,4);
-    const upcoming=[...dueTasks.map(task=>({date:task.due,title:task.title,kind:'موعد کار'})),...events.map(event=>({date:event.date,title:event.title,kind:'رویداد'}))]
-      .sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5);
+    const upcoming = metrics.upcoming;
     $('#upcomingAnalytics').innerHTML=upcoming.length?upcoming.map(item=>`<div class="upcoming-row"><span class="upcoming-date">${escapeHTML(jalaliDate(Core.fromISO(item.date)||new Date()))}</span><span class="upcoming-title">${escapeHTML(item.title)}</span><small>${item.kind}</small></div>`).join(''):empty('تعهد زمان‌دار ثبت نشده','موعدها پس از ثبت کار یا رویداد نمایش داده می‌شوند.');
-    const configured=state.domains.filter(domain=>String(domain.status||'').trim()||String(domain.priority||'').trim()||String(domain.notes||'').trim());
-    const order={بالا:0,متوسط:1,پایین:2};
-    configured.sort((a,b)=>(order[a.priority]??3)-(order[b.priority]??3));
+    const configured = metrics.configuredDomains;
     $('#domainAnalytics').innerHTML=configured.length?configured.slice(0,6).map(domain=>`<div class="domain-priority-row"><span>${escapeHTML(domain.name)}</span><i class="priority-dot ${domain.priority==='بالا'?'high':domain.priority==='متوسط'?'medium':'low'}"></i><small>${escapeHTML(domain.priority||domain.status||'بدون اولویت')}</small></div>`).join(''):empty('حوزه‌ای پیکربندی نشده','حوزه‌ها فقط بعد از ثبت خودت وارد تحلیل می‌شوند.');
     renderHomeVisualizations(today);
   }
