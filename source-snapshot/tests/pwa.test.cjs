@@ -433,3 +433,11 @@ test('workspace reset is blocked while corrupt source data has not been preserve
   assert.ok(reset.indexOf('storageRecoveryBlocked') >= 0);
   assert.ok(reset.indexOf('storageRecoveryBlocked') < reset.indexOf('localStore.clear()'));
 });
+
+test('cloud hydration does not overwrite the damaged local source while recovery is blocked', () => {
+  const start = app.indexOf('function applyCloudState(remote)');
+  const end = app.indexOf('\n  }', start);
+  const apply = app.slice(start, end);
+  assert.ok(apply.includes('if (!storageRecoveryBlocked)'));
+  assert.ok(apply.indexOf('if (!storageRecoveryBlocked)') < apply.indexOf('localStore.write(state)'));
+});
