@@ -27,19 +27,34 @@
   function dayDifference(from,to){return Math.floor((Date.parse(to+'T12:00:00Z')-Date.parse(from+'T12:00:00Z'))/86400000);}
   function addCalendarDays(dateISO,amount){const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(dateISO);if(!match)return dateISO;const [,year,month,day]=match.map(Number),date=new Date(Date.UTC(year,month-1,day+amount));return date.toISOString().slice(0,10);}
   function addCalendarMonths(dateISO,amount){const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(dateISO);if(!match)return dateISO;const [,year,month,day]=match.map(Number),base=new Date(Date.UTC(year,month-1+amount,1)),last=new Date(Date.UTC(base.getUTCFullYear(),base.getUTCMonth()+1,0)).getUTCDate();return [base.getUTCFullYear(),String(base.getUTCMonth()+1).padStart(2,'0'),String(Math.min(day,last)).padStart(2,'0')].join('-');}
+  function latestForPeriod(entries,period){
+    return entries.filter(item=>item.period===period).sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt||'').localeCompare(String(a.createdAt||'')))[0]||null;
+  }
   function buildOverview(domains=[],reviews=[],today=new Date().toISOString().slice(0,10)){
+    if(!validDate(today))throw new TypeError('Overview date must be a valid ISO date');
     const records=Array.isArray(domains)?domains:[],entries=Array.isArray(reviews)?reviews:[];
     return REGISTRY.map(definition=>{
       const linked=records.filter(item=>item.taxonomyId===definition.id||item.id===definition.id);
-      const latest=entries.filter(item=>item.domainId===definition.id&&validDate(item.date)).sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt||'').localeCompare(String(a.createdAt||'')))[0]||null;
-      const dueDate=latest?(latest.period==='monthly'?addCalendarMonths(latest.date,1):addCalendarMonths(latest.date,0)):null;
-      const weeklyDue=latest&&latest.period!=='monthly'?addCalendarDays(latest.date,7):null;
-      const reviewDue=latest?(latest.period==='monthly'?today>=dueDate:today>=weeklyDue):true;
-      return {id:definition.id,name:definition.name,group:definition.group,recordCount:linked.length,lastReviewDate:latest?.date||null,lastReviewPeriod:latest?.period||null,reviewDue,status:linked.length?'recorded':'not_recorded',dataState:latest?'reviewed':'unknown'};
+      const domainReviews=entries.filter(item=>item.domainId===definition.id&&validDate(item.date)&&VALID_PERIODS.includes(item.period));
+      const latest=domainReviews.slice().sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt||'').localeCompare(String(a.createdAt||'')))[0]||null;
+      const weeklyLatest=latestForPeriod(domainReviews,'weekly');
+      const monthlyLatest=latestForPeriod(domainReviews,'monthly');
+      const weeklyNextReviewDate=weeklyLatest?addCalendarDays(weeklyLatest.date,7):null;
+      const monthlyNextReviewDate=monthlyLatest?addCalendarMonths(monthlyLatest.date,1):null;
+      const weeklyReviewDue=weeklyNextReviewDate?today>=weeklyNextReviewDate:null;
+      const monthlyReviewDue=monthlyNextReviewDate?today>=monthlyNextReviewDate:null;
+      const reviewDue=latest?(latest.period==='monthly'?monthlyReviewDue:weeklyReviewDue):true;
+      return {
+        id:definition.id,name:definition.name,group:definition.group,recordCount:linked.length,
+        lastReviewDate:latest?.date||null,lastReviewPeriod:latest?.period||null,
+        weeklyLastReviewDate:weeklyLatest?.date||null,monthlyLastReviewDate:monthlyLatest?.date||null,
+        weeklyNextReviewDate,monthlyNextReviewDate,weeklyReviewDue,monthlyReviewDue,
+        reviewDue,status:linked.length?'recorded':'not_recorded',dataState:latest?'reviewed':'unknown'
+      };
     });
   }
   function getDomainHistory(reviews,domainId){
-    return (Array.isArray(reviews)?reviews:[]).filter(item=>item.domainId===domainId&&validDate(item.date)).slice().sort((a,b)=>b.date.localeCompare(a.date));
+    return (Array.isArray(reviews)?reviews:[]).filter(item=>item.domainId===domainId&&validDate(item.date)).slice().sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
   }
   function getRegistryEntry(id){return REGISTRY.find(item=>item.id===id)||null;}
   return Object.freeze({REGISTRY,VALID_PERIODS,createReview,buildOverview,getDomainHistory,getRegistryEntry});
