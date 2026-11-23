@@ -1,5 +1,6 @@
 (function (root, factory) {
-  const api = factory(root.K18Core);
+  const core = root.K18Core || (typeof module === 'object' && module.exports ? require('./core.js') : null);
+  const api = factory(core);
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.K18Data = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (Core) {
