@@ -357,3 +357,31 @@ body{font-size:15px;line-height:1.7;letter-spacing:0}
     transition:transform 80ms ease-out;
   }
 }
+
+
+/* Phase 4 — app shell safe-area and touch ergonomics */
+@media(max-width:760px){
+  .topbar{
+    height:calc(58px + env(safe-area-inset-top));
+    padding-top:env(safe-area-inset-top);
+  }
+  .mobile-nav{
+    min-height:calc(62px + env(safe-area-inset-bottom));
+    padding:7px 5px calc(7px + env(safe-area-inset-bottom));
+  }
+  .mobile-nav button{
+    min-width:0;
+    min-height:48px;
+    padding:6px 2px;
+    line-height:1.35;
+    touch-action:manipulation;
+  }
+  .mobile-nav button:focus-visible{
+    outline:2px solid var(--focus-ring);
+    outline-offset:-3px;
+    border-radius:9px;
+  }
+}
+@media(min-width:761px){
+  .nav-btn[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
+}

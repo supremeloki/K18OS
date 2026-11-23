@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1114"><meta name="color-scheme" content="dark"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="icon.svg"><meta name="description" content="K18OS — سیستم مدیریت شخصی و اجرایی؛ داشبورد، برنامه‌ریزی، پروژه‌ها و کنکور کارشناسی ارشد">
-<title>K18OS V5.3.4 — سیستم‌عامل شخصی</title>
+<title>K18OS V5.4.0 — سیستم‌عامل شخصی</title>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet"><script>try{document.documentElement.dataset.theme=localStorage.getItem("k18os-theme")||"turquoise"}catch(e){document.documentElement.dataset.theme="turquoise"}</script><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="design-system.css">
 </head>
 <body>
@@ -19,7 +19,7 @@
    <button type="button" id="splashRetry">تلاش دوباره</button>
   </div>
  </div>
- <div class="splash-footer"><span>LOCAL-FIRST</span><span>VERSION 5.3.4</span></div>
+ <div class="splash-footer"><span>LOCAL-FIRST</span><span>VERSION 5.4.0</span></div>
 </div>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
 <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
@@ -50,15 +50,15 @@
 <aside class="sidebar">
  <div class="brand"><div class="brand-mark"><img src="icon-192.webp" alt="نشان K18OS" width="42" height="42"></div><div><div class="brand-name">K18<span>OS</span></div><div class="brand-caption">سیستم‌عامل شخصی</div></div></div>
  <div class="nav-label">فضای کاری</div>
- <nav class="nav" id="sideNav">
-  <button type="button" class="nav-btn active" data-view="home"><svg><use href="#i-grid"/></svg>خانه</button>
-  <button type="button" class="nav-btn" data-view="execution"><svg><use href="#i-target"/></svg>میز اجرا</button>
-  <button type="button" class="nav-btn" data-view="hub"><svg><use href="#i-layers"/></svg>هاب اصلی</button>
-  <button type="button" class="nav-btn" data-view="calendar"><svg><use href="#i-calendar"/></svg>تقویم</button>
-  <button type="button" class="nav-btn" data-view="settings"><svg><use href="#i-settings"/></svg>تنظیمات</button>
+ <nav class="nav" id="sideNav" aria-label="ناوبری فضای کاری">
+  <button type="button" class="nav-btn active" data-view="home" aria-current="page" aria-controls="view-home"><svg><use href="#i-grid"/></svg>خانه</button>
+  <button type="button" class="nav-btn" data-view="execution" aria-controls="view-execution"><svg><use href="#i-target"/></svg>میز اجرا</button>
+  <button type="button" class="nav-btn" data-view="hub" aria-controls="view-hub"><svg><use href="#i-layers"/></svg>هاب اصلی</button>
+  <button type="button" class="nav-btn" data-view="calendar" aria-controls="view-calendar"><svg><use href="#i-calendar"/></svg>تقویم</button>
+  <button type="button" class="nav-btn" data-view="settings" aria-controls="view-settings"><svg><use href="#i-settings"/></svg>تنظیمات</button>
  </nav>
  <div class="nav-subsection">
-  <div class="nav-subsection-label">ده حوزهٔ اصلی</div>
+  <div class="nav-subsection-label">۱۰ دسته‌بندی هاب</div>
   <div class="nav-domain-grid">
    <button type="button" class="nav-domain-link" data-hub-nav="technology"><svg><use href="#i-cpu"/></svg>هوش و فناوری</button>
    <button type="button" class="nav-domain-link" data-hub-nav="career"><svg><use href="#i-briefcase"/></svg>مسیر شغلی</button>
@@ -74,7 +74,7 @@
  </div>
  <div class="nav-spacer"></div>
  <div class="sidebar-rule"><div class="rule-kicker">اصل اجرایی</div><div class="rule-text">جراح، نه سامورایی.</div><div class="rule-meta"><span>NOW 03</span><span>NEXT 05</span><span>FOCUS</span></div></div>
- <div class="sidebar-foot">K18OS / نسخهٔ ۵.۳.۲</div>
+ <div class="sidebar-foot">K18OS / نسخهٔ ۵.۴.۰</div>
 </aside>
 <main class="main">
  <header class="topbar"><div class="crumb">K18OS <b>/</b> <span id="crumb">نمای کلی</span></div><div class="top-actions"><span class="local-state"><i class="dot"></i> <span id="storageStatus">در حال اتصال به فضای ابری…</span></span><button type="button" class="icon-btn notification-bell" id="notificationBell" aria-label="مرکز اعلان‌ها"><svg><use href="#i-bell"/></svg><span id="notificationCount" class="notification-count" hidden></span></button><button type="button" class="icon-btn" id="searchBtn" aria-label="جست‌وجو"><svg><use href="#i-search"/></svg></button><button type="button" class="icon-btn" id="quickBtn" aria-label="ثبت سریع"><svg><use href="#i-plus"/></svg></button><div class="avatar"><img src="icon-192.webp" alt="نشان K18OS" width="34" height="34"></div></div></header>
@@ -281,11 +281,11 @@
  </div>
 </main>
 <nav class="mobile-nav" id="mobileNav" aria-label="ناوبری اصلی">
- <button type="button" class="active" data-view="home"><svg><use href="#i-grid"/></svg><span>خانه</span></button>
- <button type="button" data-view="execution"><svg><use href="#i-target"/></svg><span>اجرا</span></button>
- <button type="button" data-view="hub"><svg><use href="#i-layers"/></svg><span>هاب</span></button>
- <button type="button" data-view="calendar"><svg><use href="#i-calendar"/></svg><span>تقویم</span></button>
- <button type="button" data-view="settings"><svg><use href="#i-settings"/></svg><span>تنظیمات</span></button>
+ <button type="button" class="active" data-view="home" aria-current="page" aria-controls="view-home"><svg><use href="#i-grid"/></svg><span>خانه</span></button>
+ <button type="button" data-view="execution" aria-controls="view-execution"><svg><use href="#i-target"/></svg><span>اجرا</span></button>
+ <button type="button" data-view="hub" aria-controls="view-hub"><svg><use href="#i-layers"/></svg><span>هاب</span></button>
+ <button type="button" data-view="calendar" aria-controls="view-calendar"><svg><use href="#i-calendar"/></svg><span>تقویم</span></button>
+ <button type="button" data-view="settings" aria-controls="view-settings"><svg><use href="#i-settings"/></svg><span>تنظیمات</span></button>
 </nav>
 </div>
 <div class="modal-backdrop" id="modal" aria-hidden="true"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalHelp"><div class="modal-head"><div><h2 id="modalTitle">ثبت مورد جدید</h2><p id="modalHelp" class="modal-help">فیلدهای موردنیاز را تکمیل کن و ذخیره را بزن.</p></div><button type="button" class="btn small ghost" id="closeModal">بستن</button></div><form id="entityForm"><div id="formFields" class="form-grid"></div><div class="modal-actions"><button type="submit" class="btn primary">ذخیره</button><button type="button" class="btn ghost" id="cancelModal">انصراف</button></div></form></div></div>

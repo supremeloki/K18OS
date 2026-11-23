@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME = 'k18os-v5-3-4-data-foundation';
+const CACHE_NAME = 'k18os-v5-4-0-app-shell';
 const APP_SHELL = [
   './', './index.html', './styles.css', './design-system.css', './orb-loader.js', './core.js', './data-layer.js', './charts.js', './app.js', './notifications.js', './settings.js',
   './manifest.webmanifest', './icon.svg', './icon-192.webp', './icon-512.webp'

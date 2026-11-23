@@ -459,12 +459,12 @@
     if (!valid.includes(view)) return;
     activeView = view;
     $$('.view').forEach(section => section.classList.toggle('active', section.id === `view-${view}`));
-    $$('[data-view]').forEach(button => {
+    $('[data-view]').forEach(button => {
       const active = button.dataset.view === view;
       button.classList.toggle('active', active);
-      if (button.hasAttribute('aria-current')) {
-        if (active) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
-      }
+      button.setAttribute('aria-controls', `view-${button.dataset.view}`);
+      if (active) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
     });
     const names = {home:'نمای کلی',execution:'میز اجرا',hub:'هاب اصلی',projects:'پروژه‌ها و سیستم‌ها',domains:'حوزه‌های زندگی',calendar:'تقویم و زمان',exam:'کنکور کارشناسی ارشد',review:'مرور و یادداشت‌ها',settings:'تنظیمات و داده‌ها'};
     $('#crumb').textContent = names[view];
