@@ -400,3 +400,18 @@ test('Phase 9 DomainEntry is versioned, offline-safe and separates objective fro
   assert.match(browser,/DomainEntry must persist across a full reload/);
   assert.match(browser,/mobile 390px with Phase 9 domain entry form/);
 });
+
+test('backup import checks declared file size before reading file contents', () => {
+  const start = app.indexOf('async function importData(file)');
+  const end = app.indexOf("$('#importFile').value = ''", start);
+  const importer = app.slice(start, end);
+  const sizeCheck = importer.indexOf('file.size');
+  const read = importer.indexOf('file.text()');
+  assert.ok(sizeCheck >= 0 && read > sizeCheck, 'file size must be checked before reading');
+  assert.match(importer, /Data\.MAX_BACKUP_BYTES/);
+});
+
+test('workspace merge delegates to the tested data-layer merge implementation', () => {
+  assert.match(app, /Data\.mergeWorkspaceStates\(localSnapshot, remote\.state\)/);
+  assert.match(read('data-layer.js'), /'taskHistory'\]\)/);
+});
