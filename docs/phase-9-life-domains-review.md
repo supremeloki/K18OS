@@ -89,3 +89,12 @@ No existing workspace collection is renamed or removed. The reviews collection i
 - Registry metadata remains non-persistent. Reviews and DomainEntries must resolve to a user-created domain record through its record ID or preserved taxonomy ID.
 - Schema v8 adds the `domainEntries` collection additively. Schema-v7 snapshots migrate to v8 with an empty collection; schema-v5/v6 migrations remain covered. The cloud API accepts v5–v7 snapshots for client-side migration and requires the new collection for v8 writes.
 - Focused source/runtime assertions and syntax checks have been executed during implementation. The latest GitHub Actions run still needs a successful runner allocation; no passing CI or browser result is claimed until that run completes.
+
+
+## Current verification blocker — 2026-11-23
+
+- The current PR head's GitHub Actions job failed before executing any step: `runner_id: 0`, `steps: []`.
+- The same allocation failure reproduced on both `ubuntu-latest` and the fallback `ubuntu-slim` labels. This is not a product-test failure and is not a passing result; it prevents the official test suite and Chromium desktop/mobile acceptance from running.
+- The workflow runner was restored to `ubuntu-latest` after the `ubuntu-slim` fallback also failed before runner allocation.
+- The GitHub Actions permissions/billing controls could not be inspected through the connected GitHub integration. No cause is asserted without evidence.
+- Phase 9 remains **BLOCKED**. Do not merge or mark DONE until the repository's Actions runner allocation is restored, the workflow executes all steps successfully on the current SHA, and desktop/mobile browser acceptance passes.
