@@ -257,7 +257,13 @@ test('versioned data layer is loaded and shipped in the PWA shell', () => {
   assert.ok(html.includes('data-layer.js'));
   assert.ok(sw.includes('data-layer.js'));
   assert.ok(buildScript.includes('public/data-layer.js'));
-  assert.ok(dataLayer.includes('CURRENT_SCHEMA_VERSION = 5'));
+  assert.ok(dataLayer.includes('CURRENT_SCHEMA_VERSION = 6'));
+  const execution = read('execution-engine.js');
+  assert.ok(html.includes('src=\"execution-engine.js\"'));
+  assert.ok(sw.includes(\"'./execution-engine.js'\"));
+  assert.ok(buildScript.includes('public/execution-engine.js'));
+  assert.ok(execution.includes('canMoveToLane'));
+  assert.ok(execution.includes('nextOccurrenceDate'));
 });
 
 test('app uses the data layer for Home calculations, versioned settings and guarded recovery', () => {
@@ -316,4 +322,23 @@ test('mobile shell accounts for display cutouts and preserves usable navigation 
   assert.match(designSystem, /min-height:48px/);
   assert.match(designSystem, /env\(safe-area-inset-bottom\)/);
   assert.match(designSystem, /touch-action:manipulation/);
+});
+
+test('Phase 5 dashboard exposes date ranges, source drill-downs and formula boundaries',()=>{
+  assert.ok(html.includes('id="homeRangeControls"'));
+  assert.ok(html.includes('id="homeCompletionTrend"'));
+  assert.ok(html.includes('id="homeMilestoneProgress"'));
+  assert.ok(html.includes('id="homeTimeAllocation"'));
+  assert.ok(app.includes('function openHomeDrill'));
+  assert.ok(app.includes('Data.calculateHomeMetrics(state, today, {start:rangeStart,end:today})'));
+  assert.ok(app.includes('metrics.timeAllocation === null'));
+});
+
+test('Phase 6 execution UI exposes task metadata, filters, capacity guards and task history',()=>{
+  for(const id of ['taskSearch','taskStatusFilter','taskSort','taskDueFilter','taskDateFilter']) assert.ok(html.includes('id="'+id+'"'));
+  for(const field of ['projectId','status','repeat','repeatUntil','tags']) assert.ok(app.includes("field(") && app.includes("'"+field+"'"));
+  assert.ok(app.includes('Execution.canMoveToLane'));
+  assert.ok(app.includes('recordTaskHistory'));
+  assert.ok(app.includes('Execution.filterTasks'));
+  assert.ok(app.includes('Execution.nextOccurrenceDate'));
 });
