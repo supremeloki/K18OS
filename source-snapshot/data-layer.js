@@ -448,6 +448,31 @@
     return [...merged.values()];
   }
 
+  function applyDeletionTombstones(workspace, tombstones = []) {
+    const latest = new Map();
+    const add = (collection, recordId, deletedAt) => {
+      if (!['tasks','projects','events','timeBlocks','notes','domains'].includes(collection) || !recordId) return;
+      const timestamp = Date.parse(deletedAt || 0);
+      if (!Number.isFinite(timestamp)) return;
+      const key = collection + ':' + String(recordId);
+      if (timestamp > (latest.get(key) || 0)) latest.set(key, timestamp);
+    };
+    for (const item of Array.isArray(tombstones) ? tombstones : []) add(item?.collection, item?.recordId, item?.deletedAt);
+    for (const item of Array.isArray(workspace?.taskHistory) ? workspace.taskHistory : []) {
+      if (item.action === 'deleted') add('tasks', item.taskId, item.at);
+    }
+    const result = { ...workspace };
+    for (const collection of ['tasks','projects','events','timeBlocks','notes','domains']) {
+      if (!Array.isArray(workspace?.[collection])) continue;
+      result[collection] = workspace[collection].filter(record => {
+        const deletedAt = latest.get(collection + ':' + String(record.id)) || 0;
+        const changedAt = Date.parse(record.updatedAt || record.createdAt || 0) || 0;
+        return !deletedAt || changedAt > deletedAt;
+      });
+    }
+    return result;
+  }
+
   function mergeWorkspaceStates(local, remote, mergedAt = new Date().toISOString()) {
     const localIsNewer = Date.parse(local?.updatedAt || 0) >= Date.parse(remote?.updatedAt || 0);
     const preferred = localIsNewer ? local : remote;
@@ -495,23 +520,7 @@
     }
     try {
       const tombstones = JSON.parse(merged.__k18osLocalData['k18os.deleted-records.v1'] || '[]');
-      const allowedCollections = new Set(['tasks','projects','events','timeBlocks','notes','domains']);
-      const latest = new Map();
-      for (const item of tombstones) {
-        if (!allowedCollections.has(item?.collection) || !item?.recordId || !item?.id) continue;
-        const deletedAt = Date.parse(item.deletedAt || 0);
-        if (!Number.isFinite(deletedAt)) continue;
-        const key = item.collection + ':' + String(item.recordId);
-        if (deletedAt > (latest.get(key) || 0)) latest.set(key, deletedAt);
-      }
-      for (const [collection] of [['tasks'],['projects'],['events'],['timeBlocks'],['notes'],['domains']]) {
-        if (!Array.isArray(merged[collection])) continue;
-        merged[collection] = merged[collection].filter(record => {
-          const deletedAt = latest.get(collection + ':' + String(record.id)) || 0;
-          const changedAt = Date.parse(record.updatedAt || record.createdAt || 0) || 0;
-          return !deletedAt || changedAt > deletedAt;
-        });
-      }
+      Object.assign(merged, applyDeletionTombstones(merged, tombstones));
     } catch {}
     merged.updatedAt = mergedAt;
     return merged;
@@ -584,7 +593,7 @@
 
   return Object.freeze({
     CURRENT_SCHEMA_VERSION,SETTINGS_SCHEMA_VERSION,MAX_BACKUP_BYTES,DOMAIN_REGISTRY,DOMAIN_ENTRY_TYPES,DOMAIN_ENTRY_SOURCES,KPI_DEFINITIONS,DEFAULT_SETTINGS,
-    validateWorkspace,normalizeWorkspace,calculateHomeMetrics,mergeRecords,mergeWorkspaceStates,createBackup,parseBackup,createLocalStore,
+    validateWorkspace,normalizeWorkspace,calculateHomeMetrics,mergeRecords,applyDeletionTombstones,mergeWorkspaceStates,createBackup,parseBackup,createLocalStore,
     normalizeSettings,validateSettings,createSettingsStore
   });
 });
