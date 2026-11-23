@@ -284,3 +284,34 @@ test('phase documents contain the required product, design and architecture deli
   assert.ok(phase3.includes('Data.calculateHomeMetrics'));
   assert.ok(phase3.includes('55/55 tests'));
 });
+
+
+test('main navigation exposes an accessible current destination and matching view controls', () => {
+  for (const navId of ['sideNav','mobileNav']) {
+    const start = html.indexOf('id="' + navId + '"');
+    const end = html.indexOf('</nav>', start);
+    const nav = start >= 0 && end > start ? html.slice(start, end) : '';
+    assert.ok(nav, navId + ' should exist');
+    assert.match(nav, /aria-label=/);
+    assert.match(nav, /data-view="home"[^>]*aria-current="page"/);
+    for (const view of ['home','execution','hub','calendar','settings']) {
+      assert.match(nav, new RegExp('data-view="' + view + '"[^>]*aria-controls="view-' + view + '"'));
+    }
+  }
+  assert.match(app, /button\.setAttribute\('aria-controls', `view-\$\{button\.dataset\.view\}`\)/);
+  assert.match(app, /button\.setAttribute\('aria-current', 'page'\)/);
+  assert.match(app, /button\.removeAttribute\('aria-current'\)/);
+});
+
+test('phase 4 shell metadata matches the canonical application version and hub taxonomy', () => {
+  assert.match(html, /K18OS \/ نسخهٔ ۵\.۳\.۴/);
+  assert.match(html, /۱۰ دسته‌بندی هاب/);
+  assert.doesNotMatch(html, /K18OS \/ نسخهٔ ۵\.۳\.۲/);
+});
+
+test('mobile shell accounts for display cutouts and preserves usable navigation touch targets', () => {
+  assert.match(designSystem, /height:calc\(58px \+ env\(safe-area-inset-top\)\)/);
+  assert.match(designSystem, /min-height:48px/);
+  assert.match(designSystem, /env\(safe-area-inset-bottom\)/);
+  assert.match(designSystem, /touch-action:manipulation/);
+});
