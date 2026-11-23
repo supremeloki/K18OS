@@ -4,7 +4,7 @@
   const isRecord=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
   const text=value=>String(value??'').trim();
   const unique=values=>[...new Set(values)];
-  const validDate=value=>!value||(/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&!Number.isNaN(new Date(value+'T12:00:00').getTime())&&new Date(value+'T12:00:00').toISOString().slice(0,10)===value);
+  const validDate=value=>{if(!value)return true;const m=/^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value);if(!m)return false;const d=new Date(Number(m[1]),Number(m[2])-1,Number(m[3]),12);return d.getFullYear()===Number(m[1])&&d.getMonth()===Number(m[2])-1&&d.getDate()===Number(m[3]);};
   function normalizeDeliverable(item,index){
     if(typeof item==='string')return{id:'deliverable-'+(index+1),title:text(item),acceptanceCriteria:'',status:'todo'};
     if(!isRecord(item))return null;
