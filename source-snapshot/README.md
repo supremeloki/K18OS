@@ -1,6 +1,6 @@
 # K18OS — Personal Operating System
 
-نسخهٔ 5.7.0؛ وب‌اپ فارسی، راست‌به‌چپ، mobile-first و قابل نصب روی Android از طریق Chrome پس از انتشار HTTPS.
+نسخهٔ 5.7.1؛ وب‌اپ فارسی، راست‌به‌چپ، mobile-first و قابل نصب روی Android از طریق Chrome پس از انتشار HTTPS.
 
 ## بخش‌ها
 - خانه: داشبورد تحلیلی با بازه‌های ۷/۳۰/۹۰ روزه، تاریخچهٔ واقعی کارها، روند تکمیل، milestoneهای پروژه، نمودارهای توزیع و drill-down به رکورد منبع
@@ -56,9 +56,17 @@ The initial boot screen uses a browser Canvas adaptation of the **Composing** ge
 - Schema migration is additive and preserves existing records; unsupported future schema versions are rejected rather than silently downgraded.
 
 
-## Project Engine (V5.7.0)
+## Project Engine (V5.7.1)
 - پروژه می‌تواند هدف، اولویت، مانع، ریسک، تصمیم و تغییر دامنه ثبت کند.
 - هر پروژه فازهای مستقل با وضعیت و وابستگی دارد؛ ارجاع گمشده، وابستگی به خود و چرخه رد می‌شود.
 - هر فاز خروجی‌های قابل تحویل دارد؛ بستن فاز تا تکمیل همه خروجی‌ها ممکن نیست.
 - پیشرفت فقط از خروجی‌های واقعاً تکمیل‌شده محاسبه می‌شود؛ بدون خروجی، مقدار Unknown نمایش داده می‌شود.
 - وضعیت فاز و خروجی از کارت پروژه قابل تغییر است و در همان workspace ذخیره می‌شود.
+
+ 
+## Phase 7 acceptance hardening (V5.7.1)
+- Timeline dates and phase-level blocker/risk metadata are persisted and visible.
+- Bottleneck detection distinguishes blocked phases, dependency waits and overdue phases.
+- Every newly created deliverable requires an explicit acceptance criterion; legacy deliverables can be upgraded before completion.
+- Execution tasks can reference a phase inside their linked project; invalid cross-project phase references are rejected by workspace validation.
+- Completed dependency phases cannot be reopened while downstream phases remain complete.
