@@ -1,6 +1,6 @@
 # K18OS — Phase 4: App Shell, Navigation & Design System
 
-Status: implementation delivered on `feat/phase-4-app-shell-navigation`; awaiting CI evidence and review/merge. Vercel deployment and Android physical-device acceptance are intentionally outside this phase gate.
+Status: implementation delivered on `feat/phase-4-app-shell-navigation`; GitHub Actions run 139 passed on PR #6 head `e108c957ae75746a6f43a897ed9adf52afcac24b`. Review/merge and browser/device acceptance remain open. Vercel deployment is intentionally excluded.
 
 ## Scope implemented
 
@@ -27,9 +27,9 @@ Automated source-level tests cover:
 
 - No Vercel Preview or Production deployment was attempted.
 - No real Android device or browser E2E acceptance was performed in this phase.
-- CI result is pending until GitHub Actions completes on the phase branch.
+- GitHub Actions run 139 completed successfully: 58 tests passed, 0 failed, 0 skipped; syntax checks and production artifact assertions passed. [Run 139](https://github.com/supremeloki/K18OS/actions/runs/45171232522).
 - No visual screenshot review on a physical device is claimed.
 
 ## Exit gate
 
-Phase 4 can be marked implementation-complete after CI passes on the exact phase commit and review findings are resolved. Product-level responsive acceptance still requires browser/device validation in the later PWA and release-acceptance phases.
+Implementation and CI gates are satisfied on the tested PR head. Formal phase closure still requires review/merge and responsive browser acceptance at target viewports; physical Android installation remains a later PWA/release gate.
