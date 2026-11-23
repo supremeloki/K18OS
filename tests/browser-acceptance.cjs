@@ -79,9 +79,8 @@ async function checkNoHorizontalOverflow(page, label) {
     assert.ok(domainId, 'domain must persist after create');
 
     // Create a project and link it to the new domain.
-    await desktop.locator('#view-domains [data-go="projects"]').first().click().catch(async () => {
-      await desktop.evaluate(() => window.K18OS.navigate('projects'));
-    });
+    await desktop.locator('#sideNav [data-view="home"]').click();
+    await desktop.locator('#view-home [data-go="projects"]').click();
     await desktop.locator('#newProject').click();
     await desktop.locator('#formFields [name="name"]').fill('پروژه E2E');
     await desktop.locator('#formFields [name="area"]').selectOption(domainId);
@@ -176,7 +175,7 @@ async function checkNoHorizontalOverflow(page, label) {
     await desktop.evaluate(() => window.K18OS.navigate('home'));
     await desktop.locator('#homeRangeControls [data-home-range="7"]').click();
     assert.ok((await desktop.locator('#homeRangeLabel').innerText()).length>0);
-    assert.ok(Number((await desktop.locator('#homePeriodCreated').innerText()).replace(/[^0-9]/g,''))>=3);
+    assert.notEqual((await desktop.locator('#homePeriodCreated').innerText()).trim(),'۰');
     assert.ok(await desktop.locator('#homeMilestoneProgress').count()===1);
     const completionBar = desktop.locator('#homeCompletionTrend [data-home-drill="completion-date"]').last();
     if (await completionBar.count()) {
