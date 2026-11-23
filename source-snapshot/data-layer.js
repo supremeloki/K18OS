@@ -1,0 +1,319 @@
+(function (root, factory) {
+  const core = root.K18Core || (typeof module === 'object' && module.exports ? require('./core.js') : null);
+  const api = factory(core);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  root.K18Data = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (Core) {
+  'use strict';
+  if (!Core || typeof Core.normaliseState !== 'function') throw new Error('K18OS Core must load before Data Layer');
+
+  const CURRENT_SCHEMA_VERSION = 5;
+  const SETTINGS_SCHEMA_VERSION = 1;
+  const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
+  const COLLECTIONS = ['tasks','projects','domains','events','reviews','notes','teams'];
+  const REQUIRED = ['tasks','projects','domains'];
+  const TASK_LANES = ['inbox','now','next','someday','done'];
+  const PROJECT_STATUSES = ['active','paused','idea','done'];
+  const THEMES = ['turquoise','midnight','lime','light'];
+  const NOTIFICATION_CATEGORIES = ['critical','reminders','daily','insights','progress','reviews','strategic'];
+
+  const DOMAIN_REGISTRY = Object.freeze([
+    {id:'career',name:'مسیر حرفه‌ای و شغل',desc:'مهارت، فرصت شغلی، رزومه، برند حرفه‌ای و شبکه‌سازی',scope:'هویت حرفه‌ای، درآمد، فرصت‌ها و رشد شغلی',group:'career',inputs:['نقش و وضعیت شغلی','مهارت‌ها و شکاف‌ها','فرصت‌ها و موعدها','رزومه و نمونه‌کار','اقدام‌های شبکه‌سازی'],outputs:['اقدام بعدی شغلی','شواهد مهارت و دستاورد','تصمیم و موعد پیگیری']},
+    {id:'ai',name:'مهندسی هوش مصنوعی',desc:'یادگیری ماشین کاربردی، معماری، زیرساخت، عامل‌ها و تحقیق و توسعه',scope:'مهارت، معماری، پیاده‌سازی و انتشار محصول هوشمند',group:'technology',inputs:['مسئله و معیار موفقیت','داده و محدودیت‌ها','معماری و وابستگی‌ها','نتیجه آزمایش و ارزیابی','وضعیت استقرار'],outputs:['تصمیم فنی مستند','نتیجه آزمایش قابل تکرار','نسخه/تحویل قابل ارزیابی','ریسک و گام بعدی']},
+    {id:'products',name:'محصولات و کسب‌وکارها',desc:'محصول‌ها، پروژه‌ها، ایده‌ها و همکاری‌ها',scope:'محصول، مشتری، تیم، تحویل و عملیات',group:'career',inputs:['کاربر و مسئله','فرضیه و نیازمندی','وضعیت و مسئول','تحویل‌دادنی و موعد','بازخورد و سنجه'],outputs:['تصمیم محصولی','فاز و تحویل‌دادنی بعدی','شواهد پذیرش/انتشار','ریسک و مانع']},
+    {id:'education',name:'دانشگاه و پژوهش',desc:'درس‌ها، پژوهش، مقاله، کنفرانس و نقشه یادگیری',scope:'تحصیل، مبانی، مقاله، کنفرانس و گواهی',group:'education',inputs:['درس و نیم‌سال','تکلیف و امتحان','منبع و مقاله','مهلت و وضعیت','خروجی پژوهشی'],outputs:['برنامه مطالعه/تحویل','وضعیت درس و مهلت','مقاله/گزارش/ارسال قابل ارجاع']},
+    {id:'legal',name:'امور حقوقی و اداری',desc:'اسناد، مکاتبات، مهلت‌ها و پیگیری‌های اداری',scope:'ثبت مدارک، موعدها، مکاتبات و اقدامات رسمی',group:'legal',inputs:['موضوع و مرجع','سند و شماره پیگیری','تاریخ و مهلت','مکاتبه و پاسخ','وضعیت اقدام'],outputs:['اقدام بعدی و مهلت','فهرست مدارک ناقص','تاریخچه پیگیری مستند']},
+    {id:'health',name:'سلامت و آمادگی جسمانی',desc:'فعالیت، تغذیه، خواب، ریکاوری و عادت‌های سلامت',scope:'سلامت عمومی، آمادگی، انرژی و پیگیری حرفه‌ای',group:'health',inputs:['فعالیت و تمرین','خواب و ریکاوری','تغذیه و عادت','اندازه‌گیری و تاریخ','محدودیت یا توصیه متخصص'],outputs:['روند مبتنی بر داده','برنامه فعالیت/ریکاوری','سؤال یا اقدام برای متخصص؛ نه تشخیص خودکار']},
+    {id:'finance',name:'مالی و دارایی',desc:'درآمد، هزینه، تعهدات، پس‌انداز و تصمیم‌های مالی',scope:'جریان نقدی، بدهی، بودجه و دارایی',group:'finance',inputs:['مبلغ و واحد پول','تاریخ و دسته','درآمد/هزینه/بدهی','سررسید و سند','دارایی و تعهد'],outputs:['جریان نقدی ثبت‌شده','تعهد و سررسید','انحراف بودجه و تصمیم بعدی']},
+    {id:'relationships',name:'روابط و خانواده',desc:'خانواده، دوستان، ارتباطات و مرزبندی‌ها',scope:'کیفیت ارتباط، گفت‌وگو، تعهد و زمان مشترک',group:'relationships',inputs:['تعامل یا تعهد','موضوع قابل پیگیری','زمان و توافق','یادداشت غیرحساس و داوطلبانه'],outputs:['گفت‌وگو/پیگیری بعدی','تعهد روشن','مرز یا تصمیم ثبت‌شده؛ بدون امتیازدهی خودکار']},
+    {id:'personal',name:'زندگی شخصی و ذهن',desc:'تصمیم‌ها، ارزش‌ها، عادت‌ها و تعادل فردی',scope:'جهت زندگی، آرامش، عادت‌ها و تصمیم‌های فردی',group:'life',inputs:['هدف و ارزش','تصمیم و گزینه‌ها','عادت و مانع','بازتاب و تاریخ مرور'],outputs:['تصمیم روشن','اقدام بعدی','عادت قابل پیگیری']},
+    {id:'network',name:'شبکه و حضور دیجیتال',desc:'GitHub، LinkedIn، X، Telegram، Portfolio و ارتباطات',scope:'اعتبار حرفه‌ای، انتشار، ارتباط و جامعه',group:'relationships',inputs:['پلتفرم و پروفایل','محتوا/انتشار','ارتباط و پیگیری','بازخورد و نتیجه قابل مشاهده'],outputs:['به‌روزرسانی حضور دیجیتال','محتوای منتشرشده','پیگیری ارتباط حرفه‌ای']},
+    {id:'learning',name:'یادگیری و گواهی‌ها',desc:'دوره‌ها، مسیرهای تخصصی و مدارک حرفه‌ای',scope:'برنامه یادگیری، ارزیابی مهارت و شواهد توانمندی',group:'skills',inputs:['مهارت هدف','دوره و منبع','تمرین و زمان مطالعه','ارزیابی و مدرک'],outputs:['شواهد مهارت','برنامه تمرین بعدی','گواهی/خروجی قابل راستی‌آزمایی']},
+    {id:'operations',name:'زندگی روزمره و عملیات',desc:'کارهای خانه، خرید، امور جاری، قرارها و نگهداری',scope:'کارهای کوچک، تکرارشونده و تعهدهای روزانه',group:'life',inputs:['کار یا قرار','تکرار و موعد','مکان/منبع در صورت نیاز','وضعیت انجام'],outputs:['چک‌لیست تکمیل‌شده','یادآور یا time block','کار بعدی یا زمان نگهداری']}
+  ].map(item => Object.freeze({...item,inputs:Object.freeze(item.inputs),outputs:Object.freeze(item.outputs)})));
+
+  const DEFAULT_SETTINGS = Object.freeze({
+    schemaVersion: SETTINGS_SCHEMA_VERSION,
+    theme: 'turquoise',
+    notifications: Object.freeze({
+      enabled: true,
+      categories: Object.freeze({critical:true,reminders:true,daily:true,insights:true,progress:true,reviews:true,strategic:true}),
+      dailyCheckinTime: '20:30',
+      weeklyReviewDay: 6,
+      quietHours: Object.freeze({enabled:false,start:'23:00',end:'08:00'}),
+      priorities: Object.freeze({critical:100,reminders:60,daily:50,insights:55,progress:20,reviews:40,strategic:70}),
+      channels: Object.freeze({inApp:true,browser:false})
+    })
+  });
+
+  const KPI_DEFINITIONS = Object.freeze([
+    {id:'now_count',source:'tasks.lane',formula:'count(open task where lane=now)',meaning:'تعداد کارهای فعال NOW؛ سقف ۳'},
+    {id:'done_today',source:'tasks.done/completedAt',formula:'count(done=true and completedAt=local today)',meaning:'تکمیل ثبت‌شده امروز'},
+    {id:'inbox_count',source:'tasks.lane',formula:'count(open task where lane=inbox)',meaning:'ورودی‌های بررسی‌نشده'},
+    {id:'open_tasks',source:'tasks.done',formula:'count(task where done=false)',meaning:'کل کارهای باز'},
+    {id:'focus_ratio',source:'tasks.completedAt + tasks.lane',formula:'doneToday / (doneToday + openNow) * 100; null when denominator=0',meaning:'نسبت snapshot؛ معیار تکمیل برنامه یا بهره‌وری نیست'},
+    {id:'active_projects',source:'projects.status',formula:'count(project where status=active)',meaning:'پروژه‌های فعال'},
+    {id:'tracked_domains',source:'domains.status/priority/notes',formula:'count(domain with a non-empty user-entered status, priority or notes)',meaning:'حوزه‌های واقعاً پیکربندی‌شده؛ نبود داده Unknown است'},
+    {id:'notes_reviews',source:'notes + reviews',formula:'count(notes)+count(reviews)',meaning:'یادداشت‌ها و مرورهای ثبت‌شده'},
+    {id:'task_distribution',source:'tasks.lane/done',formula:'count per inbox/now/next/someday/done lane',meaning:'نمودار توزیع صف اجرا'},
+    {id:'project_distribution',source:'projects.status',formula:'count per active/paused/idea/done status',meaning:'نمودار وضعیت پروژه‌ها'},
+    {id:'upcoming_commitments',source:'tasks.due + events.date',formula:'next 4 open tasks with due>=today and next 4 events with date>=today; merge and take first 5',meaning:'تعهدهای آینده؛ overdue جداگانه در Notifications'},
+    {id:'domain_priority',source:'domains.priority/status/notes',formula:'configured domains sorted by priority high/medium/low, show first 6',meaning:'اولویت حوزه‌های دارای داده'},
+    {id:'system_health',source:'tasks.area + projects.status + events + notes/reviews',formula:'unassigned open tasks; paused projects; total events; notes+reviews',meaning:'چک‌لیست سلامت داده و کار'}
+  ].map(Object.freeze));
+
+  const isRecord = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  const validTime = value => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(value || ''));
+  const validDate = value => Boolean(Core.fromISO(value));
+  const clone = value => JSON.parse(JSON.stringify(value));
+
+  function validateSettings(value) {
+    const errors=[];
+    if(!isRecord(value)) return {valid:false,errors:['settings must be an object']};
+    const version=Number(value.schemaVersion||0);
+    if(!Number.isInteger(version)||version<0) errors.push('settings schemaVersion must be a non-negative integer');
+    if(version>SETTINGS_SCHEMA_VERSION) errors.push('settings schema is newer than this application');
+    if(value.theme!==undefined&&!THEMES.includes(value.theme)) errors.push('settings theme is invalid');
+    const n=value.notifications;
+    if(n!==undefined&&!isRecord(n)) errors.push('settings notifications must be an object');
+    if(isRecord(n)){
+      if(n.enabled!==undefined&&typeof n.enabled!=='boolean') errors.push('notifications.enabled must be boolean');
+      if(n.dailyCheckinTime!==undefined&&!validTime(n.dailyCheckinTime)) errors.push('notifications.dailyCheckinTime must be HH:mm');
+      if(n.weeklyReviewDay!==undefined&&(!Number.isInteger(n.weeklyReviewDay)||n.weeklyReviewDay<0||n.weeklyReviewDay>6)) errors.push('notifications.weeklyReviewDay must be 0..6');
+      if(n.categories!==undefined&&!isRecord(n.categories)) errors.push('notifications.categories must be an object');
+      if(isRecord(n.categories)) for(const key of NOTIFICATION_CATEGORIES) if(n.categories[key]!==undefined&&typeof n.categories[key]!=='boolean') errors.push('notifications.categories.'+key+' must be boolean');
+      if(n.priorities!==undefined&&!isRecord(n.priorities)) errors.push('notifications.priorities must be an object');
+      if(isRecord(n.priorities)) for(const key of NOTIFICATION_CATEGORIES) if(n.priorities[key]!==undefined&&(!Number.isFinite(n.priorities[key])||n.priorities[key]<0||n.priorities[key]>100)) errors.push('notifications.priorities.'+key+' must be 0..100');
+      if(n.channels!==undefined&&!isRecord(n.channels)) errors.push('notifications.channels must be an object');
+      if(isRecord(n.channels)) for(const key of ['inApp','browser']) if(n.channels[key]!==undefined&&typeof n.channels[key]!=='boolean') errors.push('notifications.channels.'+key+' must be boolean');
+      if(n.quietHours!==undefined&&!isRecord(n.quietHours)) errors.push('notifications.quietHours must be an object');
+      if(isRecord(n.quietHours)){
+        if(n.quietHours.enabled!==undefined&&typeof n.quietHours.enabled!=='boolean') errors.push('notifications.quietHours.enabled must be boolean');
+        if(n.quietHours.start!==undefined&&!validTime(n.quietHours.start)) errors.push('notifications.quietHours.start must be HH:mm');
+        if(n.quietHours.end!==undefined&&!validTime(n.quietHours.end)) errors.push('notifications.quietHours.end must be HH:mm');
+      }
+    }
+    return {valid:errors.length===0,errors};
+  }
+
+  function normalizeSettings(raw) {
+    if(!isRecord(raw)) raw={};
+    const version=Number(raw.schemaVersion||0);
+    if(!Number.isInteger(version)||version<0) throw new TypeError('Unsupported settings schema version');
+    if(version>SETTINGS_SCHEMA_VERSION) throw new Error('Settings were created by a newer K18OS schema');
+    const incoming=isRecord(raw.notifications)?raw.notifications:raw;
+    const base=DEFAULT_SETTINGS.notifications;
+    const categories={...base.categories};
+    const priorities={...base.priorities};
+    for(const key of NOTIFICATION_CATEGORIES){
+      if(incoming.categories&&typeof incoming.categories[key]==='boolean') categories[key]=incoming.categories[key];
+      if(incoming.priorities&&Number.isFinite(Number(incoming.priorities[key]))) priorities[key]=Math.max(0,Math.min(100,Number(incoming.priorities[key])));
+    }
+    const normalized={
+      schemaVersion:SETTINGS_SCHEMA_VERSION,
+      theme:THEMES.includes(raw.theme)?raw.theme:DEFAULT_SETTINGS.theme,
+      notifications:{
+        enabled:typeof incoming.enabled==='boolean'?incoming.enabled:base.enabled,
+        categories,
+        dailyCheckinTime:validTime(incoming.dailyCheckinTime)?incoming.dailyCheckinTime:base.dailyCheckinTime,
+        weeklyReviewDay:Number.isInteger(incoming.weeklyReviewDay)&&incoming.weeklyReviewDay>=0&&incoming.weeklyReviewDay<=6?incoming.weeklyReviewDay:base.weeklyReviewDay,
+        quietHours:{
+          enabled:typeof incoming.quietHours?.enabled==='boolean'?incoming.quietHours.enabled:base.quietHours.enabled,
+          start:validTime(incoming.quietHours?.start)?incoming.quietHours.start:base.quietHours.start,
+          end:validTime(incoming.quietHours?.end)?incoming.quietHours.end:base.quietHours.end
+        },
+        priorities,
+        channels:{
+          inApp:typeof incoming.channels?.inApp==='boolean'?incoming.channels.inApp:base.channels.inApp,
+          browser:typeof incoming.channels?.browser==='boolean'?incoming.channels.browser:base.channels.browser
+        }
+      }
+    };
+    return normalized;
+  }
+
+  function validateWorkspace(value) {
+    const errors=[];
+    if(!isRecord(value)) return {valid:false,errors:['workspace must be an object']};
+    const version=Number(value.schemaVersion||0);
+    if(!Number.isInteger(version)||version<0) errors.push('schemaVersion must be a non-negative integer');
+    if(version>CURRENT_SCHEMA_VERSION) errors.push('workspace schema is newer than this application');
+    const strict=version>=CURRENT_SCHEMA_VERSION;
+    for(const key of COLLECTIONS) if(value[key]!==undefined&&!Array.isArray(value[key])) errors.push(key+' must be an array');
+    for(const key of REQUIRED) if(!Array.isArray(value[key])) errors.push(key+' is required and must be an array');
+    for(const key of COLLECTIONS) if(Array.isArray(value[key])){
+      const seen=new Set();
+      value[key].forEach((item,index)=>{
+        if(!isRecord(item)){errors.push(key+'['+index+'] must be an object');return;}
+        const id=String(item.id||'').trim();
+        if(id&&seen.has(id)) errors.push(key+' contains duplicate id: '+id);
+        if(id) seen.add(id);
+        if(!strict)return;
+        if(['tasks','projects','domains','events','teams'].includes(key)&&!id) errors.push(key+'['+index+'] requires a stable id');
+        if(key==='tasks'){
+          if(!String(item.title||'').trim()) errors.push('tasks['+index+'] requires a title');
+          if(!TASK_LANES.includes(item.lane)) errors.push('tasks['+index+'] has an invalid lane');
+          if(typeof item.done!=='boolean') errors.push('tasks['+index+'].done must be boolean');
+        }
+        if(key==='projects'){
+          if(!String(item.name||'').trim()) errors.push('projects['+index+'] requires a name');
+          if(!PROJECT_STATUSES.includes(item.status)) errors.push('projects['+index+'] has an invalid status');
+          if(item.phases!==undefined&&!Array.isArray(item.phases)) errors.push('projects['+index+'].phases must be an array');
+          if(Array.isArray(item.phases)) item.phases.forEach((phase,pIndex)=>{
+            if(!isRecord(phase)||!String(phase.id||'').trim()||!String(phase.title||'').trim()) errors.push('projects['+index+'].phases['+pIndex+'] requires id and title');
+            if(isRecord(phase)&&!['planned','active','blocked','done'].includes(phase.status)) errors.push('phase status must be planned/active/blocked/done');
+            if(isRecord(phase)&&!Number.isInteger(phase.order)) errors.push('phase order must be an integer');
+            if(isRecord(phase)&&phase.dependencies!==undefined&&!Array.isArray(phase.dependencies)) errors.push('phase dependencies must be an array');
+            if(isRecord(phase)&&phase.deliverables!==undefined&&!Array.isArray(phase.deliverables)) errors.push('phase deliverables must be an array');
+          });
+        }
+        if(key==='domains'&&!String(item.name||'').trim()) errors.push('domains['+index+'] requires a name');
+        if(key==='events'){
+          if(!String(item.title||'').trim()) errors.push('events['+index+'] requires a title');
+          if(!validDate(item.date)) errors.push('events['+index+'] requires a valid ISO date');
+          if(!validTime(item.time)) errors.push('events['+index+'] requires a valid HH:mm time');
+          if(!Number.isFinite(Number(item.duration))||Number(item.duration)<15||Number(item.duration)>720) errors.push('events['+index+'] duration must be 15..720 minutes');
+          if(item.repeat!==undefined&&!['none','weekly'].includes(item.repeat)) errors.push('events['+index+'] has an invalid recurrence');
+        }
+        if(key==='teams'&&!String(item.name||'').trim()) errors.push('teams['+index+'] requires a name');
+      });
+    }
+    if(value.__k18osLocalData!==undefined){
+      if(!isRecord(value.__k18osLocalData)) errors.push('__k18osLocalData must be an object');
+      else for(const [key,item] of Object.entries(value.__k18osLocalData)) if(typeof item!=='string') errors.push('__k18osLocalData.'+key+' must be a string');
+    }
+    if(strict&&value.settings!==undefined){
+      const settings=validateSettings(value.settings);
+      if(!settings.valid) errors.push(...settings.errors.map(error=>'settings: '+error));
+    }
+    return {valid:errors.length===0,errors};
+  }
+
+  function normalizeWorkspace(raw,defaults) {
+    if(!isRecord(raw)) throw new TypeError('Workspace must be a plain object');
+    const version=Number(raw.schemaVersion||0);
+    if(!Number.isInteger(version)||version<0) throw new TypeError('Unsupported workspace schema version');
+    if(version>CURRENT_SCHEMA_VERSION) throw new Error('Backup was created by a newer K18OS schema');
+    const normalized=Core.normaliseState(raw,defaults);
+    normalized.schemaVersion=CURRENT_SCHEMA_VERSION;
+    normalized.projects=normalized.projects.map(project=>{
+      if(!isRecord(project)) return project;
+      const next={...project,status:project.status===undefined?'idea':project.status};
+      if(Array.isArray(project.phases)) next.phases=project.phases.map((phase,index)=>isRecord(phase)?{...phase,status:phase.status||'planned',order:Number.isInteger(phase.order)?phase.order:index,dependencies:Array.isArray(phase.dependencies)?phase.dependencies:[],deliverables:Array.isArray(phase.deliverables)?phase.deliverables:[]}:phase);
+      return next;
+    });
+    if(raw.settings!==undefined) normalized.settings=normalizeSettings(raw.settings);
+    const validation=validateWorkspace(normalized);
+    if(!validation.valid) throw new Error('Invalid K18OS workspace: '+validation.errors.join('; '));
+    return normalized;
+  }
+
+  function calculateHomeMetrics(workspace,today=Core.localISO()) {
+    const tasks=Array.isArray(workspace?.tasks)?workspace.tasks:[];
+    const projects=Array.isArray(workspace?.projects)?workspace.projects:[];
+    const domains=Array.isArray(workspace?.domains)?workspace.domains:[];
+    const events=Array.isArray(workspace?.events)?workspace.events:[];
+    const notes=Array.isArray(workspace?.notes)?workspace.notes:[];
+    const reviews=Array.isArray(workspace?.reviews)?workspace.reviews:[];
+    const openTasks=tasks.filter(task=>!task.done);
+    const nowTasks=openTasks.filter(task=>task.lane==='now');
+    const inboxTasks=openTasks.filter(task=>task.lane==='inbox');
+    const doneToday=tasks.filter(task=>task.done&&task.completedAt===today).length;
+    const activeProjects=projects.filter(project=>project.status==='active');
+    const trackedDomains=domains.filter(domain=>String(domain.status||'').trim()||String(domain.priority||'').trim()||String(domain.notes||'').trim());
+    const focusBase=doneToday+nowTasks.length;
+    const focusPercent=focusBase?Math.min(100,Math.round(doneToday/focusBase*100)):null;
+    const taskDistribution=[
+      {id:'inbox',label:'ورودی',value:inboxTasks.length},
+      {id:'now',label:'NOW',value:nowTasks.length},
+      {id:'next',label:'NEXT',value:openTasks.filter(task=>task.lane==='next').length},
+      {id:'someday',label:'SOMEDAY',value:openTasks.filter(task=>task.lane==='someday').length},
+      {id:'done',label:'انجام‌شده',value:tasks.filter(task=>task.done).length}
+    ];
+    const projectDistribution=[
+      {id:'active',label:'فعال',value:projects.filter(project=>project.status==='active').length},
+      {id:'paused',label:'متوقف',value:projects.filter(project=>project.status==='paused').length},
+      {id:'idea',label:'ایده',value:projects.filter(project=>project.status==='idea').length},
+      {id:'done',label:'تمام‌شده',value:projects.filter(project=>project.status==='done').length}
+    ];
+    const dueTasks=tasks.filter(task=>!task.done&&task.due&&task.due>=today).sort((a,b)=>a.due.localeCompare(b.due)).slice(0,4);
+    const upcomingEvents=events.filter(event=>event.date>=today).sort((a,b)=>a.date.localeCompare(b.date)||String(a.time||'').localeCompare(String(b.time||''))).slice(0,4);
+    const upcoming=[...dueTasks.map(task=>({date:task.due,title:task.title,kind:'موعد کار'})),...upcomingEvents.map(event=>({date:event.date,title:event.title,kind:'رویداد'}))]
+      .sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5);
+    const priorityOrder={بالا:0,متوسط:1,پایین:2};
+    const configuredDomains=[...trackedDomains].sort((a,b)=>(priorityOrder[a.priority]??3)-(priorityOrder[b.priority]??3));
+    const unassignedOpenTasks=openTasks.filter(task=>!task.area).length;
+    const pausedProjects=projects.filter(project=>project.status==='paused').length;
+    return {
+      openTasks,nowTasks,inboxTasks,doneToday,activeProjects,trackedDomains,configuredDomains,focusPercent,
+      taskDistribution,projectDistribution,upcoming,notesReviewsCount:notes.length+reviews.length,
+      health:{unassignedOpenTasks,pausedProjects,totalEvents:events.length,notesReviewsCount:notes.length+reviews.length}
+    };
+  }
+
+  function createBackup(workspace,exportedAt) {
+    const validation=validateWorkspace(workspace);
+    if(!validation.valid) throw new Error('Cannot export invalid workspace: '+validation.errors.join('; '));
+    return {app:'K18OS',schemaVersion:CURRENT_SCHEMA_VERSION,exportedAt:exportedAt||new Date().toISOString(),data:{...workspace,schemaVersion:CURRENT_SCHEMA_VERSION}};
+  }
+
+  function parseBackup(text) {
+    if(typeof text!=='string') throw new TypeError('Backup content must be text');
+    if(typeof TextEncoder!=='undefined'&&new TextEncoder().encode(text).length>MAX_BACKUP_BYTES) throw new Error('Backup file exceeds the 5 MiB safety limit');
+    let parsed;
+    try{parsed=JSON.parse(text);}catch{throw new Error('Backup is not valid JSON');}
+    if(!isRecord(parsed)) throw new Error('Backup root must be an object');
+    if(parsed.app!==undefined&&parsed.app!=='K18OS') throw new Error('Backup belongs to another application');
+    const envelopeVersion=Number(parsed.schemaVersion||0);
+    if(!Number.isInteger(envelopeVersion)||envelopeVersion<0) throw new Error('Backup envelope has an invalid schema version');
+    if(envelopeVersion>CURRENT_SCHEMA_VERSION) throw new Error('Backup envelope was created by a newer K18OS schema');
+    const raw=isRecord(parsed.data)?parsed.data:parsed;
+    const validation=validateWorkspace(raw);
+    if(!validation.valid) throw new Error('Invalid K18OS backup: '+validation.errors.join('; '));
+    return raw;
+  }
+
+  function createLocalStore(storage,key) {
+    if(!storage||typeof storage.getItem!=='function'||typeof storage.setItem!=='function'||typeof storage.removeItem!=='function') throw new TypeError('A Storage-compatible adapter is required');
+    if(!key||typeof key!=='string') throw new TypeError('A storage key is required');
+    return Object.freeze({
+      readRaw(){return storage.getItem(key);},
+      write(value){
+        if(!isRecord(value)) throw new TypeError('Only workspace objects can be persisted');
+        const candidate={...value,schemaVersion:CURRENT_SCHEMA_VERSION};
+        const validation=validateWorkspace(candidate);
+        if(!validation.valid) throw new Error('Cannot persist invalid workspace: '+validation.errors.join('; '));
+        storage.setItem(key,JSON.stringify(candidate));
+      },
+      clear(){storage.removeItem(key);}
+    });
+  }
+
+  function createSettingsStore(storage,key='k18os.settings.v1') {
+    if(!storage||typeof storage.getItem!=='function'||typeof storage.setItem!=='function'||typeof storage.removeItem!=='function') throw new TypeError('A Storage-compatible adapter is required');
+    return Object.freeze({
+      readRaw(){return storage.getItem(key);},
+      read(){
+        const raw=storage.getItem(key);
+        if(!raw) return normalizeSettings({});
+        let parsed;
+        try{parsed=JSON.parse(raw);}catch{return normalizeSettings({});}
+        return normalizeSettings(parsed);
+      },
+      write(value){
+        const normalized=normalizeSettings(value);
+        const validation=validateSettings(normalized);
+        if(!validation.valid) throw new Error('Cannot persist invalid settings: '+validation.errors.join('; '));
+        storage.setItem(key,JSON.stringify(normalized));
+        return clone(normalized);
+      },
+      clear(){storage.removeItem(key);}
+    });
+  }
+
+  return Object.freeze({
+    CURRENT_SCHEMA_VERSION,SETTINGS_SCHEMA_VERSION,MAX_BACKUP_BYTES,DOMAIN_REGISTRY,KPI_DEFINITIONS,DEFAULT_SETTINGS,
+    validateWorkspace,normalizeWorkspace,calculateHomeMetrics,createBackup,parseBackup,createLocalStore,
+    normalizeSettings,validateSettings,createSettingsStore
+  });
+});

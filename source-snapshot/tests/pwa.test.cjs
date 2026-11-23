@@ -153,7 +153,7 @@ test('initial splash uses the ThinkingOrbs Composing canvas and stays visible fo
   assert.ok(buildScript.includes("grep -q 'id=") && buildScript.includes("thinkingOrb"), 'production build must assert the orb canvas is shipped');
   assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 1800' public/orb-loader.js"));
 
-  assert.ok(sw.includes('v5-3-3-api-fetch'));
+  assert.ok(sw.includes('v5-3-4-data-foundation'));
   assert.match(orbLoader, /MIN_VISIBLE_MS = 1800/);
   assert.match(orbLoader, /BOOT_TIMEOUT_MS = 12000/);
   assert.match(orbLoader, /splashRecovery/);
@@ -250,4 +250,37 @@ test('notification center exposes seven categories, check-in and settings', () =
   assert.ok(html.includes('src="notifications.js"'));
   assert.match(engine, /deduplicationKey/);
   assert.match(engine, /todayCheckin/);
+});
+
+test('versioned data layer is loaded and shipped in the PWA shell', () => {
+  const dataLayer = read('data-layer.js');
+  assert.ok(html.includes('data-layer.js'));
+  assert.ok(sw.includes('data-layer.js'));
+  assert.ok(buildScript.includes('public/data-layer.js'));
+  assert.ok(dataLayer.includes('CURRENT_SCHEMA_VERSION = 5'));
+});
+
+test('app uses the data layer for Home calculations, versioned settings and guarded recovery', () => {
+  const app = read('app.js');
+  const settings = read('settings.js');
+  const notifications = read('notifications.js');
+  assert.ok(app.includes('Data.calculateHomeMetrics'));
+  assert.ok(app.includes('K18OS_LOCAL_PERSIST_FAILED'));
+  assert.ok(settings.includes('createSettingsStore'));
+  assert.ok(notifications.includes('Data.normalizeSettings'));
+});
+
+test('phase documents contain the required product, design and architecture deliverables', () => {
+  const phase1 = read('../docs/phase-1-product-contract.md');
+  const phase2 = read('../docs/phase-2-ux-ia-design-system.md');
+  const phase3 = read('../docs/phase-3-core-data-foundation.md');
+  assert.ok(phase1.includes('Product-level Data Dictionary'));
+  assert.ok(phase1.includes('Twelve Life Domains'));
+  assert.ok(phase2.includes('Spacing, radius, elevation and interaction states'));
+  assert.ok(phase2.includes('Alert/attention surface'));
+  assert.ok(phase2.includes('inline SVG symbol sprite'));
+  assert.ok(phase2.includes('182-day task/study activity map'));
+  assert.ok(phase3.includes('Settings schema v1'));
+  assert.ok(phase3.includes('Data.calculateHomeMetrics'));
+  assert.ok(phase3.includes('55/55 tests'));
 });
