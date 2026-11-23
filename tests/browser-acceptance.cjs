@@ -133,17 +133,17 @@ async function checkNoHorizontalOverflow(page, label) {
     const taskId = task.id;
 
     // Edit the task and verify a durable change-history event.
-    await desktop.locator('[data-edit-task="' + taskId + '"]').click();
+    await desktop.locator('#view-execution [data-edit-task="' + taskId + '"]').click();
     assert.ok(await desktop.locator('.task-history-list li').count() >= 1, 'created history should appear in edit form');
     await desktop.locator('#formFields [name="description"]').fill('شرح ویرایش‌شده');
     await desktop.locator('#entityForm button[type="submit"]').click();
     await desktop.locator('#modal').waitFor({ state: 'hidden' });
-    await desktop.locator('[data-edit-task="' + taskId + '"]').click();
+    await desktop.locator('#view-execution [data-edit-task="' + taskId + '"]').click();
     assert.ok((await desktop.locator('.task-history-panel').innerText()).includes('ویرایش کار'), 'edit event should be retained');
     await desktop.locator('#closeModal').click();
 
     // Completion creates the next recurrence and keeps both records.
-    await desktop.locator('[data-complete="' + taskId + '"]').click();
+    await desktop.locator('#view-execution [data-complete="' + taskId + '"]').click();
     const recurrenceState = await desktop.evaluate(title => {
       const state = window.K18OS.getState();
       return {
