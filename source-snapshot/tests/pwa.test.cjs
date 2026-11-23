@@ -204,7 +204,7 @@ test('manifest is installable and uses subpath-safe relative URLs', () => {
 });
 
 test('all app-shell resources required by the service worker exist', () => {
-  for (const asset of ['index.html','styles.css','design-system.css','orb-loader.js','core.js','charts.js','app.js','settings.js','manifest.webmanifest','icon.svg','icon-192.webp','icon-512.webp']) {
+  for (const asset of ['index.html','styles.css','design-system.css','orb-loader.js','time-engine.js','core.js','execution-engine.js','project-engine.js','data-layer.js','life-domain-engine.js','charts.js','app.js','notifications.js','settings.js','manifest.webmanifest','icon.svg','icon-192.webp','icon-512.webp']) {
     assert.ok(fs.existsSync(path.join(root, asset)), `missing ${asset}`);
     assert.ok(sw.includes(`'./${asset}'`), `service worker does not precache ${asset}`);
   }
@@ -257,7 +257,7 @@ test('versioned data layer is loaded and shipped in the PWA shell', () => {
   assert.ok(html.includes('data-layer.js'));
   assert.ok(sw.includes('data-layer.js'));
   assert.ok(buildScript.includes('public/data-layer.js'));
-  assert.ok(dataLayer.includes('CURRENT_SCHEMA_VERSION = 6'));
+  assert.ok(dataLayer.includes('CURRENT_SCHEMA_VERSION = 7'));
   const execution = read('execution-engine.js');
   assert.ok(html.includes('execution-engine.js'));
   assert.ok(sw.includes('execution-engine.js'));
@@ -377,3 +377,5 @@ test('Phase 6 execution workflows are integrated and history is durable', () => 
 
 test('phase 8–10 engines are shipped and wired before the app modules',()=>{assert.match(html,/time-engine\.js/);assert.match(html,/life-domain-engine\.js/);assert.ok(html.indexOf('time-engine.js')<html.indexOf('app.js'));assert.ok(html.indexOf('life-domain-engine.js')<html.indexOf('app.js'));assert.match(buildScript,/public\/time-engine\.js/);assert.match(buildScript,/public\/life-domain-engine\.js/);});
 test('twelve-domain registry and review UI plus settings controls are present',()=>{assert.match(app,/window\.K18LifeDomains/);assert.match(app,/data-domain-template/);assert.match(app,/saveDomainReview/);assert.match(html,/id="timeZoneSelect"/);assert.match(html,/id="notificationsEnabled"/);assert.match(html,/id="weeklyReviewDay"/);assert.match(html,/id="settingsDiagnostics"/);});
+
+test('Phase 8 TimeBlock is included in the versioned offline shell',()=>{assert.match(sw,/k18os-v5-7-1-phases-8-10/);assert.match(sw,/\.\/time-engine\.js/);assert.match(sw,/\.\/life-domain-engine\.js/);assert.match(html,/id="calendarAddTimeBlock"/);assert.match(html,/id="timeAllocationSummary"/);assert.match(app,/Time\.normalizeTimeBlock/);assert.match(dataLayer,/CURRENT_SCHEMA_VERSION = 7/);});

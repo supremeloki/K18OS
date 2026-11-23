@@ -1,7 +1,7 @@
 'use strict';
-const CACHE_NAME = 'k18os-v5-7-1-project-engine';
+const CACHE_NAME = 'k18os-v5-7-1-phases-8-10';
 const APP_SHELL = [
-  './', './index.html', './styles.css', './design-system.css', './orb-loader.js', './core.js', './execution-engine.js', './project-engine.js', './data-layer.js', './charts.js', './app.js', './notifications.js', './settings.js',
+  './', './index.html', './styles.css', './design-system.css', './orb-loader.js', './time-engine.js', './core.js', './execution-engine.js', './project-engine.js', './data-layer.js', './life-domain-engine.js', './charts.js', './app.js', './notifications.js', './settings.js',
   './manifest.webmanifest', './icon.svg', './icon-192.webp', './icon-512.webp'
 ];
 self.addEventListener('install', event => {

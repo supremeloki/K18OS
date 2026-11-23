@@ -16,7 +16,6 @@ cp source-snapshot/index.html \
    source-snapshot/design-system.css \
    source-snapshot/orb-loader.js \
    source-snapshot/time-engine.js \
-   source-snapshot/time-engine.js \
    source-snapshot/core.js \
    source-snapshot/execution-engine.js \
    source-snapshot/project-engine.js \

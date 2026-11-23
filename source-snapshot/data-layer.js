@@ -8,10 +8,10 @@
   'use strict';
   if (!Core || typeof Core.normaliseState !== 'function') throw new Error('K18OS Core must load before Data Layer');
 
-  const CURRENT_SCHEMA_VERSION = 6;
+  const CURRENT_SCHEMA_VERSION = 7;
   const SETTINGS_SCHEMA_VERSION = 1;
   const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
-  const COLLECTIONS = ['tasks','projects','domains','events','reviews','notes','teams','taskHistory'];
+  const COLLECTIONS = ['tasks','projects','domains','events','timeBlocks','reviews','notes','teams','taskHistory'];
   const REQUIRED = ['tasks','projects','domains','taskHistory'];
   const TASK_LANES = ['inbox','now','next','someday','done'];
   const PROJECT_STATUSES = ['active','paused','idea','done'];
@@ -154,6 +154,7 @@
     const strict=version>=CURRENT_SCHEMA_VERSION;
     for(const key of COLLECTIONS) if(value[key]!==undefined&&!Array.isArray(value[key])) errors.push(key+' must be an array');
     for(const key of REQUIRED) if(!Array.isArray(value[key])) errors.push(key+' is required and must be an array');
+    if(strict&&!Array.isArray(value.timeBlocks)) errors.push('timeBlocks is required for schema v7');
     for(const key of COLLECTIONS) if(Array.isArray(value[key])){
       const seen=new Set();
       value[key].forEach((item,index)=>{
@@ -162,7 +163,7 @@
         if(id&&seen.has(id)) errors.push(key+' contains duplicate id: '+id);
         if(id) seen.add(id);
         if(!strict)return;
-        if(['tasks','projects','domains','events','teams','taskHistory'].includes(key)&&!id) errors.push(key+'['+index+'] requires a stable id');
+        if(['tasks','projects','domains','events','timeBlocks','teams','taskHistory'].includes(key)&&!id) errors.push(key+'['+index+'] requires a stable id');
         if(key==='tasks'){
           if(!String(item.title||'').trim()) errors.push('tasks['+index+'] requires a title');
           if(!TASK_LANES.includes(item.lane)) errors.push('tasks['+index+'] has an invalid lane');
@@ -211,11 +212,27 @@
           if(item.timeZone!==undefined&&!Core.validTimeZone(item.timeZone)) errors.push('events['+index+'].timeZone must be a valid IANA identifier');
           if(item.dstDisambiguation!==undefined&&!['ask','earlier','later'].includes(item.dstDisambiguation)) errors.push('events['+index+'].dstDisambiguation is invalid');
         }
+        if(key==='timeBlocks'){
+          if(!String(item.title||'').trim()) errors.push('timeBlocks['+index+'] requires a title');
+          const instant=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)&&validDate(value.slice(0,10))&&Number.isFinite(Date.parse(value));
+          if(!instant(item.startAt)||!instant(item.endAt)||Date.parse(item.endAt)<=Date.parse(item.startAt)) errors.push('timeBlocks['+index+'] requires an ordered absolute ISO interval');
+          else if(Date.parse(item.endAt)-Date.parse(item.startAt)>86400000) errors.push('timeBlocks['+index+'] cannot exceed 24 hours');
+          if(!Core.validTimeZone(item.timeZone)) errors.push('timeBlocks['+index+'].timeZone must be a valid IANA identifier');
+          if(!['work','study','health','project','personal','other'].includes(item.category)) errors.push('timeBlocks['+index+'] has an invalid category');
+          if(item.actualMinutesRecorded!==true&&item.actualMinutesRecorded!==false) errors.push('timeBlocks['+index+'].actualMinutesRecorded must be boolean');
+          if(item.actualMinutesRecorded===true&&(!Number.isInteger(item.actualMinutes)||item.actualMinutes<0||item.actualMinutes>1440)) errors.push('timeBlocks['+index+'].actualMinutes must be 0..1440 when recorded');
+          if(item.actualMinutesRecorded===false&&item.actualMinutes!==null&&item.actualMinutes!==undefined) errors.push('timeBlocks['+index+'] cannot contain unrecorded actual minutes');
+          if(item.taskId!==undefined&&typeof item.taskId!=='string') errors.push('timeBlocks['+index+'].taskId must be a string');
+          if(item.projectId!==undefined&&typeof item.projectId!=='string') errors.push('timeBlocks['+index+'].projectId must be a string');
+          if(item.notes!==undefined&&(typeof item.notes!=='string'||item.notes.length>2000)) errors.push('timeBlocks['+index+'].notes must be at most 2000 characters');
+        }
         if(key==='teams'&&!String(item.name||'').trim()) errors.push('teams['+index+'] requires a name');
       });
     }
-    if(strict&&Array.isArray(value.tasks)&&Array.isArray(value.projects)){
+    if(strict&&Array.isArray(value.tasks)&&Array.isArray(value.projects)&&Array.isArray(value.timeBlocks)){
       const projects=new Map(value.projects.map(project=>[project.id,project]));
+      const taskIds=new Set(value.tasks.map(task=>task.id));
+      value.timeBlocks.forEach((block,index)=>{if(block.taskId&&!taskIds.has(block.taskId))errors.push('timeBlocks['+index+'].taskId references a missing task');if(block.projectId&&!projects.has(block.projectId))errors.push('timeBlocks['+index+'].projectId references a missing project');});
       value.tasks.forEach((task,index)=>{if(task.phaseId){const project=projects.get(task.projectId);if(!project||!Array.isArray(project.phases)||!project.phases.some(phase=>phase.id===task.phaseId))errors.push('tasks['+index+'].phaseId must reference a phase in its linked project');}});
     }
     if(value.__k18osLocalData!==undefined){
@@ -234,6 +251,7 @@
     const version=Number(raw.schemaVersion||0);
     if(!Number.isInteger(version)||version<0) throw new TypeError('Unsupported workspace schema version');
     if(version>CURRENT_SCHEMA_VERSION) throw new Error('Backup was created by a newer K18OS schema');
+    if(version>=7&&!Array.isArray(raw.timeBlocks)) throw new Error('Schema-v7 workspace requires a timeBlocks array');
     const normalized=Core.normaliseState(raw,defaults);
     normalized.schemaVersion=CURRENT_SCHEMA_VERSION;
     normalized.projects=normalized.projects.map(project=>{
@@ -242,6 +260,7 @@
       if(Array.isArray(project.phases)) next.phases=project.phases.map((phase,index)=>isRecord(phase)?{...phase,status:phase.status||'planned',order:Number.isInteger(phase.order)?phase.order:index,dependencies:Array.isArray(phase.dependencies)?phase.dependencies:[],deliverables:Array.isArray(phase.deliverables)?phase.deliverables:[]}:phase);
       return next;
     });
+    normalized.timeBlocks=(Array.isArray(raw.timeBlocks)?raw.timeBlocks:[]).map(item=>isRecord(item)?{...item,id:String(item.id||''),title:String(item.title||''),taskId:String(item.taskId||''),projectId:String(item.projectId||''),actualMinutesRecorded:item.actualMinutesRecorded===true,actualMinutes:item.actualMinutesRecorded===true?item.actualMinutes:null,notes:String(item.notes||'')}:item);
     normalized.tasks=normalized.tasks.map(task=>({
       ...Core.normaliseTask(task),
       status:task.done||task.lane==='done'?'done':TASK_STATUSES.includes(task.status)?task.status:'todo'
