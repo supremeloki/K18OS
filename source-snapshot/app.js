@@ -1272,7 +1272,12 @@
       return;
     }
 
-    $('#domainList').innerHTML = visibleDomains.map(item => `<button type="button" class="area-select ${item.id===domain.id?'active':''}" data-domain="${escapeHTML(item.id)}"><span>${escapeHTML(item.name)}</span><span aria-hidden="true">›</span></button>`).join('');
+    $('#domainList').innerHTML = visibleDomains.map(item => {
+      const identity=item.taxonomyId||item.id;
+      const latest=window.K18LifeDomains?.getLatestDomainEntry(state.domainEntries,identity)||null;
+      const meta=latest?('آخرین داده: '+formatDomainEntryValue(latest)+' · '+latest.recordedAt):'داده ثبت نشده';
+      return `<button type="button" class="area-select ${item.id===domain.id?'active':''}" data-domain="${escapeHTML(item.id)}"><span>${escapeHTML(item.name)}<small>${escapeHTML(meta)}</small></span><span aria-hidden="true">›</span></button>`;
+    }).join('');
     $('#domainDetail').innerHTML = `
       <div class="eyebrow">${escapeHTML(category?.title || 'PERSONAL DOMAIN')}</div><h2>${escapeHTML(domain.name)}</h2><p>${escapeHTML(domain.desc||'توضیحی ثبت نشده است.')}</p>
       <div class="resource-links">${externalAnchor(domain.url,'بازکردن وب‌سایت / مرجع حوزه')}</div>
@@ -1299,7 +1304,7 @@
       '<section class="domain-entry-panel"><h3 class="section-title">ثبت دادهٔ واقعی حوزه</h3><p class="domain-review-note">هر ورودی با تاریخ و نوع مشخص ذخیره می‌شود؛ مقدار ثبت‌نشده حدس زده نمی‌شود و امتیاز خودکار نداریم.</p>' +
       '<div class="domain-entry-form"><label>تاریخ ثبت<input id="domainEntryRecordedAt" type="date" value="' + escapeHTML(localISO()) + '" required></label>' +
       '<label>نوع داده<select id="domainEntryValueType"><option value="text">متن</option><option value="number">عدد</option><option value="date">تاریخ</option><option value="boolean">بله / خیر</option><option value="duration">مدت</option><option value="currency">مبلغ</option><option value="percentage">درصد</option></select></label>' +
-      '<label>مقدار<input id="domainEntryValue" type="text" maxlength="2000" required></label><label>واحد (برای دادهٔ عددی الزامی)<input id="domainEntryUnit" type="text" maxlength="40"></label>' +
+      '<label>مقدار<input id="domainEntryValue" type="text" maxlength="2000" placeholder="متن، عدد، تاریخ ISO یا true/false" required></label><label>واحد (برای دادهٔ عددی الزامی)<input id="domainEntryUnit" type="text" maxlength="40"></label>' +
       '<label class="full">یادداشت<textarea id="domainEntryNote" maxlength="2000"></textarea></label><label class="full">لینک شاهد / سند<input id="domainEntryEvidence" type="url" maxlength="2048" placeholder="https://..."></label>' +
       '<button type="button" class="btn primary small" id="saveDomainEntry">ثبت داده</button></div><div class="domain-entry-history">' + entryHistory + '</div></section>' +
       '<section class="domain-review-panel"><h3 class="section-title">مرور دوره‌ای این حوزه</h3><p class="domain-review-note">هیچ امتیاز خودکاری ساخته نمی‌شود؛ فقط شواهد، موانع و تصمیم واقعی ثبت می‌شود.</p><div class="domain-review-form"><label>چرخه<select id="domainReviewPeriod"><option value="weekly">هفتگی</option><option value="monthly">ماهانه</option></select></label><label>دستاورد / واقعیت<textarea id="domainReviewWins" maxlength="2000"></textarea></label><label>مانع / ریسک<textarea id="domainReviewBlocks" maxlength="2000"></textarea></label><label>تصمیم<textarea id="domainReviewDecision" maxlength="2000"></textarea></label><label>اقدام بعدی<textarea id="domainReviewNext" maxlength="2000"></textarea></label><label>شواهد قابل ارجاع<textarea id="domainReviewEvidence" maxlength="2000"></textarea></label><button type="button" class="btn primary small" id="saveDomainReview">ثبت مرور واقعی</button></div><div class="domain-review-history">' + reviewHistory + '</div></section>');
@@ -1803,7 +1808,8 @@
       data.taxonomyId = data.taxonomyId || '';
       if (existing) {
         const oldIdentity=existing.taxonomyId||existing.id,nextIdentity=data.taxonomyId||existing.id;
-        const hasHistory=state.reviews.some(item=>item.domainId===oldIdentity)||state.domainEntries.some(item=>item.domainId===oldIdentity);
+        const oldKeys=new Set([existing.id,existing.taxonomyId].filter(Boolean));
+        const hasHistory=state.reviews.some(item=>oldKeys.has(item.domainId))||state.domainEntries.some(item=>oldKeys.has(item.domainId));
         if(oldIdentity!==nextIdentity&&hasHistory){toast('شناسهٔ حوزه به سابقهٔ داده و مرور متصل است و قابل تغییر نیست.','error');return;}
         Object.assign(existing,data,{updatedAt:now});
       } else { const duplicate=data.taxonomyId && state.domains.find(item=>item.taxonomyId===data.taxonomyId || item.id===data.taxonomyId); if(duplicate){toast('این حوزه مادر قبلاً ثبت شده است؛ همان رکورد را ویرایش کن.','error');return;} const created={id:makeId('domain'),...data,createdAt:now}; state.domains.unshift(created); selectedDomain=created.id; }
