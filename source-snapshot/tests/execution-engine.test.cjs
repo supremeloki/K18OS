@@ -1,0 +1,76 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const Core=require('../core.js');
+const Execution=require('../execution-engine.js');
+
+const tasks=[
+  {id:'n1',title:'کار NOW یک',lane:'now',status:'todo',priority:'بالا',done:false,tags:['AI'],createdAt:'2026-11-20T10:00:00.000Z'},
+  {id:'n2',title:'کار NOW دو',lane:'now',status:'in_progress',priority:'متوسط',done:false,tags:[],createdAt:'2026-11-20T11:00:00.000Z'},
+  {id:'n3',title:'کار NOW سه',lane:'now',status:'blocked',priority:'پایین',done:false,tags:[],createdAt:'2026-11-20T12:00:00.000Z'},
+  {id:'x1',title:'NEXT یک',lane:'next',status:'todo',priority:'متوسط',done:false,tags:[],createdAt:'2026-11-20T12:00:00.000Z'},
+  {id:'in1',title:'ورودی',lane:'inbox',status:'todo',priority:'متوسط',done:false,tags:['Research'],createdAt:'2026-11-20T13:00:00.000Z'}
+];
+
+test('lane capacity prevents exceeding NOW 3 and NEXT 5 while allowing an edit within its own slot',()=>{
+  assert.deepEqual(Execution.canMoveToLane(tasks,'now','n2'),{allowed:true,lane:'now',count:2,limit:3,reason:''});
+  const fullNow=Execution.canMoveToLane(tasks,'now');
+  assert.equal(fullNow.allowed,false);
+  assert.equal(fullNow.limit,3);
+  assert.match(fullNow.reason,/ظرفیت NOW پر است/);
+  const next=[...tasks,...Array.from({length:4},(_,index)=>({id:'next-'+index,lane:'next',done:false}))];
+  assert.equal(Execution.canMoveToLane(next,'next').allowed,false);
+  assert.equal(Execution.canMoveToLane(tasks,'inbox').allowed,true);
+  assert.equal(Execution.canMoveToLane(tasks,'invalid').allowed,false);
+});
+
+test('tags normalize to unique, bounded Persian/Latin labels',()=>{
+  const normalized=Execution.normalizeTags('AI، پژوهش, AI; سیستم\nسیستم');
+  assert.deepEqual(normalized,['AI','پژوهش','سیستم']);
+  const many=Execution.normalizeTags(Array.from({length:15},(_,i)=>'tag-'+i));
+  assert.equal(many.length,12);
+  assert.ok(many.every(tag=>tag.length<=40));
+});
+
+test('execution normalization preserves new status, recurrence, relationships and metadata',()=>{
+  const normalized=Execution.normalizeTask({
+    id:'task-1',title:'  کار  ',lane:'next',status:'blocked',priority:'بالا',due:'2026-11-27',
+    time:'09:30',area:'ai',projectId:'p1',tags:'AI, NLP, AI',repeat:'weekly',repeatUntil:'2026-12-18'
+  });
+  assert.equal(normalized.title,'کار');
+  assert.equal(normalized.status,'blocked');
+  assert.equal(normalized.projectId,'p1');
+  assert.equal(normalized.area,'ai');
+  assert.deepEqual(normalized.tags,['AI','NLP']);
+  assert.equal(normalized.repeat,'weekly');
+  assert.equal(normalized.repeatUntil,'2026-12-18');
+});
+
+test('recurrence generates daily, weekly and month-clamped due dates without infinite loops',()=>{
+  assert.equal(Execution.nextOccurrenceDate('2026-11-23','daily'),'2026-11-24');
+  assert.equal(Execution.nextOccurrenceDate('2026-11-23','weekly'),'2026-11-30');
+  assert.equal(Execution.nextOccurrenceDate('2026-01-31','monthly'),'2026-02-28');
+  assert.equal(Execution.nextOccurrenceDate('2028-01-31','monthly'),'2028-02-29');
+  assert.equal(Execution.nextOccurrenceDate('2026-11-23','none'),null);
+  assert.equal(Execution.nextOccurrenceDate('bad','weekly'),null);
+});
+
+test('task diff identifies changed values and ignores unchanged fields',()=>{
+  const before={id:'t1',title:'قدیمی',lane:'inbox',status:'todo',tags:['AI']};
+  const after={...before,title:'جدید',lane:'next',tags:['AI','ML']};
+  const changes=Execution.diffTask(before,after);
+  assert.deepEqual(Object.keys(changes).sort(),['lane','tags','title']);
+  assert.equal(changes.title.from,'قدیمی');
+  assert.equal(changes.title.to,'جدید');
+});
+
+test('search, lane/status filters and deterministic sort operate across related entities',()=>{
+  const projects=[{id:'p1',name:'سامانه تحلیل'}];
+  const domains=[{id:'ai',name:'مهندسی هوش مصنوعی'}];
+  const linked={...tasks[4],projectId:'p1',area:'ai',tags:['Research']};
+  assert.equal(Execution.filterTasks([linked],{query:'تحلیل',projects,domains}).length,1);
+  assert.equal(Execution.filterTasks([linked],{query:'هوش مصنوعی',projects,domains}).length,1);
+  assert.equal(Execution.filterTasks(tasks,{lane:'now'}).length,3);
+  assert.equal(Execution.filterTasks(tasks,{status:'blocked'}).length,1);
+  assert.equal(Execution.filterTasks(tasks,{sort:'priority_desc'})[0].id,'n1');
+  assert.equal(Execution.filterTasks(tasks,{sort:'created_asc'}).at(0).id,'n1');
+});
