@@ -269,3 +269,30 @@ test('workspace rejects multiple user records mapped to the same canonical taxon
   ]};
   assert.ok(Data.validateWorkspace(workspace).errors.some(error=>error.includes('duplicates canonical taxonomy ID')));
 });
+
+test('multi-device workspace merge preserves task history from both devices and resolves duplicate IDs by newer snapshot',()=>{
+  const local={...validWorkspace(),updatedAt:'2026-11-24T12:00:00.000Z',taskHistory:[
+    {id:'h-local',taskId:'t-now',title:'محلی',action:'created',date:'2026-11-24',at:'2026-11-24T10:00:00.000Z',changes:{}},
+    {id:'h-shared',taskId:'t-now',title:'نسخه جدید',action:'updated',date:'2026-11-24',at:'2026-11-24T11:00:00.000Z',changes:{}}
+  ]};
+  const remote={...validWorkspace(),updatedAt:'2026-11-24T09:00:00.000Z',taskHistory:[
+    {id:'h-remote',taskId:'t-next',title:'ابری',action:'created',date:'2026-11-24',at:'2026-11-24T08:00:00.000Z',changes:{}},
+    {id:'h-shared',taskId:'t-now',title:'نسخه قدیمی',action:'updated',date:'2026-11-24',at:'2026-11-24T07:00:00.000Z',changes:{}}
+  ]};
+  const merged=Data.mergeWorkspaceStates(local,remote,'2026-11-24T13:00:00.000Z');
+  assert.deepEqual(merged.taskHistory.map(item=>item.id).sort(),['h-local','h-remote','h-shared']);
+  assert.equal(merged.taskHistory.find(item=>item.id==='h-shared').title,'نسخه جدید');
+  assert.equal(merged.updatedAt,'2026-11-24T13:00:00.000Z');
+});
+
+test('backup export refuses a payload larger than the import safety limit',()=>{
+  const workspace={...validWorkspace(),__k18osLocalData:{'k18os.settings.v1':'x'.repeat(Data.MAX_BACKUP_BYTES)}};
+  assert.throws(()=>Data.createBackup(workspace,'2026-11-24T00:00:00.000Z'),/5 MiB/);
+});
+
+test('backup payloads at or below the safety limit remain round-trippable',()=>{
+  const backup=Data.createBackup(validWorkspace(),'2026-11-24T00:00:00.000Z');
+  const restored=Data.parseBackup(JSON.stringify(backup));
+  assert.equal(restored.tasks.length,validWorkspace().tasks.length);
+  assert.equal(restored.schemaVersion,Data.CURRENT_SCHEMA_VERSION);
+});
