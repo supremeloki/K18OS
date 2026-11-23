@@ -11,7 +11,7 @@
   const SETTINGS_SCHEMA_VERSION = 1;
   const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
   const COLLECTIONS = ['tasks','projects','domains','events','reviews','notes','teams','taskHistory'];
-  const REQUIRED = ['tasks','projects','domains'];
+  const REQUIRED = ['tasks','projects','domains','taskHistory'];
   const TASK_LANES = ['inbox','now','next','someday','done'];
   const PROJECT_STATUSES = ['active','paused','idea','done'];
   const TASK_STATUSES = ['todo','in_progress','blocked','done'];
