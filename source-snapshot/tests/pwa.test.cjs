@@ -266,6 +266,16 @@ test('versioned data layer is loaded and shipped in the PWA shell', () => {
   assert.ok(execution.includes('nextOccurrenceDate'));
 });
 
+test('all deletable entity types persist and synchronize generic deletion tombstones', () => {
+  assert.match(app, /function recordDeletionTombstone\(collection, record\)/);
+  assert.match(app, /recordDeletionTombstone\(key,target\)/);
+  assert.match(app, /'k18os\.deleted-records\.v1'/);
+  assert.match(app, /next\.length > 10000/);
+  assert.match(app, /Deletion tombstone safety limit reached/);
+  assert.match(read('data-layer.js'), /'k18os\.deleted-records\.v1','id'/);
+  assert.match(read('data-layer.js'), /allowedCollections/);
+});
+
 test('cloud sync recognizes every non-default workspace data family as user data', () => {
   const start = app.indexOf('function hasUserData(value)');
   const end = app.indexOf('\n  }', start);
