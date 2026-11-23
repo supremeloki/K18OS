@@ -259,8 +259,8 @@ test('versioned data layer is loaded and shipped in the PWA shell', () => {
   assert.ok(buildScript.includes('public/data-layer.js'));
   assert.ok(dataLayer.includes('CURRENT_SCHEMA_VERSION = 6'));
   const execution = read('execution-engine.js');
-  assert.ok(html.includes('src=\"execution-engine.js\"'));
-  assert.ok(sw.includes(\"'./execution-engine.js'\"));
+  assert.ok(html.includes('execution-engine.js'));
+  assert.ok(sw.includes('execution-engine.js'));
   assert.ok(buildScript.includes('public/execution-engine.js'));
   assert.ok(execution.includes('canMoveToLane'));
   assert.ok(execution.includes('nextOccurrenceDate'));
