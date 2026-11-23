@@ -259,3 +259,13 @@ test('versioned data layer is loaded and shipped in the PWA shell', () => {
   assert.ok(buildScript.includes('public/data-layer.js'));
   assert.ok(dataLayer.includes('CURRENT_SCHEMA_VERSION = 5'));
 });
+
+test('app uses the data layer for Home calculations, versioned settings and guarded recovery', () => {
+  const app = read('app.js');
+  const settings = read('settings.js');
+  const notifications = read('notifications.js');
+  assert.ok(app.includes('Data.calculateHomeMetrics'));
+  assert.ok(app.includes('K18OS_LOCAL_PERSIST_FAILED'));
+  assert.ok(settings.includes('createSettingsStore'));
+  assert.ok(notifications.includes('Data.normalizeSettings'));
+});

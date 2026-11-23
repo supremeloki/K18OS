@@ -138,3 +138,15 @@ test('legacy v0 state remains readable and is stamped with current schema',()=>{
   const next=Data.normalizeWorkspace({tasks:[],projects:[],domains:[],events:[],reviews:[],notes:[]},defaults());
   assert.equal(next.schemaVersion,5);
 });
+
+test('backup preserves versioned local settings and notification records',()=>{
+  const workspace={...validWorkspace(),__k18osLocalData:{'k18os.settings.v1':JSON.stringify(Data.normalizeSettings({theme:'lime'})),'k18os.notifications.v1':'[]'}};
+  const parsed=Data.parseBackup(JSON.stringify(Data.createBackup(workspace)));
+  assert.equal(JSON.parse(parsed.__k18osLocalData['k18os.settings.v1']).theme,'lime');
+  assert.equal(parsed.__k18osLocalData['k18os.notifications.v1'],'[]');
+});
+test('workspace validator rejects malformed local preference snapshots',()=>{
+  const result=Data.validateWorkspace({...validWorkspace(),__k18osLocalData:{'k18os-theme':false}});
+  assert.equal(result.valid,false);
+  assert.ok(result.errors.some(x=>x.includes('__k18osLocalData.k18os-theme')));
+});

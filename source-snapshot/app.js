@@ -1563,22 +1563,29 @@
       if (!confirm('اطلاعات فعلی با محتوای فایل پشتیبان جایگزین شود؟')) return;
       const importedLocalData = raw.__k18osLocalData && typeof raw.__k18osLocalData === 'object' ? raw.__k18osLocalData : null;
       delete raw.__k18osLocalData;
-      state = Data.normalizeWorkspace(raw, defaultState);
+      const nextState = Data.normalizeWorkspace(raw, defaultState);
+      const previousState = state;
+      state = nextState;
+      if (!persist(false)) {
+        state = previousState;
+        throw new Error('K18OS_LOCAL_PERSIST_FAILED');
+      }
       if (importedLocalData) {
         for (const key of CLOUD_LOCAL_KEYS) {
           try {
             if (Object.prototype.hasOwnProperty.call(importedLocalData, key)) localStorage.setItem(key, importedLocalData[key]);
             else localStorage.removeItem(key);
-          } catch {}
+          } catch (storageError) { console.warn('K18OS: imported local preference could not be restored.', storageError); }
         }
         window.K18SettingsUI?.reloadFromStorage?.();
         window.K18NotificationsUI?.reloadFromStorage?.();
+        if (cloudReady) queueCloudSync();
       }
       visibleTeams = new Set(state.teams.map(team => team.id));
-      persist(); navigate('home'); toast('پشتیبان بازیابی شد');
+      navigate('home'); toast('پشتیبان بازیابی شد');
     } catch (error) {
       console.error(error);
-      toast('فایل پشتیبان معتبر یا قابل‌خواندن نیست.', 'error');
+      toast(error?.message === 'K18OS_LOCAL_PERSIST_FAILED' ? 'ذخیره‌سازی محلی ناموفق بود؛ اطلاعات قبلی حفظ شد.' : 'فایل پشتیبان معتبر یا قابل‌خواندن نیست.', 'error');
     } finally {
       $('#importFile').value = '';
     }
