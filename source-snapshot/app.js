@@ -1245,6 +1245,16 @@
         : `<div class="domain-context-copy"><strong>همهٔ حوزه‌های ثبت‌شده</strong><small>حوزه‌های دسته‌بندی‌شده و موارد قدیمیِ بدون دسته در این فهرست دیده می‌شوند.</small></div>`;
     }
 
+    const registry = window.K18LifeDomains?.REGISTRY || Data.DOMAIN_REGISTRY || [];
+    const overview = window.K18LifeDomains?.buildOverview(state.domains,state.reviews,localISO()) || [];
+    const visibleRegistry = registry.filter(item => !category || domainCategoryFor({id:item.id}) === category.id);
+    const cards = visibleRegistry.map(item => {
+      const status = overview.find(row => row.id === item.id);
+      const existing = state.domains.find(row => row.taxonomyId === item.id || row.id === item.id);
+      return '<button type="button" class="domain-registry-item" data-domain-template="' + escapeHTML(item.id) + '"><b>' + escapeHTML(item.name) + '</b><small>' + escapeHTML(item.scope) + '</small><span>' + (existing ? 'ثبت‌شده' : 'ثبت‌نشده') + ' · ' + (status?.lastReviewDate ? 'آخرین مرور ' + escapeHTML(status.lastReviewDate) : 'بدون مرور ثبت‌شده') + '</span></button>';
+    }).join('');
+    if (context) context.insertAdjacentHTML('beforeend','<div class="domain-registry"><div class="domain-registry-head"><b>۱۲ حوزه مرجع</b><small>تعریف حوزه با داده واقعی یکی نیست؛ تا وقتی خودت ثبت نکنی وضعیت Unknown می‌ماند.</small></div><div class="domain-registry-grid">' + cards + '</div></div>');
+
     if (!domain) {
       $('#domainList').innerHTML = empty(
         category ? 'در این دسته هنوز حوزه‌ای ثبت نشده' : 'هنوز حوزه‌ای ثبت نشده',
@@ -1267,6 +1277,11 @@
       <h3 class="section-title">یادداشت و زمینه</h3><textarea class="notes" id="domainNotes" placeholder="یادداشت شخصی این حوزه...">${escapeHTML(domain.notes||'')}</textarea>
       <div class="domain-save-row"><button class="btn primary small" id="saveDomain" type="button">ذخیره تغییرات</button><button class="btn ghost small" type="button" data-edit-domain="${escapeHTML(domain.id)}">ویرایش عنوان و شرح</button><button class="btn danger small" type="button" data-delete-domain="${escapeHTML(domain.id)}">حذف حوزه</button></div>
       <h3 class="section-title">پروژه‌های مرتبط</h3><div class="project-grid">${state.projects.filter(project=>project.area===domain.id).map(projectCard).join('')||empty('پروژه‌ای متصل نیست')}</div>`;
+    const reviewDomainId = domain.taxonomyId || domain.id;
+    const domainReviews = window.K18LifeDomains?.getDomainHistory(state.reviews,reviewDomainId) || [];
+    const reviewHistory = domainReviews.length ? domainReviews.map(item => '<article><b>' + (item.period==='monthly'?'مرور ماهانه':'مرور هفتگی') + ' · ' + escapeHTML(item.date) + '</b><p>' + escapeHTML(item.decision || item.nextAction || item.wins || item.blocks || item.evidence || 'مرور ثبت‌شده') + '</p></article>').join('') : empty('هنوز مروری برای این حوزه ثبت نشده');
+    $('#domainDetail').insertAdjacentHTML('beforeend','<section class="domain-review-panel"><h3 class="section-title">مرور دوره‌ای این حوزه</h3><p class="domain-review-note">هیچ امتیاز خودکاری ساخته نمی‌شود؛ فقط شواهد، موانع و تصمیم واقعی ثبت می‌شود.</p><div class="domain-review-form"><label>چرخه<select id="domainReviewPeriod"><option value="weekly">هفتگی</option><option value="monthly">ماهانه</option></select></label><label>دستاورد / واقعیت<textarea id="domainReviewWins" maxlength="2000"></textarea></label><label>مانع / ریسک<textarea id="domainReviewBlocks" maxlength="2000"></textarea></label><label>تصمیم<textarea id="domainReviewDecision" maxlength="2000"></textarea></label><label>اقدام بعدی<textarea id="domainReviewNext" maxlength="2000"></textarea></label><label>شواهد قابل ارجاع<textarea id="domainReviewEvidence" maxlength="2000"></textarea></label><button type="button" class="btn primary small" id="saveDomainReview">ثبت مرور واقعی</button></div><div class="domain-review-history">' + reviewHistory + '</div></section>');
+    $('#saveDomainReview').addEventListener('click',()=>saveDomainReview(reviewDomainId));
     $('#saveDomain').onclick = () => {
       domain.notes = $('#domainNotes').value;
       domain.status = $('#domainStatus').value.trim();
@@ -1303,7 +1318,7 @@
     const tasks = state.tasks.filter(task => task.due === selectedDay && !task.done);
     const eventHTML = events.sort((a,b) => Core.parseTime(a.time) - Core.parseTime(b.time)).map(event => {
       const team = teamById(event.teamId);
-      return `<div class="event"><button class="event-edit" type="button" data-edit-event="${escapeHTML(event.id)}"><b>${escapeHTML(event.title)}</b></button><small>${escapeHTML(faDigits(event.time))} · ${escapeHTML(team.name)} · ${fa(event.duration)} دقیقه${event.repeat === 'weekly' ? ' · هر هفته' : ''}</small>${event.location ? `<small>${escapeHTML(event.location)}</small>` : ''}${event.description ? `<p>${escapeHTML(event.description)}</p>` : ''}${externalAnchor(event.url,'بازکردن لینک')}</div>`;
+      return `<div class="event"><button class="event-edit" type="button" data-edit-event="${escapeHTML(event.id)}"><b>${escapeHTML(event.title)}</b></button><small>${escapeHTML(faDigits(event.time))} · ${escapeHTML(team.name)} · ${fa(event.duration)} دقیقه · ${escapeHTML(event.timeZone || 'منطقه زمانی دستگاه')}${event.repeat === 'weekly' ? ' · هر هفته' : ''}</small>${event.location ? `<small>${escapeHTML(event.location)}</small>` : ''}${event.description ? `<p>${escapeHTML(event.description)}</p>` : ''}${externalAnchor(event.url,'بازکردن لینک')}</div>`;
     }).join('');
     const taskHTML = tasks.map(task => `<div class="event task-event"><button class="event-edit" type="button" data-edit-task="${escapeHTML(task.id)}"><b>${escapeHTML(task.title)}</b></button><small>موعد کار · ${escapeHTML(task.lane.toUpperCase())}</small></div>`).join('');
     $('#dayEvents').innerHTML = eventHTML + taskHTML || empty('برای این روز چیزی ثبت نشده');
@@ -1378,7 +1393,7 @@
         const team = teamById(event.teamId);
         const width = 100 / event.laneCount;
         const inlineStart = event.lane * width;
-        dayMarkup += `<button type="button" class="week-event team-${escapeHTML(team.color)}" draggable="${event.repeat === 'weekly' ? 'false' : 'true'}" data-week-event="${escapeHTML(event.id)}" style="top:${pos.top+2}px;height:${pos.height-4}px;inset-inline-start:${inlineStart}%;width:${width}%" aria-label="${escapeHTML(event.title)}؛ ${escapeHTML(faDigits(event.time))}؛ ${escapeHTML(team.name)}"><strong>${escapeHTML(event.title)}</strong><small>${escapeHTML(faDigits(event.time))} · ${escapeHTML(team.name)}</small></button>`;
+        dayMarkup += `<button type="button" class="week-event team-${escapeHTML(team.color)}" draggable="${event.repeat === 'weekly' ? 'false' : 'true'}" data-week-event="${escapeHTML(event.id)}" style="top:${pos.top+2}px;height:${pos.height-4}px;inset-inline-start:${inlineStart}%;width:${width}%" aria-label="${escapeHTML(event.title)}؛ ${escapeHTML(faDigits(event.time))}؛ ${escapeHTML(team.name)}"><strong>${escapeHTML(event.title)}</strong><small>${escapeHTML(faDigits(event.time))} · ${escapeHTML(team.name)} · ${escapeHTML(event.timeZone || 'منطقه زمانی دستگاه')}</small></button>`;
       }
       tasks.forEach(task => {
         const dueMinutes = Core.parseTime(task.time || '09:00');
@@ -1413,15 +1428,22 @@
   }
 
   function renderReviews() {
-    const latest = state.reviews[0];
+    const generalReviews = state.reviews.filter(review => !review.domainId);
+    const latest = generalReviews[0];
     $('#reviewWins').value = latest?.wins || '';
     $('#reviewBlocks').value = latest?.blocks || '';
     $('#reviewStop').value = latest?.stop || '';
     $('#reviewNext').value = latest?.next || '';
-    $('#reviewHistory').innerHTML = state.reviews.length ? state.reviews.map(review => `<button type="button" class="review-history-item" data-review="${escapeHTML(review.id)}"><span><b>${escapeHTML(review.dateLabel || review.date || '')}</b><small>${escapeHTML((review.next || review.wins || 'مرور هفتگی').slice(0,100))}</small></span><i aria-hidden="true">›</i></button>`).join('') : empty('هنوز مروری ذخیره نشده');
+    $('#reviewHistory').innerHTML = generalReviews.length ? generalReviews.map(review => `<button type="button" class="review-history-item" data-review="${escapeHTML(review.id)}"><span><b>${escapeHTML(review.dateLabel || review.date || '')}</b><small>${escapeHTML((review.next || review.wins || 'مرور هفتگی').slice(0,100))}</small></span><i aria-hidden="true">›</i></button>`).join('') : empty('هنوز مروری ذخیره نشده');
     renderNotes();
   }
 
+  function saveDomainReview(domainId) {
+    try {
+      const review = window.K18LifeDomains.createReview({id:makeId('domain-review'),domainId,period:$('#domainReviewPeriod').value,date:localISO(),wins:$('#domainReviewWins').value,blocks:$('#domainReviewBlocks').value,decision:$('#domainReviewDecision').value,nextAction:$('#domainReviewNext').value,evidence:$('#domainReviewEvidence').value},new Date());
+      state.reviews.unshift(review); persist(); renderDomains(); renderHome(); toast('مرور حوزه ثبت شد');
+    } catch(error) { toast(error.message || 'ثبت مرور ناموفق بود.','error'); }
+  }
   function renderNotes(query = '') {
     const normalQuery = query.trim().toLocaleLowerCase('fa');
     const notes = state.notes.filter(note => !normalQuery || `${note.title} ${note.content} ${note.tags || ''} ${note.url || ''} ${note.authors || ''}`.toLocaleLowerCase('fa').includes(normalQuery));
@@ -1467,12 +1489,12 @@
     return `<div class="field ${full ? 'full' : ''}"><label for="${name}">${label}</label>${control}</div>`;
   }
 
-  function openModal(type, id = null) {
+  function openModal(type, id = null, template = null) {
     formType = type;
     editId = id;
     modalReturnFocus = document.activeElement;
     const list = type === 'task' ? state.tasks : type === 'project' ? state.projects : type === 'event' ? state.events : type === 'domain' ? state.domains : state.notes;
-    const object = id ? list.find(item => item.id === id) : {};
+    const object = template || (id ? list.find(item => item.id === id) : {});
     if (id && !object) { toast('مورد موردنظر پیدا نشد.', 'error'); return; }
     const isTask = type === 'task';
     const isProject = type === 'project';
@@ -1522,6 +1544,8 @@
       html += field('عنوان رویداد','title',object.title,'text',null,true,true);
       html += field('تاریخ','date',object.date || selectedDay,'date',null,false,true);
       html += field('ساعت شروع','time',object.time || eventDraftTime || '09:00','time',null,false,true);
+      html += field('منطقه زمانی (IANA)','timeZone',object.timeZone || Data.normalizeSettings({}).timeZone,'text',null,true,true);
+      html += field('ساعت تکراری در تغییر ساعت فصلی','dstDisambiguation',object.dstDisambiguation || 'ask','select',[['ask','در صورت ابهام، ثبت را متوقف کن'],['earlier','انتخاب زمان اول'],['later','انتخاب زمان دوم']],true);
       html += `<div class="field full"><span class="field-label">تیم / حوزه</span><div class="team-pills">${pills}</div></div>`;
       html += '<div class="field"><label for="duration">مدت (دقیقه)</label><input id="duration" name="duration" type="number" min="15" max="720" step="15" value="' + escapeHTML(String(object.duration || 60)) + '" required></div>';
       html += field('مکان / محل','location',object.location,'text');
@@ -1531,7 +1555,8 @@
       html += field('توضیح و جزئیات','description',object.description,'textarea',null,true);
     } else if (isDomain) {
       html += field('نام حوزه','name',object.name,'text',null,true,true);
-      html += field('جایگاه در هاب','category',object.category || domainCategoryFor(object) || (id ? '' : selectedHubCategory),'select',[['','بدون دسته‌بندی'],...HUB_CATEGORIES.map(category=>[category.id,category.title])],true);
+      html += field('شناسه حوزه مادر','taxonomyId',object.taxonomyId || (Data.DOMAIN_REGISTRY.some(item=>item.id===object.id)?object.id:''),'select',[['','حوزه سفارشی'],...Data.DOMAIN_REGISTRY.map(item=>[item.id,item.name])],true);
+      html += field('جایگاه در هاب','category',object.category || domainCategoryFor(object) || (id ? '' : (template ? domainCategoryFor({id:template.id}) : selectedHubCategory)),'select',[['','بدون دسته‌بندی'],...HUB_CATEGORIES.map(category=>[category.id,category.title])],true);
       html += field('شرح','desc',object.desc,'text',null,true);
       html += field('دامنه مسئولیت','scope',object.scope,'text',null,true);
       html += field('وضعیت فعلی','status',object.status,'text',null,true);
@@ -1586,6 +1611,13 @@
         toast('تاریخ پایان تکرار نمی‌تواند قبل از شروع رویداد باشد.', 'error'); return;
       }
       if (data.repeat !== 'weekly') data.repeatUntil = '';
+      const zone = String(data.timeZone || Data.normalizeSettings({}).timeZone).trim();
+      if (!window.K18Time?.validTimeZone?.(zone)) { toast('منطقه زمانی معتبر نیست؛ از شناسه IANA مانند Asia/Tehran استفاده کن.', 'error'); return; }
+      const wall = window.K18Time.resolveZonedDateTime(data.date, data.time, zone);
+      if (wall.status === 'nonexistent') { toast('این ساعت به‌دلیل تغییر ساعت فصلی در منطقه زمانی انتخاب‌شده وجود ندارد؛ ساعت دیگری انتخاب کن.', 'error'); return; }
+      if (wall.status === 'ambiguous' && !['earlier','later'].includes(data.dstDisambiguation)) { toast('این ساعت دو بار رخ می‌دهد؛ زمان اول یا دوم را در گزینه مربوط انتخاب کن.', 'error'); return; }
+      data.timeZone = zone;
+      data.dstDisambiguation = ['earlier','later'].includes(data.dstDisambiguation) ? data.dstDisambiguation : 'ask';
     }
 
     if (formType === 'task') {
@@ -1665,8 +1697,10 @@
       else state.events.push({id:makeId('event'), ...data, createdAt:now});
     } else if (formType === 'domain') {
       const existing = editId ? state.domains.find(item => item.id === editId) : null;
+      if (data.taxonomyId && !Data.DOMAIN_REGISTRY.some(item=>item.id===data.taxonomyId)) { toast('شناسه حوزه مادر معتبر نیست.', 'error'); return; }
+      data.taxonomyId = data.taxonomyId || '';
       if (existing) Object.assign(existing,data,{updatedAt:now});
-      else { const created={id:makeId('domain'),...data,createdAt:now}; state.domains.unshift(created); selectedDomain=created.id; }
+      else { const duplicate=data.taxonomyId && state.domains.find(item=>item.taxonomyId===data.taxonomyId || item.id===data.taxonomyId); if(duplicate){toast('این حوزه مادر قبلاً ثبت شده است؛ همان رکورد را ویرایش کن.','error');return;} const created={id:makeId('domain'),...data,createdAt:now}; state.domains.unshift(created); selectedDomain=created.id; }
     } else if (formType === 'note') {
       const existing = editId ? state.notes.find(item => item.id === editId) : null;
       if (existing) Object.assign(existing, data, {updatedAt:now, updatedLabel:jalaliDate(new Date())});
@@ -1725,7 +1759,7 @@
   }
 
   function openReview(id) {
-    const review = state.reviews.find(item => item.id === id);
+    const review = state.reviews.find(item => item.id === id && !item.domainId);
     if (!review) return;
     $('#reviewWins').value = review.wins || '';
     $('#reviewBlocks').value = review.blocks || '';
@@ -1906,6 +1940,7 @@
     ['newTask','newTask2','quickBtn'].forEach(id => { const element = $('#'+id); if (element) element.addEventListener('click', () => openModal('task')); });
     $('#newProject').addEventListener('click', () => openModal('project'));
     $('#newDomain')?.addEventListener('click', () => openModal('domain'));
+    $('#domainContext')?.addEventListener('click', event => { const button=event.target.closest('[data-domain-template]'); if(!button)return; const id=button.dataset.domainTemplate; const existing=state.domains.find(item=>item.taxonomyId===id||item.id===id); if(existing){selectedDomain=existing.id;selectedHubCategory='';renderDomains();return;} const template=Data.DOMAIN_REGISTRY.find(item=>item.id===id); if(template)openModal('domain',null,template); });
     $('#saveExamConfig').addEventListener('click', saveExamConfig);
     $('#addExamSubject').addEventListener('click', addExamSubject);
     $('#studyLogForm').addEventListener('submit', addStudyLog);

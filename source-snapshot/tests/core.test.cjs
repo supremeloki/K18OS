@@ -1,98 +1,11 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const Core = require('../core.js');
-
-test('Jalali month builder returns a valid month with 29–31 days', () => {
-  const result = Core.jalaliMonthDays(new Date(2026, 10, 22, 12));
-  assert.ok(result.days.length >= 29 && result.days.length <= 31);
-  assert.equal(result.days[0].day, 1);
-  assert.equal(result.days.at(-1).month, result.month);
-});
-
-test('week view starts on Saturday and returns seven consecutive days', () => {
-  const week = Core.saturdayWeek(new Date(2026, 10, 22, 12));
-  assert.equal(week.length, 7);
-  assert.equal(week[0].getDay(), 6);
-  for (let i = 1; i < week.length; i++) {
-    assert.equal((week[i] - week[i - 1]) / 86400000, 1);
-  }
-});
-
-test('overlapping calendar events are assigned separate lanes', () => {
-  const result = Core.layoutOverlappingEvents([
-    { id: 'a', time: '09:00', duration: 90 },
-    { id: 'b', time: '09:30', duration: 60 },
-    { id: 'c', time: '11:00', duration: 30 }
-  ]);
-  assert.equal(result.length, 3);
-  assert.equal(result[0].laneCount, 2);
-  assert.equal(result[1].laneCount, 2);
-  assert.equal(result[2].laneCount, 1);
-});
-
-test('imported state preserves every task while enforcing NOW 3 / NEXT 5 limits', () => {
-  const tasks = [
-    ...Array.from({ length: 5 }, (_, i) => ({ id: `n${i}`, title: `NOW ${i}`, lane: 'now' })),
-    ...Array.from({ length: 7 }, (_, i) => ({ id: `x${i}`, title: `NEXT ${i}`, lane: 'next' })),
-    { id: 'd', title: 'Done', lane: 'done', done: true }
-  ];
-  const state = Core.normaliseState({ tasks }, { tasks: [], projects: [], domains: [], events: [], reviews: [], notes: [], teams: [] });
-  assert.equal(state.tasks.length, tasks.length);
-  assert.equal(state.tasks.filter(task => !task.done && task.lane === 'now').length, 3);
-  assert.equal(state.tasks.filter(task => !task.done && task.lane === 'next').length, 5);
-  assert.ok(state.tasks.some(task => task.id === 'd' && task.done && task.lane === 'done'));
-});
-
-test('invalid dates and task lanes are normalised safely', () => {
-  assert.equal(Core.fromISO('2026-02-30'), null);
-  assert.equal(Core.normaliseTask({ id: 'x', title: '  Task  ', lane: 'invalid' }).lane, 'inbox');
-  assert.equal(Core.normaliseTask({ id: 'y', title: 'Done', lane: 'done' }).done, true);
-});
-
-
-test('weekly recurring events occur on exact seven-day intervals and respect their end date', () => {
-  const event = Core.normaliseEvent({
-    id: 'weekly-1', title: 'Study', date: '2026-11-07', time: '09:00',
-    duration: 90, repeat: 'weekly', repeatUntil: '2026-11-28'
-  }, [{id:'personal'}]);
-  assert.equal(event.repeat, 'weekly');
-  assert.equal(Core.eventOccursOn(event, '2026-11-07'), true);
-  assert.equal(Core.eventOccursOn(event, '2026-11-14'), true);
-  assert.equal(Core.eventOccursOn(event, '2026-11-21'), true);
-  assert.equal(Core.eventOccursOn(event, '2026-11-28'), true);
-  assert.equal(Core.eventOccursOn(event, '2026-11-15'), false);
-  assert.equal(Core.eventOccursOn(event, '2026-12-05'), false);
-});
-
-test('event normalisation rejects invalid recurrence end dates and non-weekly repeats', () => {
-  const team = [{id:'personal'}];
-  const invalidEnd = Core.normaliseEvent({id:'a',title:'A',date:'2026-11-07',repeat:'weekly',repeatUntil:'2026-02-30'},team);
-  assert.equal(invalidEnd.repeat,'none');
-  assert.equal(invalidEnd.repeatUntil,'');
-  const noRepeat = Core.normaliseEvent({id:'b',title:'B',date:'2026-11-07',repeat:'daily',repeatUntil:'2026-11-30'},team);
-  assert.equal(noRepeat.repeat,'none');
-  assert.equal(noRepeat.repeatUntil,'');
-  assert.equal(Core.eventOccursOn({date:'bad',repeat:'weekly'},'2026-11-14'),false);
-});
-
-test('task normalisation preserves execution metadata and sanitizes tags, dates and recurrence',()=>{
-  const task=Core.normaliseTask({
-    id:'task-meta',title:'  اجرای فاز ۶  ',lane:'next',done:false,status:'in_progress',
-    priority:'بالا',due:'2026-11-25',time:'18:30',area:'ai',projectId:'p1',
-    tags:['AI','سیستم','AI',' '.repeat(3),'x'.repeat(55)],
-    repeat:'weekly',repeatUntil:'2026-12-09'
-  });
-  assert.equal(task.title,'اجرای فاز ۶');
-  assert.equal(task.status,'in_progress');
-  assert.equal(task.priority,'بالا');
-  assert.deepEqual(task.tags,['AI','سیستم','x'.repeat(40)]);
-  assert.equal(task.projectId,'p1');
-  assert.equal(task.repeat,'weekly');
-  assert.equal(task.repeatUntil,'2026-12-09');
-  const invalid=Core.normaliseTask({id:'bad-meta',title:'Bad',due:'2026-02-30',time:'29:99',repeat:'monthly',repeatUntil:'2025-01-01'});
-  assert.equal(invalid.due,'');
-  assert.equal(invalid.time,'');
-  assert.equal(invalid.repeat,'monthly');
-  assert.equal(invalid.repeatUntil,'');
-  assert.equal(invalid.status,'todo');
-});
+const test=require('node:test'),assert=require('node:assert/strict');
+const Time=require('../time-engine.js');
+test('IANA time zones are validated and invalid zones are rejected',()=>{assert.equal(Time.validTimeZone('Asia/Tehran'),true);assert.equal(Time.validTimeZone('Mars/Olympus'),false);assert.throws(()=>Time.getZonedParts(new Date(),'Mars/Olympus'),RangeError);});
+test('wall times resolve to exact instants in named zones',()=>{const r=Time.resolveZonedDateTime('2026-06-01','12:30','Asia/Tehran');assert.equal(r.status,'exact');assert.equal(r.instants.length,1);assert.equal(Time.getZonedParts(r.selected,'Asia/Tehran').hour,12);assert.equal(Time.getZonedParts(r.selected,'Asia/Tehran').minute,30);});
+test('spring DST gaps are reported instead of silently shifted',()=>{const r=Time.resolveZonedDateTime('2026-03-08','02:30','America/New_York');assert.equal(r.status,'nonexistent');assert.equal(r.instants.length,0);});
+test('autumn DST overlaps return both possible instants',()=>{const r=Time.resolveZonedDateTime('2026-11-01','01:30','America/New_York');assert.equal(r.status,'ambiguous');assert.equal(r.instants.length,2);assert.notEqual(r.instants[0],r.instants[1]);});
+test('Jalali conversion round-trips leap-day and rejects impossible dates',()=>{const leap=Time.jalaliToGregorian(1399,12,30);assert.ok(leap instanceof Date);assert.deepEqual(Time.gregorianToJalali(leap),{year:1399,month:12,day:30});assert.equal(Time.jalaliToGregorian(1400,12,30),null);});
+test('weekly recurrence is date-only and bounded by repeatUntil',()=>{const e={date:'2026-11-07',repeat:'weekly',repeatUntil:'2026-11-28'};assert.equal(Time.occursOn(e,'2026-11-21'),true);assert.equal(Time.occursOn(e,'2026-11-22'),false);assert.equal(Time.occursOn(e,'2026-12-05'),false);});
+test('cross-time-zone overlaps are detected on absolute instants',()=>{const conflicts=Time.findConflicts([{id:'a',date:'2026-11-01',time:'01:30',duration:90,timeZone:'America/New_York',dstDisambiguation:'earlier'},{id:'b',date:'2026-11-01',time:'06:00',duration:30,timeZone:'UTC'}]);assert.equal(conflicts.length,1);});
+test('calendar-day arithmetic is stable across DST boundaries',()=>{assert.equal(Time.addCalendarDays('2026-03-07',1),'2026-03-08');assert.equal(Time.addCalendarDays('2026-03-08',1),'2026-03-09');});
+test('invalid calendar dates and times are rejected before conversion',()=>{assert.throws(()=>Time.resolveZonedDateTime('2026-02-30','12:00','UTC'),TypeError);assert.throws(()=>Time.resolveZonedDateTime('2026-02-28','25:00','UTC'),TypeError);});

@@ -19,6 +19,7 @@
   const TASK_RECURRENCES = ['none','daily','weekly','monthly'];
   const TASK_HISTORY_ACTIONS = ['created','updated','moved','status_changed','completed','reopened','deleted','recurrence_created'];
   const THEMES = ['turquoise','midnight','lime','light'];
+  const DEFAULT_TIME_ZONE = (() => { try { const value=Intl.DateTimeFormat().resolvedOptions().timeZone; return Core.validTimeZone(value)?value:'UTC'; } catch { return 'UTC'; } })();
   const NOTIFICATION_CATEGORIES = ['critical','reminders','daily','insights','progress','reviews','strategic'];
 
   const DOMAIN_REGISTRY = Object.freeze([
@@ -39,6 +40,7 @@
   const DEFAULT_SETTINGS = Object.freeze({
     schemaVersion: SETTINGS_SCHEMA_VERSION,
     theme: 'turquoise',
+    timeZone: DEFAULT_TIME_ZONE,
     notifications: Object.freeze({
       enabled: true,
       categories: Object.freeze({critical:true,reminders:true,daily:true,insights:true,progress:true,reviews:true,strategic:true}),
@@ -83,6 +85,7 @@
     if(!Number.isInteger(version)||version<0) errors.push('settings schemaVersion must be a non-negative integer');
     if(version>SETTINGS_SCHEMA_VERSION) errors.push('settings schema is newer than this application');
     if(value.theme!==undefined&&!THEMES.includes(value.theme)) errors.push('settings theme is invalid');
+    if(value.timeZone!==undefined&&!Core.validTimeZone(value.timeZone)) errors.push('settings timeZone must be a valid IANA identifier');
     const n=value.notifications;
     if(n!==undefined&&!isRecord(n)) errors.push('settings notifications must be an object');
     if(isRecord(n)){
@@ -204,6 +207,8 @@
           if(!validTime(item.time)) errors.push('events['+index+'] requires a valid HH:mm time');
           if(!Number.isFinite(Number(item.duration))||Number(item.duration)<15||Number(item.duration)>720) errors.push('events['+index+'] duration must be 15..720 minutes');
           if(item.repeat!==undefined&&!['none','weekly'].includes(item.repeat)) errors.push('events['+index+'] has an invalid recurrence');
+          if(item.timeZone!==undefined&&!Core.validTimeZone(item.timeZone)) errors.push('events['+index+'].timeZone must be a valid IANA identifier');
+          if(item.dstDisambiguation!==undefined&&!['ask','earlier','later'].includes(item.dstDisambiguation)) errors.push('events['+index+'].dstDisambiguation is invalid');
         }
         if(key==='teams'&&!String(item.name||'').trim()) errors.push('teams['+index+'] requires a name');
       });
