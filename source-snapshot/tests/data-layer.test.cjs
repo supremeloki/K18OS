@@ -227,7 +227,7 @@ test('schema v7 upgrades additively to v8 with an empty DomainEntry collection',
 });
 
 test('DomainEntry validation enforces domain references, typed values, units and timestamps',()=>{
-  const entry={id:'de1',domainId:'career',recordedAt:'2026-11-23',valueType:'number',value:'87.2',unit:'kg',note:'اندازه‌گیری ثبت‌شده',evidenceUri:'',createdAt:'2026-11-23T10:00:00Z'};
+  const entry={id:'de1',domainId:'career',recordedAt:'2026-11-23',sourceType:'objective_metric',valueType:'number',value:'87.2',unit:'kg',note:'اندازه‌گیری ثبت‌شده',evidenceUri:'',createdAt:'2026-11-23T10:00:00Z'};
   const valid={...defaults(),domains:[{id:'career',name:'مسیر حرفه‌ای'}],domainEntries:[entry]};
   assert.equal(Data.validateWorkspace(valid).valid,true);
   const orphan={...defaults(),domainEntries:[entry]};
@@ -238,6 +238,12 @@ test('DomainEntry validation enforces domain references, typed values, units and
   assert.ok(Data.validateWorkspace(invalidDate).errors.some(error=>error.includes('.recordedAt')));
   const invalidType={...valid,domainEntries:[{...entry,valueType:'score'}]};
   assert.ok(Data.validateWorkspace(invalidType).errors.some(error=>error.includes('.valueType is invalid')));
+  const numericSelfAssessment={...valid,domainEntries:[{...entry,sourceType:'self_assessment'}]};
+  assert.ok(Data.validateWorkspace(numericSelfAssessment).errors.some(error=>error.includes('must remain text')));
+  const unsupportedObjective={...valid,domainEntries:[{...entry,note:'',evidenceUri:''}]};
+  assert.ok(Data.validateWorkspace(unsupportedObjective).errors.some(error=>error.includes('objective metrics require a note or evidence URL')));
+  const qualitative={...valid,domainEntries:[{...entry,sourceType:'self_assessment',valueType:'text',value:'احساس رضایت'}]};
+  assert.equal(Data.validateWorkspace(qualitative).valid,true);
 });
 
 
