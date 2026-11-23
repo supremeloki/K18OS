@@ -487,12 +487,32 @@
       merged.__k18osLocalData['k18os-theme'] = remote.__k18osLocalData['k18os-theme'];
       merged.__k18osLocalData['k18os-theme-updated'] = remote.__k18osLocalData['k18os-theme-updated'];
     }
-    for (const [key, field] of [['k18os.notifications.v1','id'],['k18os.daily-checkins.v1','date']]) {
+    for (const [key, field] of [['k18os.notifications.v1','id'],['k18os.daily-checkins.v1','date'],['k18os.deleted-records.v1','id']]) {
       try {
         const a = JSON.parse(preferredLocal[key] || '[]'), b = JSON.parse(secondaryLocal[key] || '[]');
         merged.__k18osLocalData[key] = JSON.stringify(mergeRecords(a, b, field));
       } catch {}
     }
+    try {
+      const tombstones = JSON.parse(merged.__k18osLocalData['k18os.deleted-records.v1'] || '[]');
+      const allowedCollections = new Set(['tasks','projects','events','timeBlocks','notes','domains']);
+      const latest = new Map();
+      for (const item of tombstones) {
+        if (!allowedCollections.has(item?.collection) || !item?.recordId || !item?.id) continue;
+        const deletedAt = Date.parse(item.deletedAt || 0);
+        if (!Number.isFinite(deletedAt)) continue;
+        const key = item.collection + ':' + String(item.recordId);
+        if (deletedAt > (latest.get(key) || 0)) latest.set(key, deletedAt);
+      }
+      for (const [collection] of [['tasks'],['projects'],['events'],['timeBlocks'],['notes'],['domains']]) {
+        if (!Array.isArray(merged[collection])) continue;
+        merged[collection] = merged[collection].filter(record => {
+          const deletedAt = latest.get(collection + ':' + String(record.id)) || 0;
+          const changedAt = Date.parse(record.updatedAt || record.createdAt || 0) || 0;
+          return !deletedAt || changedAt > deletedAt;
+        });
+      }
+    } catch {}
     merged.updatedAt = mergedAt;
     return merged;
   }
