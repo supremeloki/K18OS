@@ -1,6 +1,6 @@
 # Phase 10 — Settings, Notifications & User Controls
 
-Status: implementation updated; final acceptance remains pending the new CI run and browser verification.
+Status: BLOCKED — implementation and acceptance coverage are committed, but the phase is not DONE. The latest GitHub Actions job failed before runner allocation (runner_id=0, zero steps); therefore no current-head test execution can be claimed.
 
 ## Settings
 
@@ -28,17 +28,27 @@ The existing Settings flows remain the canonical data controls: versioned JSON e
 
 | Requirement | Evidence/test |
 |---|---|
-| Theme persistence | existing settings UI and settings store |
-| Timezone persistence | settings normalization and reload tests |
+| Theme persistence | browser E2E verifies selection, save-status feedback and reload persistence |
+| Timezone persistence | browser E2E verifies valid IANA selection, invalid-value rejection and reload persistence |
 | Invalid timezone rejection | settings validation test |
 | Master notification toggle | engine preference persistence test |
 | Weekly review weekday | settings normalization and persistence test |
 | Seven category controls | existing category and priority tests |
 | Quiet hours | existing overnight quiet-hours test |
-| Permission separation | browser permission flow in Settings UI |
+| Permission separation | browser E2E grants permission through an explicit user action, verifies browser channel persistence and sends a test notification |
 | Deduplication and read/resolve/dismiss | existing notification engine tests |
-| Diagnostics | browser capability panel and responsive CI browser checks |
-| Export/import/reset | existing backup validation and app confirmation flows |
+| Diagnostics | browser E2E verifies local storage, network, secure-context, Notification API and permission diagnostics |
+| About/version | browser E2E verifies application identity/version panel |
+| Export/import/reset | browser E2E exercises export, import cancellation, reset cancellation, confirmed reset, confirmed restore and post-restore persistence |
+
+
+## Acceptance execution status
+
+- The expanded real-browser acceptance flow is committed in `tests/browser-acceptance.cjs` and is part of the repository's `K18OS CI — Verify` workflow.
+- The latest CI job on the current Phase 8–10 PR head did not allocate a runner: `runner_id=0`, zero steps, and no test logs. This is an execution blocker, not a passing test result.
+- The latest Vercel status check reports that Git author `supremeloki` does not have access to the linked Vercel project. Preview deployment is therefore unavailable for this PR; no production deployment was attempted.
+- The current app exposes Persian RTL/Jalali only. A selectable language/date-format setting is not implemented because no alternative supported format is exposed in this release.
+- Phase 10 must remain BLOCKED until the full CI workflow executes on the latest PR head and passes. The authored test suite is not evidence of a successful run.
 
 ## Explicit limitations
 
