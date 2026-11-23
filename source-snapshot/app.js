@@ -546,16 +546,38 @@
   function projectCard(project) {
     const status = {active:['فعال',''],paused:['متوقف','orange'],idea:['ایده','blue'],done:['تمام‌شده','']}[project.status] || ['نامشخص',''];
     const domain = domainById(project.area);
+    const engine = window.K18ProjectEngine;
+    const normalized = engine ? engine.normalizeProject(project) : project;
+    const progress = engine ? engine.calculateProgress(normalized) : {value:null,label:'خروجی ثبت نشده'};
+    const phases = Array.isArray(normalized.phases) ? normalized.phases : [];
+    const phaseStatus = {planned:'برنامه‌ریزی‌شده',active:'در حال اجرا',blocked:'مسدود',done:'تکمیل‌شده'};
+    const phaseMarkup = phases.map(phase => {
+      const dependencies = phases.filter(item => item.id !== phase.id).map(item => `<option value="${escapeHTML(item.id)}" ${(phase.dependencies||[]).includes(item.id)?'selected':''}>${escapeHTML(item.title)}</option>`).join('');
+      const deliverables = (phase.deliverables||[]).map(item => `<label class="project-deliverable"><input type="checkbox" data-project-deliverable data-project-id="${escapeHTML(project.id)}" data-phase-id="${escapeHTML(phase.id)}" data-deliverable-id="${escapeHTML(item.id)}" ${item.status==='done'?'checked':''}><span>${escapeHTML(item.title)}</span></label>`).join('');
+      return `<section class="project-phase-item">
+        <div class="project-phase-head"><b>${escapeHTML(phase.title)}</b><select aria-label="وضعیت فاز ${escapeHTML(phase.title)}" data-project-phase-status data-project-id="${escapeHTML(project.id)}" data-phase-id="${escapeHTML(phase.id)}">${Object.entries(phaseStatus).map(([value,label])=>`<option value="${value}" ${phase.status===value?'selected':''}>${label}</option>`).join('')}</select></div>
+        <label class="project-phase-dependencies">وابستگی به فازهای قبلی <select multiple data-project-phase-deps data-project-id="${escapeHTML(project.id)}" data-phase-id="${escapeHTML(phase.id)}" aria-label="وابستگی‌های ${escapeHTML(phase.title)}">${dependencies}</select></label>
+        <div class="project-deliverables">${deliverables || '<small>برای این فاز خروجی ثبت نشده.</small>'}</div>
+        <form class="project-inline-form" data-add-project-deliverable data-project-id="${escapeHTML(project.id)}" data-phase-id="${escapeHTML(phase.id)}"><input name="title" required maxlength="180" placeholder="خروجی قابل تحویل جدید" aria-label="خروجی جدید برای ${escapeHTML(phase.title)}"><button type="submit" class="btn ghost small">افزودن خروجی</button></form>
+      </section>`;
+    }).join('');
+    const governance = [project.blocker&&['مانع',project.blocker],project.risk&&['ریسک',project.risk],project.decision&&['تصمیم',project.decision],project.scopeChange&&['تغییر دامنه',project.scopeChange]].filter(Boolean);
     return `<article class="project-card">
       <div class="project-top"><div><h3>${escapeHTML(project.name)}</h3><p>${escapeHTML(project.kind || 'پروژه')}</p></div><span class="pill ${status[1]}">${status[0]}</span></div>
+      ${project.goal?`<p class="project-goal"><b>هدف:</b> ${escapeHTML(project.goal)}</p>`:''}
       <p class="project-description">${escapeHTML(project.desc || 'بدون توضیح')}</p>
+      <div class="project-progress-summary"><div><span>پیشرفت خروجی‌ها</span><b>${progress.value===null?'—':fa(progress.value)+'٪'}</b></div><small>${escapeHTML(progress.label)}</small>${progress.value===null?'':`<div class="progress"><span style="width:${progress.value}%"></span></div>`}</div>
       <div class="project-tags">${String(project.stack || '').split('·').filter(Boolean).slice(0,5).map(item => `<span class="tag">${escapeHTML(item.trim())}</span>`).join('')}</div>
       <div class="resource-links project-resource-links">${[externalAnchor(project.repositoryUrl,'مخزن کد'),externalAnchor(project.demoUrl,'نسخهٔ اجرا'),externalAnchor(project.url,'وب‌سایت')].filter(Boolean).join('')}</div>
-      <div class="project-foot"><span>حوزه: ${escapeHTML(domain?.name || 'تعریف‌نشده')}</span><span class="project-actions"><button class="link-btn" type="button" data-edit-project="${escapeHTML(project.id)}">ویرایش</button><button class="link-btn danger-link" type="button" data-delete-project="${escapeHTML(project.id)}">حذف</button></span></div>
+      <div class="project-foot"><span>حوزه: ${escapeHTML(domain?.name || 'تعریف‌نشده')} · اولویت: ${escapeHTML(({critical:'بحرانی',high:'بالا',normal:'معمولی',low:'پایین'})[project.priority]||'معمولی')}</span><span class="project-actions"><button class="link-btn" type="button" data-edit-project="${escapeHTML(project.id)}">ویرایش</button><button class="link-btn danger-link" type="button" data-delete-project="${escapeHTML(project.id)}">حذف</button></span></div>
       <div class="project-next">اقدام بعدی: ${escapeHTML(project.next || 'تعریف نشده')}</div>
+      <details class="project-engine-details"><summary>فازها، خروجی‌ها و وابستگی‌ها (${fa(phases.length)})</summary>
+        <div class="project-phase-list">${phaseMarkup || '<small>هنوز فازی برای این پروژه تعریف نشده.</small>'}</div>
+        <form class="project-inline-form" data-add-project-phase data-project-id="${escapeHTML(project.id)}"><input name="title" required maxlength="180" placeholder="عنوان فاز جدید" aria-label="عنوان فاز جدید"><button type="submit" class="btn primary small">افزودن فاز</button></form>
+      </details>
+      ${governance.length?`<details class="project-engine-details"><summary>ریسک‌ها و تصمیم‌های ثبت‌شده</summary><div class="project-governance-list">${governance.map(([label,value])=>`<p><b>${label}:</b> ${escapeHTML(value)}</p>`).join('')}</div></details>`:''}
     </article>`;
   }
-
   function taskCard(task) {
     const domain = domainById(task.area);
     const project = state.projects.find(item => item.id === task.projectId);
@@ -1484,6 +1506,12 @@
       html += field('دمو / نسخهٔ آنلاین','demoUrl',object.demoUrl,'url',null,true);
       html += field('وب‌سایت پروژه','url',object.url,'url',null,true);
       html += field('اقدام بعدی','next',object.next,'text',null,true);
+      html += field('هدف و نتیجهٔ مورد انتظار','goal',object.goal,'textarea',null,true);
+      html += field('اولویت پروژه','priority',object.priority || 'normal','select',[['critical','بحرانی'],['high','بالا'],['normal','معمولی'],['low','پایین']]);
+      html += field('مانع فعلی','blocker',object.blocker,'textarea',null,true);
+      html += field('ریسک اصلی','risk',object.risk,'textarea',null,true);
+      html += field('تصمیم ثبت‌شده','decision',object.decision,'textarea',null,true);
+      html += field('تغییر دامنه / Scope Change','scopeChange',object.scopeChange,'textarea',null,true);
     } else if (isEvent) {
       const teamId = object.teamId || 'work';
       const pills = state.teams.map(team => `<label class="team-pill"><input type="radio" name="teamId" value="${escapeHTML(team.id)}" ${teamId === team.id ? 'checked' : ''} required><span><i class="team-dot ${escapeHTML(team.color)}"></i>${escapeHTML(team.name)}</span></label>`).join('');
@@ -1617,8 +1645,14 @@
       }
     } else if (formType === 'project') {
       const existing = editId ? state.projects.find(project => project.id === editId) : null;
-      if (existing) Object.assign(existing, data, {updated:localISO()});
-      else state.projects.unshift({id:makeId('project'), ...data, updated:localISO()});
+      const normalized = window.K18ProjectEngine.normalizeProject({
+        ...(existing || {}), ...data, id:existing?.id || makeId('project'),
+        phases:existing?.phases || [], updatedAt:now
+      });
+      const validation = window.K18ProjectEngine.validateProject(normalized);
+      if (!validation.valid) { toast(validation.errors.join('؛ '), 'error'); return; }
+      if (existing) Object.assign(existing, normalized);
+      else state.projects.unshift(normalized);
     } else if (formType === 'event') {
       const existing = editId ? state.events.find(item => item.id === editId) : null;
       if (existing) Object.assign(existing, data, {updatedAt:now});
@@ -1897,6 +1931,37 @@
       if (!button) return;
       homeRangeDays = [7,30,90].includes(Number(button.dataset.homeRange)) ? Number(button.dataset.homeRange) : 30;
       renderHome();
+    });
+    document.addEventListener('submit', event => {
+      const phaseForm = event.target.closest('[data-add-project-phase]');
+      const deliverableForm = event.target.closest('[data-add-project-deliverable]');
+      if (!phaseForm && !deliverableForm) return;
+      event.preventDefault();
+      const project = state.projects.find(item => item.id === (phaseForm || deliverableForm).dataset.projectId);
+      if (!project) { toast('پروژه پیدا نشد.', 'error'); return; }
+      try {
+        const title = new FormData(event.target).get('title');
+        const next = phaseForm
+          ? window.K18ProjectEngine.addPhase(project,{id:makeId('phase'),title})
+          : window.K18ProjectEngine.addDeliverable(project,deliverableForm.dataset.phaseId,{id:makeId('deliverable'),title});
+        Object.assign(project,next,{updatedAt:new Date().toISOString()});
+        persist(); renderProjects(); renderHome(); toast(phaseForm?'فاز اضافه شد.':'خروجی به فاز اضافه شد.');
+      } catch(error) { toast(error.message || 'ثبت مورد انجام نشد.','error'); }
+    });
+    document.addEventListener('change', event => {
+      const target = event.target;
+      const projectId = target.dataset.projectId;
+      const project = projectId ? state.projects.find(item=>item.id===projectId) : null;
+      if (!project) return;
+      try {
+        let next = null;
+        if (target.matches('[data-project-phase-status]')) next = window.K18ProjectEngine.setPhaseStatus(project,target.dataset.phaseId,target.value);
+        else if (target.matches('[data-project-deliverable]')) next = window.K18ProjectEngine.setDeliverableStatus(project,target.dataset.phaseId,target.dataset.deliverableId,target.checked?'done':'todo');
+        else if (target.matches('[data-project-phase-deps]')) next = window.K18ProjectEngine.setDependencies(project,target.dataset.phaseId,[...target.selectedOptions].map(option=>option.value));
+        else return;
+        Object.assign(project,next,{updatedAt:new Date().toISOString()});
+        persist(); renderProjects(); renderHome(); toast('ساختار پروژه به‌روزرسانی شد.');
+      } catch(error) { toast(error.message || 'تغییر انجام نشد.','error'); renderProjects(); }
     });
     $('#projectFilters').addEventListener('click', event => {
       const button = event.target.closest('[data-pfilter]'); if (!button) return;
