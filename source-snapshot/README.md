@@ -1,6 +1,6 @@
 # K18OS — Personal Operating System
 
-نسخهٔ 5.7.0؛ وب‌اپ فارسی، راست‌به‌چپ، mobile-first و قابل نصب روی Android از طریق Chrome پس از انتشار HTTPS.
+نسخهٔ 5.7.1؛ وب‌اپ فارسی، راست‌به‌چپ، mobile-first و قابل نصب روی Android از طریق Chrome پس از انتشار HTTPS.
 
 ## بخش‌ها
 - خانه: داشبورد تحلیلی با بازه‌های ۷/۳۰/۹۰ روزه، تاریخچهٔ واقعی کارها، روند تکمیل، milestoneهای پروژه، نمودارهای توزیع و drill-down به رکورد منبع
@@ -56,7 +56,7 @@ The initial boot screen uses a browser Canvas adaptation of the **Composing** ge
 - Schema migration is additive and preserves existing records; unsupported future schema versions are rejected rather than silently downgraded.
 
 
-## Project Engine (V5.7.0)
+## Project Engine (V5.7.1)
 - پروژه می‌تواند هدف، اولویت، مانع، ریسک، تصمیم و تغییر دامنه ثبت کند.
 - هر پروژه فازهای مستقل با وضعیت و وابستگی دارد؛ ارجاع گمشده، وابستگی به خود و چرخه رد می‌شود.
 - هر فاز خروجی‌های قابل تحویل دارد؛ بستن فاز تا تکمیل همه خروجی‌ها ممکن نیست.
