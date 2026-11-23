@@ -18,7 +18,9 @@ This is a real web PWA, not an APK or a standalone HTML file. After successful H
 
 ## CI and deployment
 
-GitHub Actions verifies the canonical source and runs the automated test suite. Vercel builds and deploys the static PWA from the private repository on commits to `main`. A successful CI run alone is not proof of a successful production deployment; verify both CI and the Vercel deployment status.
+GitHub Actions verifies the canonical source and runs the automated test suite. A successful CI run alone is not proof of a successful production deployment; verify both CI and the Vercel deployment status.
+
+This project is on Vercel Hobby and uses a private GitHub repository. Under Vercel's current Hobby collaboration rules, Git deployments are accepted only when Vercel can associate the commit author with the owner of the Hobby team. Keep commits authored by the GitHub identity connected to the Vercel account that owns this project. If a Git-triggered deployment is blocked by this author check, the existing Vercel project can still be deployed manually from its connected Git source; this fallback does not replace the required CI checks. Never promote a deployment to Production until the approved commit and required tests have been verified.
 
 ## Data, privacy and notifications
 - Tasks, projects, events, reviews, notes, exam progress, notification history/preferences, daily check-ins and theme preferences are cached locally and synchronized through a private Vercel Blob store.
@@ -34,7 +36,6 @@ GitHub Actions verifies the canonical source and runs the automated test suite. 
 ```bash
 npm run verify
 ```
-
 
 ## Product and data contracts
 - Phase 1 product contract: docs/phase-1-product-contract.md
