@@ -87,7 +87,7 @@
     const id=String(input.id||'').trim(),title=String(input.title||'').trim();
     if(!id||!title)throw new TypeError('TimeBlock requires a stable id and title');
     const interval=eventInterval(input);
-    if(interval.status!=='exact')throw new TypeError('TimeBlock requires valid absolute start/end instants and an IANA timezone');
+    if(interval.status!=='exact')throw new TypeError('TimeBlock interval requires valid absolute start/end instants and an IANA timezone');
     const minutes=(interval.end-interval.start)/60000;
     if(minutes<=0||minutes>1440)throw new RangeError('TimeBlock duration must be between 1 minute and 24 hours');
     const category=String(input.category||'other');
