@@ -279,7 +279,10 @@ test('multi-device workspace merge preserves task history from both devices and 
     {id:'h-remote',taskId:'t-next',title:'ابری',action:'created',date:'2026-11-24',at:'2026-11-24T08:00:00.000Z',changes:{}},
     {id:'h-shared',taskId:'t-now',title:'نسخه قدیمی',action:'updated',date:'2026-11-24',at:'2026-11-24T07:00:00.000Z',changes:{}}
   ]};
+  local.timeBlocks=[{id:'tb-local',title:'محلی'}];
+  remote.timeBlocks=[{id:'tb-remote',title:'ابری'}];
   const merged=Data.mergeWorkspaceStates(local,remote,'2026-11-24T13:00:00.000Z');
+  assert.deepEqual(merged.timeBlocks.map(item=>item.id).sort(),['tb-local','tb-remote']);
   assert.deepEqual(merged.taskHistory.map(item=>item.id).sort(),['h-local','h-remote','h-shared']);
   assert.equal(merged.taskHistory.find(item=>item.id==='h-shared').title,'نسخه جدید');
   assert.equal(merged.updatedAt,'2026-11-24T13:00:00.000Z');
