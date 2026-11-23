@@ -151,10 +151,10 @@ test('workspace validator rejects malformed local preference snapshots',()=>{
   assert.ok(result.errors.some(x=>x.includes('__k18osLocalData.k18os-theme')));
 });
 
-test('schema v7 preserves durable task history and migrates older workspaces without inventing past events',()=>{
+test('schema v8 preserves durable task history and migrates older workspaces without inventing past events',()=>{
   const legacy={schemaVersion:5,tasks:[{id:'legacy-1',title:'کار قدیمی',lane:'next',done:false,createdAt:'2026-11-20T10:00:00.000Z'}],projects:[],domains:[],events:[],reviews:[],notes:[]};
   const migrated=Data.normalizeWorkspace(legacy,defaults());
-  assert.equal(migrated.schemaVersion,7);
+  assert.equal(migrated.schemaVersion,8);
   assert.deepEqual(migrated.taskHistory,[]);
   assert.equal(migrated.tasks[0].status,'todo');
   assert.deepEqual(migrated.tasks[0].tags,[]);
@@ -225,6 +225,7 @@ test('schema v7 upgrades additively to v8 with an empty DomainEntry collection',
   assert.deepEqual(migrated.domainEntries,[]);
   assert.equal(migrated.domains[0]?.id,'career');
 });
+
 test('DomainEntry validation enforces domain references, typed values, units and timestamps',()=>{
   const entry={id:'de1',domainId:'career',recordedAt:'2026-11-23',valueType:'number',value:'87.2',unit:'kg',note:'اندازه‌گیری ثبت‌شده',evidenceUri:'',createdAt:'2026-11-23T10:00:00Z'};
   const valid={...defaults(),domains:[{id:'career',name:'مسیر حرفه‌ای'}],domainEntries:[entry]};
