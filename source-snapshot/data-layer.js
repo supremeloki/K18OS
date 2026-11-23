@@ -452,7 +452,8 @@
     const latest = new Map();
     const add = (collection, recordId, deletedAt) => {
       if (!['tasks','projects','events','timeBlocks','notes','domains'].includes(collection) || !recordId) return;
-      const timestamp = Date.parse(deletedAt || 0);
+      if (typeof deletedAt !== 'string' || !deletedAt.trim()) return;
+      const timestamp = Date.parse(deletedAt);
       if (!Number.isFinite(timestamp)) return;
       const key = collection + ':' + String(recordId);
       if (timestamp > (latest.get(key) || 0)) latest.set(key, timestamp);
@@ -466,7 +467,8 @@
       if (!Array.isArray(workspace?.[collection])) continue;
       result[collection] = workspace[collection].filter(record => {
         const deletedAt = latest.get(collection + ':' + String(record.id)) || 0;
-        const changedAt = Date.parse(record.updatedAt || record.createdAt || 0) || 0;
+        const changedValue = record.updatedAt || record.createdAt;
+        const changedAt = changedValue ? (Date.parse(changedValue) || 0) : 0;
         return !deletedAt || changedAt > deletedAt;
       });
     }
