@@ -106,7 +106,7 @@ test('settings store reads, writes and clears a versioned settings document',()=
 
 test('backup envelope round trips and duplicate identifiers are rejected',()=>{
   const parsed=Data.parseBackup(JSON.stringify(Data.createBackup(validWorkspace(),'2026-11-23T00:00:00.000Z')));
-  assert.equal(parsed.schemaVersion,6);assert.equal(parsed.tasks.length,4);
+  assert.equal(parsed.schemaVersion,7);assert.equal(parsed.tasks.length,4);
   const invalid={...validWorkspace(),tasks:[{id:'same',title:'a',lane:'now',done:false},{id:'same',title:'b',lane:'next',done:false}]};
   assert.equal(Data.validateWorkspace(invalid).valid,false);
   assert.throws(()=>Data.parseBackup(JSON.stringify({app:'K18OS',data:invalid})),/duplicate id/);
@@ -128,7 +128,7 @@ test('local store writes schema version, validates and preserves data across a n
   const first=Data.createLocalStore(storage,'k18os.test');
   first.write(validWorkspace());
   const second=Data.createLocalStore(storage,'k18os.test');
-  assert.equal(JSON.parse(second.readRaw()).schemaVersion,6);
+  assert.equal(JSON.parse(second.readRaw()).schemaVersion,7);
   assert.equal(JSON.parse(second.readRaw()).tasks.length,4);
   assert.throws(()=>first.write({...validWorkspace(),tasks:[{id:'bad',title:'bad',lane:'urgent',done:false}]}),/invalid workspace/);
   second.clear();assert.equal(second.readRaw(),null);
@@ -136,7 +136,7 @@ test('local store writes schema version, validates and preserves data across a n
 
 test('legacy v0 state remains readable and is stamped with current schema',()=>{
   const next=Data.normalizeWorkspace({tasks:[],projects:[],domains:[],events:[],reviews:[],notes:[]},defaults());
-  assert.equal(next.schemaVersion,6);
+  assert.equal(next.schemaVersion,7);
 });
 
 test('backup preserves versioned local settings and notification records',()=>{
@@ -151,7 +151,7 @@ test('workspace validator rejects malformed local preference snapshots',()=>{
   assert.ok(result.errors.some(x=>x.includes('__k18osLocalData.k18os-theme')));
 });
 
-test('schema v6 adds durable task history and migrates older workspaces without inventing past events',()=>{
+test('schema v7 preserves durable task history and migrates older workspaces without inventing past events',()=>{
   const legacy={schemaVersion:5,tasks:[{id:'legacy-1',title:'کار قدیمی',lane:'next',done:false,createdAt:'2026-11-20T10:00:00.000Z'}],projects:[],domains:[],events:[],reviews:[],notes:[]};
   const migrated=Data.normalizeWorkspace(legacy,defaults());
   assert.equal(migrated.schemaVersion,7);
