@@ -265,6 +265,11 @@
       // Registry entries are metadata, not user records. A review must point to an explicitly
       // created canonical or custom domain (by record ID or preserved taxonomy ID).
       const knownDomainIds=new Set(Array.isArray(value.domains)?value.domains.flatMap(domain=>[domain.id,domain.taxonomyId].filter(Boolean)):[]);
+      const taxonomyKeys=new Set();
+      (Array.isArray(value.domains)?value.domains:[]).forEach((domain,index)=>{
+        const taxonomyId=domain.taxonomyId||(DOMAIN_REGISTRY.some(item=>item.id===domain.id)?domain.id:'');
+        if(taxonomyId){if(taxonomyKeys.has(taxonomyId))errors.push('domains['+index+'] duplicates canonical taxonomy ID: '+taxonomyId);taxonomyKeys.add(taxonomyId);}
+      });
       const reviewKeys=new Set();
       (Array.isArray(value.reviews)?value.reviews:[]).forEach((review,index)=>{if(!review.domainId)return;if(!knownDomainIds.has(review.domainId))errors.push('reviews['+index+'].domainId references an unknown domain');const key=[review.domainId,review.period,review.date].join('|');if(reviewKeys.has(key))errors.push('duplicate domain review for the same domain, period and date');reviewKeys.add(key);});
       (Array.isArray(value.domainEntries)?value.domainEntries:[]).forEach((entry,index)=>{if(!knownDomainIds.has(entry.domainId))errors.push('domainEntries['+index+'].domainId references an unknown domain');});
