@@ -333,6 +333,15 @@ test('multi-device merge applies generic deletion tombstones to all deletable re
   assert.equal(merged.notes.some(item=>item.id==='n1'),false);
 });
 
+test('local and cloud deletion tombstones are applied consistently during workspace recovery',()=>{
+  const workspace={...validWorkspace(),tasks:validWorkspace().tasks.filter(item=>item.id!=='t-now'),projects:validWorkspace().projects,events:validWorkspace().events};
+  const tombstones=[{id:'events:e1',collection:'events',recordId:'e1',deletedAt:'2026-11-24T12:00:00.000Z'}];
+  const merged=Data.applyDeletionTombstones(workspace,tombstones);
+  assert.equal(merged.events.some(item=>item.id==='e1'),false);
+  const withTaskHistory=Data.applyDeletionTombstones({...validWorkspace(),taskHistory:[{id:'h-delete',taskId:'t-now',title:'کار جاری',action:'deleted',date:'2026-11-24',at:'2026-11-24T12:00:00.000Z',changes:{}}]},[]);
+  assert.equal(withTaskHistory.tasks.some(item=>item.id==='t-now'),false);
+});
+
 test('backup export refuses a payload larger than the import safety limit',()=>{
   const workspace={...validWorkspace(),__k18osLocalData:{'k18os.settings.v1':'x'.repeat(Data.MAX_BACKUP_BYTES)}};
   assert.throws(()=>Data.createBackup(workspace,'2026-11-24T00:00:00.000Z'),/5 MiB/);
