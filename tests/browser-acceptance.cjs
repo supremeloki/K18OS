@@ -9,10 +9,23 @@ const BASE_URL = process.env.K18OS_BASE_URL || 'http://127.0.0.1:4173';
 const OUTPUT_DIR = path.join(process.cwd(), 'artifacts', 'browser');
 const PAGE_TIMEOUT_MS = 20_000;
 
-async function waitForReady(page) {
+async function waitForReady(page, diagnostics) {
   await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: PAGE_TIMEOUT_MS });
-  await page.waitForFunction(() => Boolean(window.K18OS), null, { timeout: PAGE_TIMEOUT_MS });
-  await page.locator('#appSplash').waitFor({ state: 'detached', timeout: PAGE_TIMEOUT_MS });
+  try {
+    await page.waitForFunction(() => Boolean(window.K18OS), null, { timeout: PAGE_TIMEOUT_MS });
+    await page.locator('#appSplash').waitFor({ state: 'detached', timeout: PAGE_TIMEOUT_MS });
+  } catch (error) {
+    const state = await page.evaluate(() => ({
+      title: document.title,
+      readyState: document.readyState,
+      k18os: typeof window.K18OS,
+      splash: document.querySelector('#appSplash')?.className || 'removed',
+      scripts: Array.from(document.scripts).map(script => ({ src: script.src, defer: script.defer })),
+      bodyText: document.body.innerText.slice(0, 1200)
+    })).catch(e => ({ diagnosticError: e.message }));
+    await page.screenshot({ path: path.join(OUTPUT_DIR, 'boot-failure.png'), fullPage: true }).catch(() => {});
+    throw new Error('K18OS boot did not reach ready state: ' + JSON.stringify({ state, ...diagnostics }) + '; cause: ' + error.message);
+  }
 }
 
 async function assertNavigationSynced(page, view) {
@@ -38,8 +51,11 @@ async function checkNoHorizontalOverflow(page, label) {
   const runtimeErrors = [];
   try {
     const desktop = await browser.newPage({ viewport: { width: 1440, height: 960 }, deviceScaleFactor: 1 });
+    const desktopDiagnostics = { consoleErrors: [], requestFailures: [] };
     desktop.on('pageerror', error => runtimeErrors.push('desktop: ' + error.stack));
-    await waitForReady(desktop);
+    desktop.on('console', message => { if (message.type() === 'error') desktopDiagnostics.consoleErrors.push(message.text()); });
+    desktop.on('requestfailed', request => desktopDiagnostics.requestFailures.push({ url: request.url(), error: request.failure()?.errorText }));
+    await waitForReady(desktop, desktopDiagnostics);
     assert.equal(await desktop.title(), 'K18OS V5.4.0 — سیستم‌عامل شخصی');
     assert.ok(await desktop.locator('#sideNav').isVisible(), 'desktop sidebar navigation must be visible');
     assert.ok(!(await desktop.locator('#mobileNav').isVisible()), 'mobile navigation must be hidden on desktop');
@@ -55,8 +71,11 @@ async function checkNoHorizontalOverflow(page, label) {
 
     const mobileContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
     const mobile = await mobileContext.newPage();
+    const mobileDiagnostics = { consoleErrors: [], requestFailures: [] };
     mobile.on('pageerror', error => runtimeErrors.push('mobile: ' + error.stack));
-    await waitForReady(mobile);
+    mobile.on('console', message => { if (message.type() === 'error') mobileDiagnostics.consoleErrors.push(message.text()); });
+    mobile.on('requestfailed', request => mobileDiagnostics.requestFailures.push({ url: request.url(), error: request.failure()?.errorText }));
+    await waitForReady(mobile, mobileDiagnostics);
     assert.ok(!(await mobile.locator('#sideNav').isVisible()), 'desktop sidebar must be hidden on mobile');
     assert.ok(await mobile.locator('#mobileNav').isVisible(), 'bottom navigation must be visible on mobile');
     assert.equal(await mobile.locator('#mobileNav [data-view]').count(), 5, 'mobile navigation has five destinations');
