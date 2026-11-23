@@ -397,9 +397,9 @@ async function checkNoHorizontalOverflow(page, label) {
     await desktop.locator('#showMonthView').click();
     await desktop.locator('#calGrid [data-day="' + timeBlockDate + '"]').click();
     await desktop.locator('#dayEvents [data-edit-time-block="' + timeBlockId + '"]').click();
-    pageDialog = desktop.once('dialog', dialog => dialog.accept());
+    const deleteDialog = desktop.waitForEvent('dialog');
     await desktop.locator('#formFields [data-delete-time-block="' + timeBlockId + '"]').click();
-    await pageDialog;
+    (await deleteDialog).accept();
     await desktop.waitForFunction(id => !window.K18OS.getState().timeBlocks.some(item => item.id === id), timeBlockId);
 
     const mobileContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
