@@ -1502,8 +1502,9 @@
     try {
       const review = window.K18LifeDomains.createReview({id:makeId('domain-review'),domainId,period:$('#domainReviewPeriod').value,date:localISO(),wins:$('#domainReviewWins').value,blocks:$('#domainReviewBlocks').value,decision:$('#domainReviewDecision').value,nextAction:$('#domainReviewNext').value,evidence:$('#domainReviewEvidence').value},new Date());
       const existing=state.reviews.find(item=>item.domainId===review.domainId&&item.period===review.period&&item.date===review.date);
+      const previous=existing?safeClone(existing):null;
       if(existing)Object.assign(existing,{...review,id:existing.id,createdAt:existing.createdAt});else state.reviews.unshift(review);
-      if(!persist()){if(existing)state.reviews[state.reviews.indexOf(existing)]=existing;else state.reviews.shift();return;}
+      if(!persist()){if(existing)Object.assign(existing,previous);else state.reviews.shift();return;}
       renderDomains(); renderHome(); toast(existing?'مرور همین دوره به‌روزرسانی شد':'مرور حوزه ثبت شد');
     } catch(error) { toast(error.message || 'ثبت مرور ناموفق بود.','error'); }
   }
