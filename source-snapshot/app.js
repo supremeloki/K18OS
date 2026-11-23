@@ -9,7 +9,11 @@
   const faDigits = Core.faDigits;
   const localISO = Core.localISO;
   const STORAGE_KEY = 'k18os.v4';
-  const localStore = Data.createLocalStore(localStorage, STORAGE_KEY);
+  const localStore = Data.createLocalStore({
+    getItem: key => localStorage.getItem(key),
+    setItem: (key, value) => localStorage.setItem(key, value),
+    removeItem: key => localStorage.removeItem(key)
+  }, STORAGE_KEY);
   const LEGACY_KEYS = ['k18os.v3'];
   const WEEK_START_HOUR = 0;
   const WEEK_END_HOUR = 24;
