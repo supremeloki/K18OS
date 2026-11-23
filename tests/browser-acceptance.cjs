@@ -77,6 +77,42 @@ async function checkNoHorizontalOverflow(page, label) {
     await desktop.locator('#modal').waitFor({ state: 'hidden' });
     const domainId = await desktop.evaluate(() => window.K18OS.getState().domains.find(item => item.name === 'حوزه E2E')?.id);
     assert.ok(domainId, 'domain must persist after create');
+    assert.ok((await desktop.locator('#domainList').innerText()).includes('داده ثبت نشده'), 'a domain without entries must remain explicitly unrecorded');
+
+    // Record a typed, dated DomainEntry and verify it survives reload.
+    const domainEntryDate = await desktop.evaluate(() => { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); });
+    await desktop.locator('#domainEntryRecordedAt').fill(domainEntryDate);
+    await desktop.locator('#domainEntryValueType').selectOption('number');
+    await desktop.locator('#domainEntryValue').fill('87.2');
+    await desktop.locator('#domainEntryUnit').fill('kg');
+    await desktop.locator('#domainEntryNote').fill('اندازه‌گیری ثبت‌شده در تست مرورگر');
+    await desktop.locator('#domainEntryEvidence').fill('https://example.com/e2e-evidence');
+    await desktop.locator('#saveDomainEntry').click();
+    await desktop.waitForFunction(({id,date}) => window.K18OS.getState().domainEntries.some(item => item.domainId===id && item.recordedAt===date && item.value==='87.2' && item.unit==='kg'), {id:domainId,date:domainEntryDate});
+    assert.ok((await desktop.locator('.domain-entry-history').innerText()).includes('87.2 kg'), 'domain detail must show the recorded value and unit');
+    assert.ok((await desktop.locator('.domain-entry-history').innerText()).includes(domainEntryDate), 'domain detail must show the recorded date');
+
+    // Weekly and monthly reviews are independent and every supplied field remains visible.
+    await desktop.locator('#domainReviewPeriod').selectOption('weekly');
+    await desktop.locator('#domainReviewWins').fill('دستاورد واقعی E2E');
+    await desktop.locator('#domainReviewBlocks').fill('مانع واقعی E2E');
+    await desktop.locator('#domainReviewDecision').fill('تصمیم واقعی E2E');
+    await desktop.locator('#domainReviewNext').fill('اقدام بعدی E2E');
+    await desktop.locator('#domainReviewEvidence').fill('شاهد واقعی E2E');
+    await desktop.locator('#saveDomainReview').click();
+    await desktop.waitForFunction(id => window.K18OS.getState().reviews.some(item => item.domainId===id && item.period==='weekly'), domainId);
+    await desktop.locator('#domainReviewPeriod').selectOption('monthly');
+    await desktop.locator('#domainReviewDecision').fill('تصمیم ماهانه E2E');
+    await desktop.locator('#saveDomainReview').click();
+    await desktop.waitForFunction(id => window.K18OS.getState().reviews.filter(item => item.domainId===id).length===2, domainId);
+    const domainReviewText = await desktop.locator('.domain-review-history').innerText();
+    for (const field of ['دستاورد واقعی E2E','مانع واقعی E2E','تصمیم واقعی E2E','اقدام بعدی E2E','شاهد واقعی E2E','تصمیم ماهانه E2E']) assert.ok(domainReviewText.includes(field), 'domain review history must render '+field);
+
+    await desktop.reload({ waitUntil: 'domcontentloaded' });
+    await waitForReady(desktop, desktopDiagnostics);
+    await desktop.evaluate(() => window.K18OS.navigate('domains'));
+    assert.ok((await desktop.locator('.domain-entry-history').innerText()).includes('87.2 kg'), 'DomainEntry must persist across a full reload');
+    assert.ok((await desktop.locator('.domain-review-history').innerText()).includes('دستاورد واقعی E2E'), 'domain reviews must persist across a full reload');
 
     // Create a project and link it to the new domain.
     await desktop.locator('#sideNav [data-view="home"]').click();
