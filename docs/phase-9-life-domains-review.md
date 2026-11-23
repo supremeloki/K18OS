@@ -4,9 +4,22 @@ Status: implementation hardening committed; BLOCKED pending successful current-h
 
 ## Canonical taxonomy
 
-The implementation reuses K18Data.DOMAIN_REGISTRY as the single canonical metadata source. It contains the twelve stable IDs and Persian names defined by Phase 1:
+The implementation reuses K18Data.DOMAIN_REGISTRY as the single canonical metadata source. On 2026-11-23 the user explicitly selected the PR #11 implementation as the taxonomy authority; it supersedes the alternative taxonomy proposed in the Phase 1 contract for this implementation. Do not silently replace these IDs/names with the Phase 1 proposal.
 
-career, ai, products, education, legal, health, finance, relationships, personal, network, learning, operations.
+| Stable ID | Canonical Persian name |
+|---|---|
+| career | مسیر حرفه‌ای و شغل |
+| ai | مهندسی هوش مصنوعی |
+| products | محصولات و کسب‌وکارها |
+| education | دانشگاه و پژوهش |
+| legal | امور حقوقی و اداری |
+| health | سلامت و آمادگی جسمانی |
+| finance | مالی و دارایی |
+| relationships | روابط و خانواده |
+| personal | زندگی شخصی و ذهن |
+| network | شبکه و حضور دیجیتال |
+| learning | یادگیری و گواهی‌ها |
+| operations | زندگی روزمره و عملیات |
 
 Registry entries describe scope, inputs, outputs and Hub grouping. They are not user records and are never auto-inserted into state.domains. Existing domain IDs and custom records remain intact. A user can create a canonical record from a registry entry or keep a custom domain.
 
