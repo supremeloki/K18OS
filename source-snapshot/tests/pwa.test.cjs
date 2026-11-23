@@ -342,3 +342,34 @@ test('Phase 6 execution UI exposes task metadata, filters, capacity guards and t
   assert.ok(app.includes('Execution.filterTasks'));
   assert.ok(app.includes('Execution.nextOccurrenceDate'));
 });
+
+
+test('Phase 5 Home period analytics uses real persisted history and explicit milestone data', () => {
+  const data = read('data-layer.js');
+  assert.match(app, /Data\.calculateHomeMetrics\(state, today, \{start:rangeStart,end:today\}\)/);
+  assert.match(app, /function renderHomePeriod\(metrics\)/);
+  assert.match(app, /data-home-range/);
+  assert.match(html, /id="homePeriodCreated"/);
+  assert.match(html, /id="homePeriodCompleted"/);
+  assert.match(html, /id="homeMilestoneProgress"/);
+  assert.match(data, /timeAllocation:null/);
+  assert.match(app, /data-home-drill="completion-date"/);
+});
+
+test('Phase 6 execution workflows are integrated and history is durable', () => {
+  assert.match(html, /execution-engine\.js/);
+  assert.match(app, /Execution\.filterTasks\(/);
+  assert.match(app, /Execution\.canMoveToLane\(/);
+  assert.match(app, /Execution\.nextOccurrenceDate\(/);
+  assert.match(app, /recordTaskHistory\('created'/);
+  assert.match(app, /recordTaskHistory\('completed'/);
+  assert.match(app, /recordTaskHistory\('reopened'/);
+  assert.match(app, /recordTaskHistory\('deleted'/);
+  assert.match(app, /taskHistoryMarkup\(id\)/);
+  assert.match(app, /taskDateFilter/);
+  assert.match(app, /taskSort/);
+  assert.match(html, /id="taskSearch"/);
+  assert.match(html, /id="taskStatusFilter"/);
+  assert.match(html, /id="taskDueFilter"/);
+  assert.match(html, /id="taskDateFilter"/);
+});
