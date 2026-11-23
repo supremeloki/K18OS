@@ -291,10 +291,13 @@ test('multi-device workspace merge preserves task history from both devices and 
 test('multi-device merge honors task deletion tombstones and does not resurrect stale tasks',()=>{
   const deleted={id:'h-delete',taskId:'t-now',title:'کار جاری',action:'deleted',date:'2026-11-24',at:'2026-11-24T12:00:00.000Z',changes:{title:{from:'کار جاری',to:'حذف‌شده'}}};
   const local={...validWorkspace(),updatedAt:'2026-11-24T12:05:00.000Z',tasks:validWorkspace().tasks.filter(item=>item.id!=='t-now'),taskHistory:[deleted]};
-  const remote={...validWorkspace(),updatedAt:'2026-11-24T11:55:00.000Z',taskHistory:[]};
+  const remote={...validWorkspace(),updatedAt:'2026-11-24T11:55:00.000Z',tasks:validWorkspace().tasks.map(item=>item.id==='t-now'?{...item,updatedAt:'2026-11-24T11:50:00.000Z'}:item),taskHistory:[]};
   const merged=Data.mergeWorkspaceStates(local,remote,'2026-11-24T12:10:00.000Z');
   assert.equal(merged.tasks.some(item=>item.id==='t-now'),false);
   assert.ok(merged.taskHistory.some(item=>item.id==='h-delete'&&item.action==='deleted'));
+  const intentionallyRestored={...remote,tasks:remote.tasks.map(item=>item.id==='t-now'?{...item,updatedAt:'2026-11-24T12:07:00.000Z'}:item)};
+  const restored=Data.mergeWorkspaceStates(local,intentionallyRestored,'2026-11-24T12:11:00.000Z');
+  assert.equal(restored.tasks.some(item=>item.id==='t-now'),true,'a task changed after its tombstone remains eligible for intentional restoration');
 });
 
 test('backup export refuses a payload larger than the import safety limit',()=>{
