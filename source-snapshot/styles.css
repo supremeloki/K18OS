@@ -622,3 +622,27 @@ html,body{background:var(--bg);color:var(--text)}
 .app-splash.boot-stalled .splash-recovery{display:block}
 @media(max-width:380px){.splash-card{min-height:370px;padding:18px}.splash-orb-wrap{width:min(68vw,250px)}}
 @media(prefers-reduced-motion:reduce){.splash-card{box-shadow:none}}
+
+
+/* Phase 7 — Project Engine */
+.project-goal{color:var(--text-secondary);font-size:.9rem;margin:.55rem 0}
+.project-progress-summary{display:grid;gap:6px;margin:.75rem 0;padding:.7rem;border:1px solid var(--border);border-radius:12px;background:var(--surface-soft,transparent)}
+.project-progress-summary>div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.project-progress-summary>div span,.project-progress-summary small{color:var(--text-secondary);font-size:.78rem}
+.project-progress-summary>div b{font-variant-numeric:tabular-nums}
+.project-engine-details{margin-top:.75rem;border-top:1px solid var(--border);padding-top:.65rem}
+.project-engine-details>summary{cursor:pointer;color:var(--accent);font-size:.86rem;font-weight:700}
+.project-phase-list{display:grid;gap:10px;margin-top:12px}
+.project-phase-item{display:grid;gap:9px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-soft,transparent)}
+.project-phase-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.project-phase-head select{max-width:150px;min-height:38px}
+.project-phase-dependencies{display:grid;gap:5px;color:var(--text-secondary);font-size:.76rem}
+.project-phase-dependencies select{min-height:58px;width:100%;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);padding:6px}
+.project-deliverables{display:grid;gap:7px}
+.project-deliverable{display:flex;align-items:center;gap:8px;font-size:.84rem}
+.project-deliverable input{width:18px;height:18px;accent-color:var(--accent)}
+.project-inline-form{display:flex;gap:8px;align-items:center;margin-top:8px}
+.project-inline-form input{min-width:0;flex:1;width:100%;min-height:40px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);padding:8px 10px}
+.project-governance-list{margin-top:10px;color:var(--text-secondary);font-size:.84rem}
+.project-governance-list p{margin:.5rem 0}
+@media(max-width:560px){.project-inline-form{align-items:stretch}.project-inline-form .btn{white-space:nowrap}.project-phase-head{align-items:flex-start;flex-direction:column}.project-phase-head select{max-width:none;width:100%}}
