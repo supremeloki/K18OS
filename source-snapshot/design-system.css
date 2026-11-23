@@ -385,3 +385,86 @@ body{font-size:15px;line-height:1.7;letter-spacing:0}
 @media(min-width:761px){
   .nav-btn[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
 }
+
+
+/* Phase 5 — evidence-first command center */
+.home-range-panel{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 16px;padding:14px 17px}
+.home-range-copy{display:grid;gap:2px;min-width:0}
+.home-range-copy b{font-size:12px;color:var(--text)}
+.home-range-copy span{font-size:11px;color:var(--accent)}
+.home-range-copy small{font-size:9px;color:var(--muted)}
+.home-range-panel .filters{flex:none}
+.home-period-stats{margin-top:16px}
+.stat-action{width:100%;min-width:0;text-align:right;color:inherit;font:inherit;cursor:pointer;transition:border-color .18s,background .18s}
+.stat-action:hover{border-color:var(--accent);background:var(--surface2)}
+.home-period-grid{margin:16px 0}
+.completion-trend{min-height:154px;display:flex;align-items:stretch}
+.completion-bars{display:flex;align-items:stretch;gap:3px;width:100%;min-height:150px;border-bottom:1px solid var(--line);padding:12px 2px 0}
+.completion-bar{display:flex;flex:1;min-width:0;align-items:center;justify-content:flex-end;flex-direction:column;gap:6px;border:0;background:transparent;padding:0 1px;color:var(--muted);cursor:pointer}
+.completion-bar i{display:block;width:min(100%,22px);min-height:0;border-radius:5px 5px 2px 2px;background:var(--chart-1,var(--accent));transition:height .2s}
+.completion-bar:hover i{filter:brightness(1.2)}
+.completion-bar small{font-size:8px;white-space:nowrap}
+.milestone-progress-list{display:grid;gap:10px}
+.milestone-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;width:100%;border:0;background:transparent;color:inherit;text-align:right;padding:8px 0;cursor:pointer}
+.milestone-row>span{display:grid;gap:2px;min-width:0}
+.milestone-row b{font-size:11px;overflow-wrap:anywhere}
+.milestone-row small{font-size:9px;color:var(--muted)}
+.milestone-row>strong{font-size:12px;color:var(--accent);align-self:center}
+.milestone-track{grid-column:1/-1;display:block;height:5px;border-radius:99px;background:var(--surface3);overflow:hidden}
+.milestone-track em{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.home-formulas{margin:0 0 16px}
+.home-formulas summary{cursor:pointer;font-size:11px;font-weight:700;color:var(--accent);padding:2px}
+.formula-list{display:grid;gap:7px;padding-top:10px}
+.formula-list p{margin:0;color:var(--muted);font-size:10px;line-height:1.85}
+.formula-list b{color:var(--text)}
+.formula-list small{font-size:9px;color:var(--dim)}
+.donut-legend-action{width:100%;border:0;background:transparent;color:inherit;font:inherit;text-align:inherit;cursor:pointer}
+.donut-legend-action:hover{background:var(--surface2);border-radius:7px}
+.upcoming-row{width:100%;border:0;background:transparent;color:inherit;text-align:right;font:inherit;cursor:pointer}
+.upcoming-row:hover{background:var(--surface2);border-radius:7px}
+.domain-priority-row{width:100%;border:0;background:transparent;color:inherit;text-align:right;font:inherit;cursor:pointer}
+.domain-priority-row:hover{background:var(--surface2);border-radius:7px}
+
+/* Phase 6 — execution filters, metadata and persistent task history */
+.execution-controls{display:grid;grid-template-columns:minmax(180px,2fr) repeat(3,minmax(130px,1fr));gap:10px;align-items:end;margin-bottom:14px}
+.execution-controls label{display:grid;gap:5px;min-width:0}
+.execution-controls label>span{font-size:9px;color:var(--muted)}
+.execution-controls input,.execution-controls select{width:100%;min-width:0;height:38px;padding:6px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);color:var(--text);font:inherit;font-size:11px}
+.execution-controls input:focus-visible,.execution-controls select:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.execution-search{grid-column:auto}
+.task-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.task-tag{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;padding:1px 7px;color:var(--muted);font-size:9px;line-height:1.7}
+.task-status{display:inline-flex;align-items:center;border-radius:6px;padding:1px 6px;background:var(--surface3);font-size:9px}
+.task-status--in_progress{color:var(--blue)}
+.task-status--blocked{color:var(--red)}
+.task-status--done{color:var(--accent)}
+.task-history-panel{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:13px;margin-top:4px}
+.task-history-panel>b{font-size:11px}
+.task-history-list{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.task-history-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.task-history-list li b{font-size:10px}
+.task-history-list li time{font-size:9px;color:var(--muted)}
+.task-history-list li small{grid-column:1/-1;color:var(--dim);font-size:9px;overflow-wrap:anywhere}
+.task-history-empty{padding:10px;border:1px dashed var(--line);border-radius:8px;color:var(--muted);font-size:10px;line-height:1.8}
+.task-row .task-main{min-width:0}
+.task-row .task-actions{flex:none}
+
+@media(max-width:900px){
+  .execution-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .execution-search{grid-column:1/-1}
+}
+@media(max-width:600px){
+  .home-range-panel{align-items:stretch;flex-direction:column;padding:12px}
+  .home-range-panel .filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+  .home-range-panel .filter{padding-inline:6px}
+  .execution-controls{grid-template-columns:1fr 1fr;gap:8px;padding:12px}
+  .execution-search{grid-column:1/-1}
+  .home-period-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .home-period-grid{grid-template-columns:1fr}
+  .completion-bars{gap:1px}
+  .completion-bar small{font-size:7px}
+  .task-row{gap:7px;padding:9px}
+  .task-actions{flex-direction:column}
+  .task-history-list li{grid-template-columns:1fr}
+  .task-history-list li time{grid-column:1/-1}
+}
