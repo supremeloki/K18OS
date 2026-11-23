@@ -1,6 +1,6 @@
 # K18OS — Personal Operating System
 
-**Release:** 5.3.1 · Persian RTL · Mobile-first · Installable PWA
+**Release:** 5.3.4 · Persian RTL · Mobile-first · Installable PWA
 
 K18OS is a local-first personal operating system with private cross-device cloud sync for daily execution, study, projects and life tracking.
 
@@ -34,3 +34,9 @@ GitHub Actions verifies the canonical source and runs the automated test suite. 
 ```bash
 npm run verify
 ```
+
+
+## Product and data contracts
+- Phase 1 product contract: docs/phase-1-product-contract.md
+- Phase 2 UX information architecture and visual system: docs/phase-2-ux-ia-design-system.md
+- Phase 3 core architecture and data foundation: docs/phase-3-core-data-foundation.md

@@ -1,6 +1,6 @@
 # K18OS — Personal Operating System
 
-نسخهٔ 5.3.1؛ وب‌اپ فارسی، راست‌به‌چپ، mobile-first و قابل نصب روی Android از طریق Chrome پس از انتشار HTTPS.
+نسخهٔ 5.3.4؛ وب‌اپ فارسی، راست‌به‌چپ، mobile-first و قابل نصب روی Android از طریق Chrome پس از انتشار HTTPS.
 
 ## بخش‌ها
 - خانه: داشبورد تحلیلی با نمودارهای توزیع کار و پروژه، روند فعالیت، نقشهٔ فعالیت و Sankey
@@ -37,7 +37,7 @@ npm run verify
 - برای انتقال اطلاعات بین دستگاه‌ها از Settings → خروجی/بازیابی JSON استفاده کن.
 
 
-## Data integrity in V5.2.0
+## Data integrity and schema migration in V5.3.4
 - New workspaces start without sample projects, personal domains, tasks, events, notes or study sessions.
 - Untouched generic domain templates and placeholder projects from earlier builds are removed during migration; user-edited domains and projects are retained.
 - Dashboard charts use local saved records only. No fake percentage, sample activity or fabricated progress is generated.
@@ -47,3 +47,10 @@ npm run verify
 ## Third-party visual component
 
 The initial boot screen uses a browser Canvas adaptation of the **Composing** geometry from [ThinkingOrbs](https://github.com/haplollc/ThinkingOrbs), by Haplo LLC, based on the original thinking-orbs designs and engine by Jakub Antalik. The reference repository is MIT-licensed; the required notices are preserved in `THIRD_PARTY_NOTICES.md`. The K18OS adaptation is local/offline-capable and does not load a remote GIF or Swift runtime.
+
+
+## Data foundation (V5.3.4)
+- Workspace snapshots are normalized through the versioned data layer (schema version 5) before persistence, cloud hydration and backup export.
+- The 12 life-domain definitions are a taxonomy registry, not prefilled user records. New workspaces remain free of demo or personal seed data.
+- Backup import validates application identity, supported schema, required collections, collection types and duplicate identifiers before replacement confirmation.
+- Schema migration is additive and preserves existing records; unsupported future schema versions are rejected rather than silently downgraded.

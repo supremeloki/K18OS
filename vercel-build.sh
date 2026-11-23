@@ -16,6 +16,7 @@ cp source-snapshot/index.html \
    source-snapshot/design-system.css \
    source-snapshot/orb-loader.js \
    source-snapshot/core.js \
+   source-snapshot/data-layer.js \
    source-snapshot/charts.js \
    source-snapshot/app.js \
    source-snapshot/settings.js \
@@ -31,12 +32,13 @@ cp source-snapshot/index.html \
 test -s public/index.html
 test -s public/design-system.css
 test -s public/orb-loader.js
+test -s public/data-layer.js
 test -s api/state.js
 test -s package.json
 node --check api/state.js
 grep -q '"type": "module"' package.json
 grep -q 'export default { fetch: handler };' api/state.js
-grep -q 'K18OS V5.3.3' public/index.html
+grep -q 'K18OS V5.3.4' public/index.html
 grep -q 'id="appSplash"' public/index.html
 grep -q 'id="thinkingOrb"' public/index.html
 grep -q 'orb-loader.js' public/index.html

@@ -1,7 +1,7 @@
 'use strict';
-const CACHE_NAME = 'k18os-v5-3-3-api-fetch';
+const CACHE_NAME = 'k18os-v5-3-4-data-foundation';
 const APP_SHELL = [
-  './', './index.html', './styles.css', './design-system.css', './orb-loader.js', './core.js', './charts.js', './app.js', './notifications.js', './settings.js',
+  './', './index.html', './styles.css', './design-system.css', './orb-loader.js', './core.js', './data-layer.js', './charts.js', './app.js', './notifications.js', './settings.js',
   './manifest.webmanifest', './icon.svg', './icon-192.webp', './icon-512.webp'
 ];
 self.addEventListener('install', event => {
