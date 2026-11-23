@@ -214,6 +214,6 @@
   return {
     localISO, fromISO, addDays, jalaliParts, jalaliMonthDays, saturdayWeek,
     parseTime, formatTime, faDigits, layoutOverlappingEvents,
-    normaliseTask, normaliseEvent, eventOccursOn, normaliseState
+    normaliseTask, normaliseEvent, eventOccursOn, normaliseState, validTimeZone, systemTimeZone
   };
 });

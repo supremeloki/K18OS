@@ -124,6 +124,7 @@
     const normalized={
       schemaVersion:SETTINGS_SCHEMA_VERSION,
       theme:THEMES.includes(raw.theme)?raw.theme:DEFAULT_SETTINGS.theme,
+      timeZone:Core.validTimeZone(raw.timeZone)?raw.timeZone:DEFAULT_SETTINGS.timeZone,
       notifications:{
         enabled:typeof incoming.enabled==='boolean'?incoming.enabled:base.enabled,
         categories,
