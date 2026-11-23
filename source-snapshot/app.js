@@ -1606,14 +1606,14 @@
   }
 
   function bind() {
-    $('[data-view]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.view)));
-    $('[data-go]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.go)));
-    $('[data-hub-nav]').forEach(button => button.addEventListener('click', () => {
+    $$('[data-view]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.view)));
+    $$('[data-go]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.go)));
+    $$('[data-hub-nav]').forEach(button => button.addEventListener('click', () => {
       selectedHubCategory = button.dataset.hubNav;
       selectedDomain = state.domains.find(item => domainCategoryFor(item) === selectedHubCategory)?.id || '';
       navigate('domains');
     }));
-    $('[data-hub-category]').forEach(button => button.addEventListener('click', () => {
+    $$('[data-hub-category]').forEach(button => button.addEventListener('click', () => {
       selectedHubCategory = button.dataset.hubCategory;
       selectedDomain = state.domains.find(item => domainCategoryFor(item) === selectedHubCategory)?.id || '';
       navigate('domains');
