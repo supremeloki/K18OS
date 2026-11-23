@@ -311,7 +311,7 @@ async function checkNoHorizontalOverflow(page, label) {
     await backupDownload.saveAs(backupPath);
     const backup = JSON.parse(fs.readFileSync(backupPath, 'utf8'));
     assert.equal(backup.app, 'K18OS');
-    assert.ok(backup.data.__k18osLocalData['k18os.settings.v1'], 'backup must include versioned settings');
+    assert.ok(backup.data.domainEntries.some(item => item.value === '87.2'), 'backup must include DomainEntry history');\n    assert.ok(backup.data.reviews.some(item => item.domainId === domainId && item.period === 'monthly'), 'backup must include per-domain review history');\n    assert.ok(backup.data.__k18osLocalData['k18os.settings.v1'], 'backup must include versioned settings');
     assert.ok(backup.data.__k18osLocalData['k18os.notification-preferences.v1'], 'backup must include notification preferences');
 
     // Import cancellation and reset cancellation must leave the current workspace intact.
@@ -332,12 +332,12 @@ async function checkNoHorizontalOverflow(page, label) {
     await desktop.locator('#resetData').click();
     const resetConfirm = await confirmResetDialog;
     await resetConfirm.accept();
-    await desktop.waitForFunction(() => window.K18OS.getState().tasks.length === 0);
+    await desktop.waitForFunction(() => window.K18OS.getState().tasks.length === 0 && window.K18OS.getState().domainEntries.length === 0);
     const confirmImportDialog = desktop.waitForEvent('dialog');
     await desktop.locator('#importFile').setInputFiles(backupPath);
     const importConfirm = await confirmImportDialog;
     await importConfirm.accept();
-    await desktop.waitForFunction(title => window.K18OS.getState().tasks.some(item => item.title === title), recurringTitle);
+    await desktop.waitForFunction(({title,entryValue}) => window.K18OS.getState().tasks.some(item => item.title === title) && window.K18OS.getState().domainEntries.some(item => item.value === entryValue), {title:recurringTitle,entryValue:'87.2'});
     await desktop.reload({ waitUntil: 'domcontentloaded' });
     await waitForReady(desktop, { consoleErrors: [], requestFailures: [] });
     await desktop.locator('#sideNav [data-view="settings"]').click();
