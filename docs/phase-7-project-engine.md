@@ -1,6 +1,6 @@
 # K18OS — Phase 7: Project Engine
 
-Status: Phase 7 baseline merged in PR #9; this follow-up completes the remaining roadmap acceptance criteria and is awaiting CI/browser acceptance.
+Status: Phase 7 baseline merged in PR #9. Acceptance hardening is in PR #10; the initial CI run exposed one stale exact-object expectation in the data-layer test, which was updated to include the new normalized timeline fields. The final PR head still requires CI/browser acceptance.
 
 ## Scope
 - Project metadata: goal, priority, blocker, risk, decision and scope-change record.
