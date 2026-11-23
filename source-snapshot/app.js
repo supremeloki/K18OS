@@ -102,7 +102,13 @@
       }
       if (!raw) return safeClone(defaultState);
       const parsed = JSON.parse(raw);
-      const result = Data.normalizeWorkspace(parsed, defaultState);
+      let result = Data.normalizeWorkspace(parsed, defaultState);
+      try {
+        const tombstones = JSON.parse(localStorage.getItem('k18os.deleted-records.v1') || '[]');
+        result = Data.applyDeletionTombstones(result, tombstones);
+      } catch (tombstoneError) {
+        console.warn('K18OS: local deletion tombstones could not be applied during startup.', tombstoneError);
+      }
       const beforeCleanup = JSON.stringify({projects:result.projects,domains:result.domains});
       result.projects = result.projects.filter(project => {
         const seed = LEGACY_PROJECT_SEEDS.get(project.id);
