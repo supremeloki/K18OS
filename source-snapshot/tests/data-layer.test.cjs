@@ -206,3 +206,6 @@ test('period completion does not double count a legacy completedAt when matching
   assert.equal(metrics.doneToday,1);
   assert.equal(metrics.period.completedCount,1);
 });
+
+test('workspace rejects task phase links that do not belong to the linked project',()=>{const w=validWorkspace();w.projects=[{id:'p1',name:'P',status:'active',phases:[{id:'phase-1',title:'One',status:'planned',order:0,dependencies:[],deliverables:[]}]}];w.tasks=[{id:'t1',title:'Task',lane:'inbox',done:false,status:'todo',priority:'متوسط',tags:[],repeat:'none',repeatUntil:'',projectId:'p1',phaseId:'missing',area:''}];assert.equal(Data.validateWorkspace(w).valid,false);});
+test('workspace validates phase dependency cycles and invalid timelines',()=>{const w=validWorkspace();w.projects=[{id:'p1',name:'P',status:'active',phases:[{id:'a',title:'A',status:'planned',order:0,dependencies:['b'],deliverables:[]},{id:'b',title:'B',status:'planned',order:1,dependencies:['a'],deliverables:[]}]}];assert.equal(Data.validateWorkspace(w).valid,false);});
