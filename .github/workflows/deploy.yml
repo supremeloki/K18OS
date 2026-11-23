@@ -23,6 +23,8 @@ jobs:
           package-manager-cache: false
       - name: Install private storage SDK
         run: npm install --no-audit --no-fund
+      - name: Run source syntax checks and complete Node test suite
+        run: npm run verify
       - name: Verify canonical source
         shell: bash
         run: |
