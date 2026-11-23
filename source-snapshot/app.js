@@ -1259,7 +1259,7 @@
       const entryDomainId = existing ? (existing.taxonomyId || existing.id) : item.id;
       const latestEntry = window.K18LifeDomains?.getLatestDomainEntry(state.domainEntries,entryDomainId) || null;
       const latestEntryLabel = latestEntry ? escapeHTML(domainEntrySourceLabel(latestEntry.sourceType)) + ' · ' + escapeHTML(formatDomainEntryValue(latestEntry)) + ' · ' + escapeHTML(latestEntry.recordedAt) : 'داده ثبت نشده';
-      return '<button type="button" class="domain-registry-item" data-domain-template="' + escapeHTML(item.id) + '"><b>' + escapeHTML(item.name) + '</b><small>' + escapeHTML(item.scope) + '</small><span>' + (existing ? 'ثبت‌شده' : 'ثبت‌نشده') + ' · آخرین داده: ' + latestEntryLabel + ' · هفتگی: ' + weeklyLabel + ' · ماهانه: ' + monthlyLabel + '</span></button>';
+      return '<button type="button" class="domain-registry-item" data-domain-template="' + escapeHTML(item.id) + '"><b>' + escapeHTML(item.name) + '</b><small>' + escapeHTML(item.scope) + '</small><span>' + (existing ? 'حوزه تعریف‌شده' : 'حوزه ساخته‌نشده') + ' · آخرین داده: ' + latestEntryLabel + ' · هفتگی: ' + weeklyLabel + ' · ماهانه: ' + monthlyLabel + '</span></button>';
     }).join('');
     if (context) context.insertAdjacentHTML('beforeend','<div class="domain-registry"><div class="domain-registry-head"><b>۱۲ حوزه مرجع</b><small>تعریف حوزه با داده واقعی یکی نیست؛ تا وقتی خودت ثبت نکنی وضعیت Unknown می‌ماند.</small></div><div class="domain-registry-grid">' + cards + '</div></div>');
 
@@ -1275,7 +1275,7 @@
     $('#domainList').innerHTML = visibleDomains.map(item => {
       const identity=item.taxonomyId||item.id;
       const latest=window.K18LifeDomains?.getLatestDomainEntry(state.domainEntries,identity)||null;
-      const meta=latest?('آخرین داده: '+formatDomainEntryValue(latest)+' · '+latest.recordedAt):'داده ثبت نشده';
+      const meta=latest?('آخرین داده: '+domainEntrySourceLabel(latest.sourceType)+' · '+formatDomainEntryValue(latest)+' · '+latest.recordedAt):'داده ثبت نشده';
       return `<button type="button" class="area-select ${item.id===domain.id?'active':''}" data-domain="${escapeHTML(item.id)}"><span>${escapeHTML(item.name)}<small>${escapeHTML(meta)}</small></span><span aria-hidden="true">›</span></button>`;
     }).join('');
     $('#domainDetail').innerHTML = `
