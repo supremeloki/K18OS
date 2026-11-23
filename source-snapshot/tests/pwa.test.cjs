@@ -298,7 +298,8 @@ test('main navigation exposes an accessible current destination and matching vie
       assert.match(nav, new RegExp('data-view="' + view + '"[^>]*aria-controls="view-' + view + '"'));
     }
   }
-  assert.ok(app.includes("$('[data-view]').forEach(button => {"));
+  assert.match(app, /\$\$\('\[data-view\]'\)\.forEach\(button => \{/);
+  assert.doesNotMatch(app, /(^|[^$])\$\([^)]*\)\.forEach\(/m);
   assert.match(app, /button\.setAttribute\('aria-controls', `view-\$\{button\.dataset\.view\}`\)/);
   assert.match(app, /button\.setAttribute\('aria-current', 'page'\)/);
   assert.match(app, /button\.removeAttribute\('aria-current'\)/);

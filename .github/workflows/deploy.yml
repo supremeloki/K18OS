@@ -31,3 +31,33 @@ jobs:
           test -f source-snapshot/manifest.webmanifest
           test -f source-snapshot/sw.js
           bash vercel-build.sh
+
+      - name: Install Chromium for responsive browser acceptance
+        run: |
+          npm install --prefix /tmp/k18os-browser --no-save --no-audit --no-fund playwright@1.65.1
+          /tmp/k18os-browser/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Start local production artifact server
+        run: |
+          nohup python3 -m http.server 4173 --directory public >/tmp/k18os-http.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4173/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/k18os-http.log
+          exit 1
+
+      - name: Run desktop and mobile browser acceptance
+        run: node tests/browser-acceptance.cjs
+        env:
+          K18OS_BASE_URL: http://127.0.0.1:4173
+          PLAYWRIGHT_MODULE: /tmp/k18os-browser/node_modules/playwright
+
+      - name: Upload responsive browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: k18os-phase4-browser-acceptance-${{ github.run_number }}
+          path: artifacts/browser/
+          if-no-files-found: warn
+          retention-days: 14
