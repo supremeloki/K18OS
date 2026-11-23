@@ -45,3 +45,10 @@ No workspace collection is renamed or removed. The reviews collection is extende
 - Canonical registry remains metadata-only; user records are explicit and custom domains remain separate.
 - Per-domain review histories require at least one real field and retain evidence/decision/next action; no score is generated.
 - CI verifies all twelve IDs, unknown state, review isolation and monthly cadence. The final phase gate remains dependent on the new CI run.
+
+
+## Duplicate prevention and validation
+
+- A domain review is unique per `(domainId, period, date)`. Re-submitting the same period updates the existing record instead of creating a second countable entry.
+- Strict schema validation rejects orphaned domain references, duplicate review periods, invalid timestamps, malformed evidence fields and empty domain reviews.
+- When multiple review records share a date but differ by period, the latest valid `createdAt` determines the current overview state.
