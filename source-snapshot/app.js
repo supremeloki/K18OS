@@ -1517,11 +1517,64 @@
     }
 
     if (formType === 'task') {
-      if (data.lane === 'now' && state.tasks.filter(task => task.lane === 'now' && !task.done && task.id !== editId).length >= 3) { toast('ظرفیت NOW پر است؛ ابتدا یک مورد را جابه‌جا کن.', 'error'); return; }
-      if (data.lane === 'next' && state.tasks.filter(task => task.lane === 'next' && !task.done && task.id !== editId).length >= 5) { toast('ظرفیت NEXT پر است؛ ابتدا صف را سبک کن.', 'error'); return; }
       const existing = editId ? state.tasks.find(task => task.id === editId) : null;
-      if (existing) Object.assign(existing, data, {done:false, completedAt:null, updatedAt:now});
-      else state.tasks.unshift({id:makeId('task'), ...data, done:false, createdAt:now, updatedAt:now});
+      if (editId && !existing) { toast('این کار دیگر وجود ندارد؛ فهرست را تازه کن.', 'error'); return; }
+      const lane = data.status === 'done' ? 'done' : data.lane;
+      const recurrence = ['none','daily','weekly','monthly'].includes(data.repeat) ? data.repeat : 'none';
+      if (recurrence !== 'none' && !Core.fromISO(data.due)) { toast('برای کار تکرارشونده باید موعد شروع مشخص باشد.', 'error'); return; }
+      if (data.repeatUntil && (recurrence === 'none' || !Core.fromISO(data.repeatUntil) || data.repeatUntil < data.due)) {
+        toast('تاریخ پایان تکرار باید برابر یا بعد از موعد شروع باشد.', 'error'); return;
+      }
+      if (data.area && !state.domains.some(item => item.id === data.area)) { toast('حوزهٔ انتخاب‌شده دیگر وجود ندارد.', 'error'); return; }
+      if (data.projectId && !state.projects.some(item => item.id === data.projectId)) { toast('پروژهٔ انتخاب‌شده دیگر وجود ندارد.', 'error'); return; }
+      if (data.status !== 'done') {
+        const capacity = Execution.canMoveToLane(state.tasks, lane, editId || '');
+        if (!capacity.allowed) { toast(capacity.reason, 'error'); return; }
+      }
+      const previous = existing ? safeClone(existing) : null;
+      const normalized = Execution.normalizeTask({
+        ...(previous || {}),
+        ...data,
+        id: existing?.id || makeId('task'),
+        title: String(data.title || '').trim(),
+        lane,
+        status: data.status,
+        done: data.status === 'done',
+        priority: data.priority,
+        area: data.area || '',
+        projectId: data.projectId || '',
+        tags: Execution.normalizeTags(data.tags),
+        repeat: recurrence,
+        repeatUntil: recurrence === 'none' ? '' : (data.repeatUntil || ''),
+        due: data.due || '',
+        time: data.time || '',
+        createdAt: previous?.createdAt || now,
+        updatedAt: now,
+        completedAt: data.status === 'done' ? (previous?.completedAt || localISO()) : null,
+        previousLane: data.status === 'done' ? (previous?.previousLane || previous?.lane || data.lane || 'inbox') : undefined
+      });
+      if (normalized.done) normalized.lane = 'done';
+      if (!normalized.done) delete normalized.previousLane;
+      if (existing) {
+        const changes = Execution.diffTask(previous, normalized);
+        if (Object.keys(changes).length) {
+          Object.assign(existing, normalized);
+          if (!previous.done && normalized.done) recordTaskHistory('completed', existing, changes);
+          else if (previous.done && !normalized.done) recordTaskHistory('reopened', existing, changes);
+          else {
+            if (previous.lane !== normalized.lane) recordTaskHistory('moved', existing, changes);
+            else if (previous.status !== normalized.status) recordTaskHistory('status_changed', existing, changes);
+            else recordTaskHistory('updated', existing, changes);
+          }
+        } else {
+          toast('تغییری برای ذخیره وجود ندارد.', 'info');
+          return;
+        }
+      } else {
+        state.tasks.unshift(normalized);
+        recordTaskHistory('created', normalized, {lane:{from:'',to:normalized.lane},status:{from:'',to:normalized.status}});
+        if (normalized.done) recordTaskHistory('completed', normalized, {status:{from:'todo',to:'done'}});
+      }
     } else if (formType === 'project') {
       const existing = editId ? state.projects.find(project => project.id === editId) : null;
       if (existing) Object.assign(existing, data, {updated:localISO()});
