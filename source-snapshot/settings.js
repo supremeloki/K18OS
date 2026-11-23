@@ -11,13 +11,17 @@
       else stored = localStorage.getItem('k18os-theme') || 'turquoise';
     } catch { try { stored = localStorage.getItem('k18os-theme') || 'turquoise'; } catch {} }
     setTheme(stored);
+    renderDiagnostics();
   }
   function setTheme(theme, announce = false) {
     if (!themes.includes(theme)) theme = 'turquoise';
     document.documentElement.dataset.theme = theme;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = theme === 'light' ? '#f3f7f7' : theme === 'midnight' ? '#090e16' : theme === 'lime' ? '#0b100d' : '#080d10';
-    try { localStorage.setItem('k18os-theme', theme); const saved=settingsStore.read(); saved.theme=theme; settingsStore.write(saved); } catch {}
+    let themeSaved = false;
+    try { localStorage.setItem('k18os-theme', theme); const saved=settingsStore.read(); saved.theme=theme; settingsStore.write(saved); themeSaved = true; } catch {}
+    const themeStatus = $('themePreferenceStatus');
+    if (themeStatus) themeStatus.textContent = themeSaved ? 'پوسته انتخاب‌شده ذخیره شد.' : 'پوسته تغییر کرد، اما ذخیره‌سازی آن ناموفق بود.';
     if (announce) {
       try { localStorage.setItem('k18os-theme-updated', new Date().toISOString()); } catch {}
       window.dispatchEvent(new Event('k18os:localdatachange'));
@@ -35,7 +39,13 @@
     const rows=[];
     try { const key='__k18os_diagnostic_probe__'; localStorage.setItem(key,'1'); localStorage.removeItem(key); rows.push('Local storage: قابل نوشتن'); } catch { rows.push('Local storage: در دسترس نیست یا مسدود شده'); }
     rows.push('Network: '+(navigator.onLine?'Online':'Offline'));
-    rows.push('Browser notifications: '+(('Notification' in window)?Notification.permission:'unsupported'));
+    const notificationSupported = 'Notification' in window;
+    rows.push('Secure context: '+(window.isSecureContext?'yes':'no'));
+    rows.push('Notification API: '+(notificationSupported?'supported':'unsupported'));
+    rows.push('Browser notifications: '+(notificationSupported?Notification.permission:'unsupported'));
+    if (!window.isSecureContext) rows.push('System notifications require a secure context (HTTPS or localhost)');
+    else if (!notificationSupported) rows.push('System notifications are unavailable: Notification API unsupported');
+    else if (Notification.permission !== 'granted') rows.push('System notifications unavailable: permission '+Notification.permission);
     rows.push('Service Worker: '+('serviceWorker' in navigator?(navigator.serviceWorker.controller?'controlled':'no active controller'):'unsupported'));
     let configuredZone='unknown'; try{configuredZone=settingsStore.read().timeZone||window.K18Time?.systemTimeZone?.()||'unknown';}catch{} rows.push('Timezone: '+configuredZone); rows.push('Device timezone: '+(window.K18Time?.systemTimeZone?.()||'unknown'));
     try { const version=document.querySelector('.sidebar-foot')?.textContent?.trim(); if(version)rows.push('Build label: '+version); } catch {}
@@ -59,21 +69,51 @@
     $('themeSelect')?.addEventListener('change', e => setTheme(e.target.value, true));
     document.querySelectorAll('[data-theme-choice]').forEach(btn => btn.addEventListener('click', () => setTheme(btn.dataset.themeChoice, true)));
     $('enableNotifications')?.addEventListener('click', async () => {
-      if (!('Notification' in window) || !window.isSecureContext) { $('notificationEngineStatus').textContent='اعلان مرورگر فقط روی HTTPS و در مرورگر سازگار فعال می‌شود.'; return; }
-      const permission = await Notification.requestPermission();
-      if (permission === 'granted') {
-        $('browserNotificationsEnabled').checked = true;
-        $('browserNotificationsEnabled').dispatchEvent(new Event('change', {bubbles:true}));
-        $('notificationEngineStatus').textContent = 'مجوز اعلان مرورگر فعال شد.';
-      } else $('notificationEngineStatus').textContent = 'مجوز اعلان مرورگر داده نشد.';
+      const status = $('notificationEngineStatus');
+      if (!('Notification' in window) || !window.isSecureContext) {
+        status.textContent = 'اعلان مرورگر فقط با Notification API و در محیط امن HTTPS/localhost فعال می‌شود.';
+        renderDiagnostics();
+        return;
+      }
+      try {
+        const permission = await Notification.requestPermission();
+        if (permission === 'granted') {
+          $('browserNotificationsEnabled').checked = true;
+          $('browserNotificationsEnabled').dispatchEvent(new Event('change', {bubbles:true}));
+          status.textContent = 'مجوز اعلان مرورگر فعال شد؛ تحویل اعلان به پشتیبانی مرورگر و Service Worker وابسته است.';
+        } else {
+          $('browserNotificationsEnabled').checked = false;
+          $('browserNotificationsEnabled').dispatchEvent(new Event('change', {bubbles:true}));
+          status.textContent = 'مجوز اعلان مرورگر داده نشد؛ وضعیت فعلی: '+permission+'.';
+        }
+      } catch (error) {
+        status.textContent = 'دریافت مجوز اعلان ناموفق بود: '+(error?.message||'خطای مرورگر');
+      }
+      renderDiagnostics();
     });
-    $('testNotification')?.addEventListener('click', () => {
-      if (!('Notification' in window) || !window.isSecureContext || Notification.permission !== 'granted') { $('notificationEngineStatus').textContent='ابتدا مجوز اعلان مرورگر را فعال کن.'; return; }
+    $('testNotification')?.addEventListener('click', async () => {
+      const status = $('notificationEngineStatus');
+      if (!('Notification' in window) || !window.isSecureContext || Notification.permission !== 'granted') {
+        status.textContent = 'ارسال اعلان ممکن نیست؛ Notification API، محیط امن و مجوز granted لازم است.';
+        renderDiagnostics();
+        return;
+      }
       const options = {body:'کانال اعلان مرورگر K18OS درست کار می‌کند.',icon:'./icon-192.webp',badge:'./icon-192.webp',dir:'rtl',lang:'fa',tag:'k18os-test'};
-      if (navigator.serviceWorker?.controller) navigator.serviceWorker.ready.then(reg => reg.showNotification('اعلان آزمایشی K18OS', options));
-      else new Notification('اعلان آزمایشی K18OS', options);
-      $('notificationEngineStatus').textContent = 'اعلان آزمایشی ارسال شد.';
+      try {
+        if (navigator.serviceWorker?.controller) {
+          const registration = await navigator.serviceWorker.ready;
+          await registration.showNotification('اعلان آزمایشی K18OS', options);
+        } else {
+          new Notification('اعلان آزمایشی K18OS', options);
+        }
+        status.textContent = 'درخواست اعلان آزمایشی با موفقیت به مرورگر تحویل شد.';
+      } catch (error) {
+        status.textContent = 'تحویل اعلان آزمایشی ناموفق بود: '+(error?.message||'خطای مرورگر');
+      }
+      renderDiagnostics();
     });
+    window.addEventListener('online', renderDiagnostics);
+    window.addEventListener('offline', renderDiagnostics);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, {once:true}); else init();
 })();
