@@ -62,3 +62,11 @@ The initial boot screen uses a browser Canvas adaptation of the **Composing** ge
 - هر فاز خروجی‌های قابل تحویل دارد؛ بستن فاز تا تکمیل همه خروجی‌ها ممکن نیست.
 - پیشرفت فقط از خروجی‌های واقعاً تکمیل‌شده محاسبه می‌شود؛ بدون خروجی، مقدار Unknown نمایش داده می‌شود.
 - وضعیت فاز و خروجی از کارت پروژه قابل تغییر است و در همان workspace ذخیره می‌شود.
+
+ 
+## Phase 7 acceptance hardening (V5.7.1)
+- Timeline dates and phase-level blocker/risk metadata are persisted and visible.
+- Bottleneck detection distinguishes blocked phases, dependency waits and overdue phases.
+- Every newly created deliverable requires an explicit acceptance criterion; legacy deliverables can be upgraded before completion.
+- Execution tasks can reference a phase inside their linked project; invalid cross-project phase references are rejected by workspace validation.
+- Completed dependency phases cannot be reopened while downstream phases remain complete.
