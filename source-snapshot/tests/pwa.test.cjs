@@ -299,7 +299,7 @@ test('main navigation exposes an accessible current destination and matching vie
     }
   }
   assert.match(app, /\$\$\('\[data-view\]'\)\.forEach\(button => \{/);
-  assert.doesNotMatch(app, /(^|[^$])\$\('\[data-view\]'\)\.forEach\(button => \{/m);
+  assert.doesNotMatch(app, /(^|[^$])\$\([^)]*\)\.forEach\(/m);
   assert.match(app, /button\.setAttribute\('aria-controls', `view-\$\{button\.dataset\.view\}`\)/);
   assert.match(app, /button\.setAttribute\('aria-current', 'page'\)/);
   assert.match(app, /button\.removeAttribute\('aria-current'\)/);
