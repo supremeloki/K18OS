@@ -154,7 +154,7 @@
     const strict=version>=CURRENT_SCHEMA_VERSION;
     for(const key of COLLECTIONS) if(value[key]!==undefined&&!Array.isArray(value[key])) errors.push(key+' must be an array');
     for(const key of REQUIRED) if(!Array.isArray(value[key])) errors.push(key+' is required and must be an array');
-    if(strict&&!Array.isArray(value.timeBlocks)) errors.push('timeBlocks is required for schema v7');
+    if(strict) for(const key of COLLECTIONS) if(!Array.isArray(value[key])) errors.push(key+' is required for schema v7');
     for(const key of COLLECTIONS) if(Array.isArray(value[key])){
       const seen=new Set();
       value[key].forEach((item,index)=>{
@@ -225,12 +225,26 @@
           if(item.taskId!==undefined&&typeof item.taskId!=='string') errors.push('timeBlocks['+index+'].taskId must be a string');
           if(item.projectId!==undefined&&typeof item.projectId!=='string') errors.push('timeBlocks['+index+'].projectId must be a string');
           if(item.notes!==undefined&&(typeof item.notes!=='string'||item.notes.length>2000)) errors.push('timeBlocks['+index+'].notes must be at most 2000 characters');
+          if(typeof item.createdAt!=='string'||!Number.isFinite(Date.parse(item.createdAt))) errors.push('timeBlocks['+index+'].createdAt must be a valid timestamp');
+          if(typeof item.updatedAt!=='string'||!Number.isFinite(Date.parse(item.updatedAt))) errors.push('timeBlocks['+index+'].updatedAt must be a valid timestamp');
+        }
+        if(key==='reviews'&&item.domainId){
+          if(typeof item.domainId!=='string'||!item.domainId.trim()) errors.push('reviews['+index+'].domainId must be a non-empty string');
+          if(!['weekly','monthly'].includes(item.period)) errors.push('reviews['+index+'].period must be weekly or monthly');
+          if(!validDate(item.date)) errors.push('reviews['+index+'].date must be a valid ISO date');
+          if(typeof item.createdAt!=='string'||!Number.isFinite(Date.parse(item.createdAt))) errors.push('reviews['+index+'].createdAt must be a valid timestamp');
+          const fields=['wins','blocks','decision','nextAction','evidence'];
+          for(const field of fields) if(item[field]!==undefined&&(typeof item[field]!=='string'||item[field].length>2000)) errors.push('reviews['+index+'].'+field+' must be at most 2000 characters');
+          if(!fields.some(field=>String(item[field]||'').trim())) errors.push('reviews['+index+'] requires real evidence or a decision');
         }
         if(key==='teams'&&!String(item.name||'').trim()) errors.push('teams['+index+'] requires a name');
       });
     }
     if(strict&&Array.isArray(value.tasks)&&Array.isArray(value.projects)&&Array.isArray(value.timeBlocks)){
       const projects=new Map(value.projects.map(project=>[project.id,project]));
+      const knownDomainIds=new Set([...DOMAIN_REGISTRY.map(domain=>domain.id),...(Array.isArray(value.domains)?value.domains.flatMap(domain=>[domain.id,domain.taxonomyId].filter(Boolean)):[])]);
+      const reviewKeys=new Set();
+      (Array.isArray(value.reviews)?value.reviews:[]).forEach((review,index)=>{if(!review.domainId)return;if(!knownDomainIds.has(review.domainId))errors.push('reviews['+index+'].domainId references an unknown domain');const key=[review.domainId,review.period,review.date].join('|');if(reviewKeys.has(key))errors.push('duplicate domain review for the same domain, period and date');reviewKeys.add(key);});
       const taskIds=new Set(value.tasks.map(task=>task.id));
       value.timeBlocks.forEach((block,index)=>{if(block.taskId&&!taskIds.has(block.taskId))errors.push('timeBlocks['+index+'].taskId references a missing task');if(block.projectId&&!projects.has(block.projectId))errors.push('timeBlocks['+index+'].projectId references a missing project');});
       value.tasks.forEach((task,index)=>{if(task.phaseId){const project=projects.get(task.projectId);if(!project||!Array.isArray(project.phases)||!project.phases.some(phase=>phase.id===task.phaseId))errors.push('tasks['+index+'].phaseId must reference a phase in its linked project');}});
@@ -251,7 +265,7 @@
     const version=Number(raw.schemaVersion||0);
     if(!Number.isInteger(version)||version<0) throw new TypeError('Unsupported workspace schema version');
     if(version>CURRENT_SCHEMA_VERSION) throw new Error('Backup was created by a newer K18OS schema');
-    if(version>=7&&!Array.isArray(raw.timeBlocks)) throw new Error('Schema-v7 workspace requires a timeBlocks array');
+    if(version>=7) for(const key of COLLECTIONS) if(!Array.isArray(raw[key])) throw new Error('Schema-v7 workspace requires '+key+' to be an array');
     const normalized=Core.normaliseState(raw,defaults);
     normalized.schemaVersion=CURRENT_SCHEMA_VERSION;
     normalized.projects=normalized.projects.map(project=>{

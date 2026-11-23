@@ -15,9 +15,11 @@
     if(!VALID_PERIODS.includes(input.period))throw new TypeError('Review period must be weekly or monthly');
     const date=String(input.date||now.toISOString().slice(0,10));
     if(!validDate(date))throw new TypeError('Review date must be a valid ISO date');
+    const createdAt=String(input.createdAt||now.toISOString());
+    if(!Number.isFinite(Date.parse(createdAt)))throw new TypeError('Review createdAt must be a valid timestamp');
     const review={id:String(input.id||'').trim(),domainId,period:input.period,date,
       wins:clean(input.wins),blocks:clean(input.blocks),decision:clean(input.decision),nextAction:clean(input.nextAction),
-      evidence:clean(input.evidence),createdAt:String(input.createdAt||now.toISOString())};
+      evidence:clean(input.evidence),createdAt};
     if(!review.id)review.id='domain-review-'+now.getTime().toString(36)+'-'+Math.random().toString(36).slice(2,8);
     if(![review.wins,review.blocks,review.decision,review.nextAction,review.evidence].some(Boolean))throw new TypeError('A review needs at least one real note or evidence item');
     return review;
@@ -29,7 +31,7 @@
     const records=Array.isArray(domains)?domains:[],entries=Array.isArray(reviews)?reviews:[];
     return REGISTRY.map(definition=>{
       const linked=records.filter(item=>item.taxonomyId===definition.id||item.id===definition.id);
-      const latest=entries.filter(item=>item.domainId===definition.id&&validDate(item.date)).sort((a,b)=>b.date.localeCompare(a.date))[0]||null;
+      const latest=entries.filter(item=>item.domainId===definition.id&&validDate(item.date)).sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt||'').localeCompare(String(a.createdAt||'')))[0]||null;
       const dueDate=latest?(latest.period==='monthly'?addCalendarMonths(latest.date,1):addCalendarMonths(latest.date,0)):null;
       const weeklyDue=latest&&latest.period!=='monthly'?addCalendarDays(latest.date,7):null;
       const reviewDue=latest?(latest.period==='monthly'?today>=dueDate:today>=weeklyDue):true;
