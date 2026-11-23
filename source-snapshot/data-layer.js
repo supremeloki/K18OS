@@ -7,13 +7,16 @@
   'use strict';
   if (!Core || typeof Core.normaliseState !== 'function') throw new Error('K18OS Core must load before Data Layer');
 
-  const CURRENT_SCHEMA_VERSION = 5;
+  const CURRENT_SCHEMA_VERSION = 6;
   const SETTINGS_SCHEMA_VERSION = 1;
   const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
-  const COLLECTIONS = ['tasks','projects','domains','events','reviews','notes','teams'];
-  const REQUIRED = ['tasks','projects','domains'];
+  const COLLECTIONS = ['tasks','projects','domains','events','reviews','notes','teams','taskHistory'];
+  const REQUIRED = ['tasks','projects','domains','taskHistory'];
   const TASK_LANES = ['inbox','now','next','someday','done'];
   const PROJECT_STATUSES = ['active','paused','idea','done'];
+  const TASK_STATUSES = ['todo','in_progress','blocked','done'];
+  const TASK_RECURRENCES = ['none','daily','weekly','monthly'];
+  const TASK_HISTORY_ACTIONS = ['created','updated','moved','status_changed','completed','reopened','deleted','recurrence_created'];
   const THEMES = ['turquoise','midnight','lime','light'];
   const NOTIFICATION_CATEGORIES = ['critical','reminders','daily','insights','progress','reviews','strategic'];
 
@@ -48,7 +51,7 @@
 
   const KPI_DEFINITIONS = Object.freeze([
     {id:'now_count',source:'tasks.lane',formula:'count(open task where lane=now)',meaning:'تعداد کارهای فعال NOW؛ سقف ۳'},
-    {id:'done_today',source:'tasks.done/completedAt',formula:'count(done=true and completedAt=local today)',meaning:'تکمیل ثبت‌شده امروز'},
+    {id:'done_today',source:'taskHistory + tasks.completedAt',formula:'count(completed event on local today; legacy completedAt only when no matching event exists)',meaning:'تکمیل ثبت‌شده امروز؛ بدون رویداد تکراری'},
     {id:'inbox_count',source:'tasks.lane',formula:'count(open task where lane=inbox)',meaning:'ورودی‌های بررسی‌نشده'},
     {id:'open_tasks',source:'tasks.done',formula:'count(task where done=false)',meaning:'کل کارهای باز'},
     {id:'focus_ratio',source:'tasks.completedAt + tasks.lane',formula:'doneToday / (doneToday + openNow) * 100; null when denominator=0',meaning:'نسبت snapshot؛ معیار تکمیل برنامه یا بهره‌وری نیست'},
@@ -57,7 +60,12 @@
     {id:'notes_reviews',source:'notes + reviews',formula:'count(notes)+count(reviews)',meaning:'یادداشت‌ها و مرورهای ثبت‌شده'},
     {id:'task_distribution',source:'tasks.lane/done',formula:'count per inbox/now/next/someday/done lane',meaning:'نمودار توزیع صف اجرا'},
     {id:'project_distribution',source:'projects.status',formula:'count per active/paused/idea/done status',meaning:'نمودار وضعیت پروژه‌ها'},
-    {id:'upcoming_commitments',source:'tasks.due + events.date',formula:'next 4 open tasks with due>=today and next 4 events with date>=today; merge and take first 5',meaning:'تعهدهای آینده؛ overdue جداگانه در Notifications'},
+    {id:'upcoming_commitments',source:'tasks.due + events.date',formula:'next 4 open tasks with due>=today and next 4 events with date>=today; merge and take first 5',meaning:'تعهدهای آینده؛ موعدهای گذشته در overdue count جدا هستند'},
+    {id:'overdue_tasks',source:'tasks.done + tasks.due',formula:'count(open task where due < local today)',meaning:'موعدهای عقب‌افتادهٔ هنوز باز'},
+    {id:'period_created',source:'taskHistory.created + tasks.createdAt',formula:'count unique create events within the selected inclusive date range; legacy task.createdAt is a fallback only when no matching event exists',meaning:'کارهای ایجادشده در بازه'},
+    {id:'period_completed',source:'taskHistory.completed + tasks.completedAt',formula:'count completion events within the selected inclusive date range; legacy completedAt is a fallback only when no matching event exists',meaning:'کارهای تکمیل‌شده در بازه'},
+    {id:'completion_trend',source:'taskHistory.completed + tasks.completedAt',formula:'daily count of completion events across the selected inclusive date range',meaning:'روند تکمیل روزانه؛ روزهای بدون رویداد صفر محاسبه می‌شوند'},
+    {id:'milestone_progress',source:'projects.phases.status',formula:'completed project phases / all explicitly defined phases * 100; null when no project phases exist',meaning:'پیشرفت فقط برای milestoneهای واقعی ثبت‌شده'},
     {id:'domain_priority',source:'domains.priority/status/notes',formula:'configured domains sorted by priority high/medium/low, show first 6',meaning:'اولویت حوزه‌های دارای داده'},
     {id:'system_health',source:'tasks.area + projects.status + events + notes/reviews',formula:'unassigned open tasks; paused projects; total events; notes+reviews',meaning:'چک‌لیست سلامت داده و کار'}
   ].map(Object.freeze));
@@ -149,11 +157,30 @@
         if(id&&seen.has(id)) errors.push(key+' contains duplicate id: '+id);
         if(id) seen.add(id);
         if(!strict)return;
-        if(['tasks','projects','domains','events','teams'].includes(key)&&!id) errors.push(key+'['+index+'] requires a stable id');
+        if(['tasks','projects','domains','events','teams','taskHistory'].includes(key)&&!id) errors.push(key+'['+index+'] requires a stable id');
         if(key==='tasks'){
           if(!String(item.title||'').trim()) errors.push('tasks['+index+'] requires a title');
           if(!TASK_LANES.includes(item.lane)) errors.push('tasks['+index+'] has an invalid lane');
           if(typeof item.done!=='boolean') errors.push('tasks['+index+'].done must be boolean');
+          if(!TASK_STATUSES.includes(item.status)) errors.push('tasks['+index+'] has an invalid status');
+          if(!TASK_RECURRENCES.includes(item.repeat)) errors.push('tasks['+index+'] has an invalid recurrence');
+          if(!Array.isArray(item.tags)) errors.push('tasks['+index+'].tags must be an array');
+          else if(item.tags.length>12||item.tags.some(tag=>typeof tag!=='string'||!tag.trim()||tag.length>40)) errors.push('tasks['+index+'].tags contains an invalid value');
+          if(item.due&&!validDate(item.due)) errors.push('tasks['+index+'].due must be a valid ISO date');
+          if(item.repeatUntil&&(!validDate(item.repeatUntil)||!validDate(item.due)||item.repeatUntil<item.due)) errors.push('tasks['+index+'].repeatUntil must be on/after the due date');
+          if(item.time&&!validTime(item.time)) errors.push('tasks['+index+'].time must be HH:mm');
+          if(item.projectId!==undefined&&typeof item.projectId!=='string') errors.push('tasks['+index+'].projectId must be a string');
+          if(item.area!==undefined&&typeof item.area!=='string') errors.push('tasks['+index+'].area must be a string');
+          if(item.done&&item.status!=='done') errors.push('tasks['+index+'] completed state must use status=done');
+          if(!item.done&&item.status==='done') errors.push('tasks['+index+'] status=done requires done=true');
+        }
+        if(key==='taskHistory'){
+          if(!String(item.taskId||'').trim()) errors.push('taskHistory['+index+'] requires taskId');
+          if(!String(item.title||'').trim()) errors.push('taskHistory['+index+'] requires a title snapshot');
+          if(!TASK_HISTORY_ACTIONS.includes(item.action)) errors.push('taskHistory['+index+'] has an invalid action');
+          if(!validDate(item.date)) errors.push('taskHistory['+index+'] requires a valid local ISO date');
+          if(typeof item.at!=='string'||!Number.isFinite(Date.parse(item.at))) errors.push('taskHistory['+index+'] requires a valid timestamp');
+          if(!isRecord(item.changes)) errors.push('taskHistory['+index+'].changes must be an object');
         }
         if(key==='projects'){
           if(!String(item.name||'').trim()) errors.push('projects['+index+'] requires a name');
@@ -202,23 +229,43 @@
       if(Array.isArray(project.phases)) next.phases=project.phases.map((phase,index)=>isRecord(phase)?{...phase,status:phase.status||'planned',order:Number.isInteger(phase.order)?phase.order:index,dependencies:Array.isArray(phase.dependencies)?phase.dependencies:[],deliverables:Array.isArray(phase.deliverables)?phase.deliverables:[]}:phase);
       return next;
     });
+    normalized.tasks=normalized.tasks.map(task=>({
+      ...Core.normaliseTask(task),
+      status:task.done||task.lane==='done'?'done':TASK_STATUSES.includes(task.status)?task.status:'todo'
+    }));
+    normalized.taskHistory=(Array.isArray(raw.taskHistory)?raw.taskHistory:[]).map(item=>{
+      if(!isRecord(item)) return item;
+      return {
+        ...item,
+        id:String(item.id||''),
+        taskId:String(item.taskId||''),
+        title:String(item.title||''),
+        action:String(item.action||''),
+        date:String(item.date||''),
+        at:String(item.at||''),
+        changes:isRecord(item.changes)?item.changes:{}
+      };
+    });
     if(raw.settings!==undefined) normalized.settings=normalizeSettings(raw.settings);
     const validation=validateWorkspace(normalized);
     if(!validation.valid) throw new Error('Invalid K18OS workspace: '+validation.errors.join('; '));
     return normalized;
   }
 
-  function calculateHomeMetrics(workspace,today=Core.localISO()) {
+  function calculateHomeMetrics(workspace,today=Core.localISO(),rangeOptions={}) {
     const tasks=Array.isArray(workspace?.tasks)?workspace.tasks:[];
     const projects=Array.isArray(workspace?.projects)?workspace.projects:[];
     const domains=Array.isArray(workspace?.domains)?workspace.domains:[];
     const events=Array.isArray(workspace?.events)?workspace.events:[];
     const notes=Array.isArray(workspace?.notes)?workspace.notes:[];
     const reviews=Array.isArray(workspace?.reviews)?workspace.reviews:[];
+    const taskHistory=Array.isArray(workspace?.taskHistory)?workspace.taskHistory:[];
     const openTasks=tasks.filter(task=>!task.done);
     const nowTasks=openTasks.filter(task=>task.lane==='now');
     const inboxTasks=openTasks.filter(task=>task.lane==='inbox');
-    const doneToday=tasks.filter(task=>task.done&&task.completedAt===today).length;
+    const doneTodayEvents=taskHistory.filter(item=>item.action==='completed'&&item.date===today);
+    const doneTodayFallback=tasks.filter(task=>task.done&&task.completedAt===today&&!doneTodayEvents.some(item=>item.taskId===task.id));
+    const doneToday=doneTodayEvents.length+doneTodayFallback.length;
     const activeProjects=projects.filter(project=>project.status==='active');
     const trackedDomains=domains.filter(domain=>String(domain.status||'').trim()||String(domain.priority||'').trim()||String(domain.notes||'').trim());
     const focusBase=doneToday+nowTasks.length;
@@ -230,6 +277,12 @@
       {id:'someday',label:'SOMEDAY',value:openTasks.filter(task=>task.lane==='someday').length},
       {id:'done',label:'انجام‌شده',value:tasks.filter(task=>task.done).length}
     ];
+    const taskStatusDistribution=[
+      {id:'todo',label:'برای انجام',value:openTasks.filter(task=>(task.status||'todo')==='todo').length},
+      {id:'in_progress',label:'در حال انجام',value:openTasks.filter(task=>task.status==='in_progress').length},
+      {id:'blocked',label:'مسدود',value:openTasks.filter(task=>task.status==='blocked').length},
+      {id:'done',label:'انجام‌شده',value:tasks.filter(task=>task.done).length}
+    ];
     const projectDistribution=[
       {id:'active',label:'فعال',value:projects.filter(project=>project.status==='active').length},
       {id:'paused',label:'متوقف',value:projects.filter(project=>project.status==='paused').length},
@@ -238,20 +291,75 @@
     ];
     const dueTasks=tasks.filter(task=>!task.done&&task.due&&task.due>=today).sort((a,b)=>a.due.localeCompare(b.due)).slice(0,4);
     const upcomingEvents=events.filter(event=>event.date>=today).sort((a,b)=>a.date.localeCompare(b.date)||String(a.time||'').localeCompare(String(b.time||''))).slice(0,4);
-    const upcoming=[...dueTasks.map(task=>({date:task.due,title:task.title,kind:'موعد کار'})),...upcomingEvents.map(event=>({date:event.date,title:event.title,kind:'رویداد'}))]
-      .sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5);
+    const upcoming=[...dueTasks.map(task=>({id:task.id,source:'task',date:task.due,title:task.title,kind:'موعد کار'})),...upcomingEvents.map(event=>({id:event.id,source:'event',date:event.date,title:event.title,kind:'رویداد'}))]
+      .sort((a,b)=>a.date.localeCompare(b.date)||String(a.title).localeCompare(String(b.title),'fa')).slice(0,5);
     const priorityOrder={بالا:0,متوسط:1,پایین:2};
     const configuredDomains=[...trackedDomains].sort((a,b)=>(priorityOrder[a.priority]??3)-(priorityOrder[b.priority]??3));
     const unassignedOpenTasks=openTasks.filter(task=>!task.area).length;
     const pausedProjects=projects.filter(project=>project.status==='paused').length;
+    const overdueTasks=openTasks.filter(task=>validDate(task.due)&&task.due<today).sort((a,b)=>a.due.localeCompare(b.due));
+    
+    const rangeStart=validDate(rangeOptions?.start)?rangeOptions.start:today;
+    const rangeEnd=validDate(rangeOptions?.end)?rangeOptions.end:today;
+    const safeStart=rangeStart<=rangeEnd?rangeStart:rangeEnd;
+    const safeEnd=rangeStart<=rangeEnd?rangeEnd:rangeStart;
+    const rangeDates=[];
+    let cursor=Core.fromISO(safeStart);
+    const last=Core.fromISO(safeEnd);
+    for(let index=0;cursor&&last&&cursor<=last&&index<366;index++){
+      rangeDates.push(Core.localISO(cursor));
+      cursor=Core.addDays(cursor,1);
+    }
+    const rangeSet=new Set(rangeDates);
+    const rangeHistory=taskHistory.filter(item=>rangeSet.has(item.date));
+    const createEvents=rangeHistory.filter(item=>item.action==='created'||item.action==='recurrence_created');
+    const completionEvents=rangeHistory.filter(item=>item.action==='completed');
+    const createdKeys=new Set(createEvents.map(item=>item.taskId+'|'+item.date));
+    const completedKeys=new Set(completionEvents.map(item=>item.taskId+'|'+item.date));
+    const createdFallback=tasks.filter(task=>{
+      if(!task.id||!task.createdAt)return false;
+      const createdAt=new Date(task.createdAt);
+      if(!Number.isFinite(createdAt.getTime()))return false;
+      const date=Core.localISO(createdAt);
+      return rangeSet.has(date)&&!createdKeys.has(task.id+'|'+date);
+    }).map(task=>({taskId:task.id,date:Core.localISO(new Date(task.createdAt)),title:task.title,legacy:true}));
+    const completedFallback=tasks.filter(task=>{
+      if(!task.id||!task.done||!validDate(task.completedAt))return false;
+      return rangeSet.has(task.completedAt)&&!completedKeys.has(task.id+'|'+task.completedAt);
+    }).map(task=>({taskId:task.id,date:task.completedAt,title:task.title,legacy:true}));
+    const createdByDay=new Map(rangeDates.map(date=>[date,0]));
+    const completedByDay=new Map(rangeDates.map(date=>[date,0]));
+    for(const event of [...createEvents,...createdFallback]) createdByDay.set(event.date,(createdByDay.get(event.date)||0)+1);
+    for(const event of [...completionEvents,...completedFallback]) completedByDay.set(event.date,(completedByDay.get(event.date)||0)+1);
+    const createdCount=[...createdByDay.values()].reduce((sum,value)=>sum+value,0);
+    const completedCount=[...completedByDay.values()].reduce((sum,value)=>sum+value,0);
+    const completionTrend=rangeDates.map(date=>({date,value:completedByDay.get(date)||0}));
+    const createdTrend=rangeDates.map(date=>({date,value:createdByDay.get(date)||0}));
+    const milestoneProjects=projects.filter(project=>Array.isArray(project.phases)&&project.phases.length>0).map(project=>{
+      const total=project.phases.length;
+      const completed=project.phases.filter(phase=>phase.status==='done').length;
+      return {id:project.id,name:project.name,total,completed,percent:Math.round(completed/total*100),phases:project.phases};
+    });
+    const totalMilestones=milestoneProjects.reduce((sum,item)=>sum+item.total,0);
+    const completedMilestones=milestoneProjects.reduce((sum,item)=>sum+item.completed,0);
+    const milestoneProgress=totalMilestones?Math.round(completedMilestones/totalMilestones*100):null;
+
     return {
       openTasks,nowTasks,inboxTasks,doneToday,activeProjects,trackedDomains,configuredDomains,focusPercent,
-      taskDistribution,projectDistribution,upcoming,notesReviewsCount:notes.length+reviews.length,
+      taskDistribution,taskStatusDistribution,projectDistribution,upcoming,notesReviewsCount:notes.length+reviews.length,
+      overdueTasks,overdueTaskCount:overdueTasks.length,
+      period:{
+        start:safeStart,end:safeEnd,days:rangeDates.length,createdCount,completedCount,
+        createdTrend,completionTrend,hasActivity:createdCount>0||completedCount>0,
+        historyEventCount:rangeHistory.length
+      },
+      milestones:{projects:milestoneProjects,total:totalMilestones,completed:completedMilestones,progress:milestoneProgress},
+      timeAllocation:null,
       health:{unassignedOpenTasks,pausedProjects,totalEvents:events.length,notesReviewsCount:notes.length+reviews.length}
     };
   }
 
-  function createBackup(workspace,exportedAt) {
+    function createBackup(workspace,exportedAt) {
     const validation=validateWorkspace(workspace);
     if(!validation.valid) throw new Error('Cannot export invalid workspace: '+validation.errors.join('; '));
     return {app:'K18OS',schemaVersion:CURRENT_SCHEMA_VERSION,exportedAt:exportedAt||new Date().toISOString(),data:{...workspace,schemaVersion:CURRENT_SCHEMA_VERSION}};

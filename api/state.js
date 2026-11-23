@@ -21,6 +21,9 @@ function validState(state) {
   for (const key of ['tasks', 'projects', 'domains', 'events', 'reviews', 'notes', 'teams']) {
     if (!Array.isArray(state[key])) return false;
   }
+  // Keep schema-v5 cloud snapshots readable for client-side migration; validate the new
+  // history collection whenever it is present in a schema-v6 payload.
+  if (state.taskHistory !== undefined && !Array.isArray(state.taskHistory)) return false;
   return typeof state.updatedAt === 'string' && Number.isFinite(Date.parse(state.updatedAt));
 }
 
