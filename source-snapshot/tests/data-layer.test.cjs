@@ -218,7 +218,7 @@ test('domain reviews reject orphan references and duplicate period/date records'
 
 test('schema v8 rejects missing collection arrays instead of silently normalizing them',()=>{const raw=validWorkspace();delete raw.reviews;assert.throws(()=>Data.normalizeWorkspace(raw,defaults()),/reviews/);});
 test('schema v7 upgrades additively to v8 with an empty DomainEntry collection',()=>{
-  const legacy={...defaults(),schemaVersion:7};
+  const legacy={...defaults(),schemaVersion:7,domains:[{id:'career',name:'مسیر حرفه‌ای'}]};
   delete legacy.domainEntries;
   const migrated=Data.normalizeWorkspace(legacy,defaults());
   assert.equal(migrated.schemaVersion,8);
