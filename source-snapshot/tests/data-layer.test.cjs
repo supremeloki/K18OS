@@ -217,3 +217,18 @@ test('schema v7 validates TimeBlock interval, timezone, actual-minute provenance
 test('domain reviews reject orphan references and duplicate period/date records',()=>{const base=validWorkspace();base.reviews=[{id:'dr1',domainId:'career',period:'weekly',date:'2026-11-23',wins:'واقعیت ثبت‌شده',createdAt:'2026-11-23T10:00:00.000Z'}];assert.equal(Data.validateWorkspace(base).valid,true);base.reviews.push({id:'dr2',domainId:'career',period:'weekly',date:'2026-11-23',decision:'تصمیم',createdAt:'2026-11-23T11:00:00.000Z'});assert.equal(Data.validateWorkspace(base).valid,false);base.reviews.pop();base.reviews[0].domainId='unknown';assert.equal(Data.validateWorkspace(base).valid,false);});
 
 test('schema v7 rejects missing collection arrays instead of silently normalizing them',()=>{const raw=validWorkspace();delete raw.reviews;assert.throws(()=>Data.normalizeWorkspace(raw,defaults()),/reviews/);});
+
+test('domain review references require an explicitly created domain record',()=>{
+  const review={id:'dr1',domainId:'career',period:'weekly',date:'2026-11-23',createdAt:'2026-11-23T10:00:00Z',wins:'خروجی واقعی'};
+  const linked={...defaults(),domains:[{id:'custom-career',taxonomyId:'career',name:'مسیر حرفه‌ای'}],reviews:[review]};
+  assert.equal(Data.validateWorkspace(linked).valid,true);
+  const orphan={...defaults(),reviews:[review]};
+  assert.ok(Data.validateWorkspace(orphan).errors.some(error=>error.includes('unknown domain')));
+});
+test('domain review validation rejects duplicate period/date keys and invalid taxonomy IDs',()=>{
+  const review={id:'dr1',domainId:'career',period:'weekly',date:'2026-11-23',createdAt:'2026-11-23T10:00:00Z',wins:'خروجی واقعی'};
+  const duplicate={...defaults(),domains:[{id:'career',name:'مسیر حرفه‌ای'}],reviews:[review,{...review,id:'dr2'}]};
+  assert.ok(Data.validateWorkspace(duplicate).errors.some(error=>error.includes('duplicate domain review')));
+  const invalidTaxonomy={...defaults(),domains:[{id:'custom-1',taxonomyId:'not-in-registry',name:'حوزه سفارشی'}]};
+  assert.ok(Data.validateWorkspace(invalidTaxonomy).errors.some(error=>error.includes('unknown canonical domain')));
+});
