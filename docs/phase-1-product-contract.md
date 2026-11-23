@@ -1,87 +1,119 @@
 # K18OS — Phase 1: Product Contract & Acceptance Criteria
 
-Status: completed against the audited repository baseline. Scope: single-owner, Persian-first personal operating system; first release is responsive Web App/PWA, not native APK.
+Status: product contract, user flows, domain dictionary, KPI dictionary and acceptance criteria completed against the audited repository and approved roadmap.
 
-## Product contract and primary jobs
+## Product contract
 
-K18OS is the operational workspace for turning commitments into executable work and reviewing outcomes. It combines daily execution, projects, time, learning and life-domain records without fabricating progress. It is local-first and single-owner; cloud persistence is a sync transport, not a multi-user account system.
+K18OS is a single-owner, Persian-first Personal Operating System for work, projects, learning, time and life commitments. The first release is a responsive Web App/PWA installable on Android; a native APK is not part of the first-release commitment. Local-first storage is the source of truth for immediate work; cloud snapshot sync is a separate transport and must never be reported healthy without live evidence.
 
-Primary user jobs: start the day from NOW/deadlines/risks; capture and triage work; connect projects to phases, milestones and deliverables; plan using the Jalali calendar; review life domains without fake scores; export and restore complete backups.
+Primary user jobs:
+- Start the day with current focus, due commitments, inbox and risks.
+- Capture work quickly, triage it, schedule it and record completion.
+- Manage projects through status, phase, dependency, deliverable and next action.
+- Plan university/learning and review actual study activity.
+- Review life domains without invented scores.
+- Run weekly review and turn decisions into next actions.
+- Protect data with validated export, import and recovery.
 
-## Navigation contract
+## Persona and usage boundaries
+
+Primary persona: one owner using the same workspace on Android and desktop, Persian RTL first, with work, study, personal projects and daily life in one operational view. There is no team-account, role-based access or multi-user collaboration promise in this release. Calendar teams are grouping labels, not user accounts.
+
+## User flows
+
+1. **Day start:** Home → inspect NOW (max 3), due commitments, inbox and health rows → open Execution or Calendar → update a task/event → return to Home and verify derived metrics.
+2. **Capture to completion:** Execution → create task → enter title, area, lane, optional due/time/priority/link → validation enforces NOW/NEXT limits → complete task → completedAt is recorded → Home and notification engine reflect the change.
+3. **Project lifecycle:** Hub/Projects → create project with name, status, area, description and next action → add tasks linked to it → define phases/deliverables when available → update phase/status → progress may be reported only from accepted deliverables.
+4. **Weekly review:** Hub → Reviews/Notes → compare planned work with completed records → record decisions and unresolved risks → convert each accepted decision into a task with an owner/date.
+5. **Recovery:** Settings → export JSON → keep the file outside browser storage → choose import → validate app/schema/collections/IDs/size → confirm replacement → normalize/migrate → persist locally → verify records after reload. Invalid input must leave the current workspace untouched.
+
+## Five-destination navigation contract
 
 The mobile bottom navigation has exactly five destinations, in order:
-1. Home — daily command center and analytical summary.
-2. Execution — inbox, NOW, NEXT, SOMEDAY and completed work.
-3. Hub — secondary modules and life domains.
+1. Home — Command Center and analytics.
+2. Execution — inbox, NOW, NEXT, SOMEDAY and done.
+3. Hub — directory for secondary modules.
 4. Calendar — Jalali calendar, events and task deadlines.
-5. Settings — theme, notifications, data controls, install and diagnostics.
+5. Settings — theme, notification controls, data controls, install and diagnostics.
 
-Projects, Domains, Reviews/Notes and Exam preparation remain reachable through Hub/contextual links. They do not become extra bottom-nav items.
+Projects, Domains, Exam, Reviews/Notes and secondary modules remain reachable through Hub or contextual links, never as extra bottom-nav items.
 
-## Twelve life-domain taxonomy
+## Twelve Life Domains — canonical dictionary
 
-These stable IDs formalize the twelve legacy areas in the repository's migration map. Registry metadata must never create default personal records or imply a review has occurred.
+The stable IDs and Persian names below are taken from the repository's twelve legacy domain definitions. The group column follows the current ten-category Hub mapping; groups do not merge or rename domain IDs. Registry entries are metadata only and never seed user records.
 
-| ID | Domain | Boundary | Hub group |
+| ID | Name | Hub group | Scope | User inputs | Expected outputs |
+|---|---|---|---|---|---|
+| career | مسیر حرفه‌ای و شغل | career | هویت حرفه‌ای، درآمد، فرصت‌ها و رشد شغلی | نقش، مهارت، فرصت، رزومه/نمونه‌کار، موعد | اقدام بعدی شغلی، شواهد دستاورد، تصمیم و پیگیری |
+| ai | مهندسی هوش مصنوعی | technology | مهارت، معماری، پیاده‌سازی و انتشار محصول هوشمند | مسئله، داده، معیار، معماری، نتیجه آزمایش، استقرار | تصمیم فنی، آزمایش تکرارپذیر، تحویل ارزیابی‌پذیر، ریسک بعدی |
+| products | محصولات و کسب‌وکارها | career | محصول، مشتری، تیم، تحویل و عملیات | کاربر/مسئله، فرضیه، نیازمندی، مسئول، تحویل‌دادنی، بازخورد | تصمیم محصولی، فاز بعد، شواهد پذیرش/انتشار، مانع |
+| education | دانشگاه و پژوهش | education | تحصیل، مبانی، مقاله، کنفرانس و گواهی | درس، نیم‌سال، تکلیف، منبع، مقاله، مهلت | برنامه مطالعه/تحویل، وضعیت درس، خروجی پژوهشی |
+| legal | امور حقوقی و اداری | legal | ثبت مدارک، موعدها، مکاتبات و اقدامات رسمی | موضوع، مرجع، سند، شماره پیگیری، مهلت، پاسخ | اقدام بعدی، مدارک ناقص، تاریخچه پیگیری مستند |
+| health | سلامت و آمادگی جسمانی | health | سلامت عمومی، آمادگی، انرژی و پیگیری حرفه‌ای | فعالیت، خواب، تغذیه، ریکاوری، اندازه‌گیری، توصیه متخصص | روند داده‌محور، برنامه فعالیت/ریکاوری، سؤال برای متخصص؛ نه تشخیص خودکار |
+| finance | مالی و دارایی | finance | جریان نقدی، بدهی، بودجه و دارایی | مبلغ/واحد، تاریخ، درآمد/هزینه/بدهی، سررسید، سند | جریان نقدی، تعهد و سررسید، انحراف بودجه و تصمیم |
+| relationships | روابط و خانواده | relationships | کیفیت ارتباط، گفت‌وگو، تعهد و زمان مشترک | تعامل، توافق، موضوع پیگیری، زمان و یادداشت غیرحساس داوطلبانه | گفت‌وگو/پیگیری بعدی، تعهد روشن، مرز یا تصمیم؛ بدون امتیاز خودکار |
+| personal | زندگی شخصی و ذهن | life | جهت زندگی، آرامش، عادت‌ها و تصمیم‌های فردی | هدف، ارزش، تصمیم، عادت، مانع و تاریخ مرور | تصمیم روشن، اقدام بعدی، عادت قابل پیگیری |
+| network | شبکه و حضور دیجیتال | relationships | اعتبار حرفه‌ای، انتشار، ارتباط و جامعه | پلتفرم، پروفایل، محتوا، ارتباط، بازخورد | به‌روزرسانی حضور، محتوای منتشرشده، پیگیری حرفه‌ای |
+| learning | یادگیری و گواهی‌ها | skills | برنامه یادگیری، ارزیابی مهارت و شواهد توانمندی | مهارت هدف، دوره، منبع، تمرین، زمان، ارزیابی | شواهد مهارت، برنامه تمرین بعدی، گواهی/خروجی قابل راستی‌آزمایی |
+| operations | زندگی روزمره و عملیات | life | کارهای کوچک، تکرارشونده و تعهدهای روزانه | کار، قرار، تکرار، موعد، وضعیت انجام | چک‌لیست تکمیل‌شده، یادآور/time block، اقدام بعدی |
+
+Every domain record must distinguish user-entered facts from inference. Empty domain means Unknown/unreviewed, not a zero score. Health and relationship records must not become diagnostic or automated judgments.
+
+## Home KPI dictionary — actual source and formula
+
+The Home currently renders the following metrics and charts. Their calculations now live in the pure Data.calculateHomeMetrics function; the UI only formats and renders the result.
+
+| KPI / visualization | Source | Formula | Interpretation / empty rule |
 |---|---|---|---|
-| career | مسیر حرفه‌ای و شغل | professional identity, employment, income and career growth | career |
-| ai | مهندسی هوش مصنوعی | ML, AI systems, architecture, implementation and deployment | technology |
-| products | محصولات و کسب‌وکارها | product discovery, users, delivery, teams and operations | career |
-| education | دانشگاه و پژوهش | university study, papers, conferences and academic output | education |
-| legal | امور حقوقی و اداری | official records, claims, correspondence and deadlines | legal |
-| health | سلامت و آمادگی جسمانی | wellbeing, activity, sleep and recovery | health |
-| finance | مالی و دارایی | income, expenses, obligations, savings and assets | finance |
-| relationships | روابط و خانواده | close relationships, family, communication and boundaries | relationships |
-| personal | زندگی شخصی و ذهن | personal direction, values, habits and decisions | life |
-| network | شبکه و حضور دیجیتال | professional presence, publishing, communities and networking | relationships |
-| learning | یادگیری و گواهی‌ها | structured skill development, courses and evidence | education |
-| operations | زندگی روزمره و عملیات | recurring personal logistics, errands and maintenance | life |
+| NOW | tasks.lane/done | count(open task where lane=now) | current focus; hard cap 3 |
+| Completed today | tasks.done/completedAt | count(done=true and completedAt=local today) | completed records today; zero is real zero |
+| Inbox | tasks.lane/done | count(open task where lane=inbox) | untriaged records |
+| Open tasks | tasks.done | count(task where done=false) | all unfinished tasks |
+| Focus ratio | tasks.completedAt + tasks.lane | doneToday / (doneToday + openNow) × 100; null if denominator=0 | existing snapshot indicator only; not planned-task completion or productivity |
+| Active projects | projects.status | count(status=active) | active project records |
+| Tracked domains | domains.status/priority/notes | count(domain with at least one non-empty user-entered field) | no record means Unknown/unreviewed |
+| Notes/reviews | notes + reviews | count(notes)+count(reviews) | recorded items |
+| Task distribution | tasks.lane/done | counts across inbox/NOW/NEXT/SOMEDAY/done | donut; no tasks → no-data state |
+| Project distribution | projects.status | counts across active/paused/idea/done | donut; no projects → no-data state |
+| Upcoming commitments | tasks.due + events.date | next 4 open tasks with due>=today + next 4 events with date>=today; merge, sort by date, show first 5 | overdue tasks are handled by Notifications, not silently mixed here |
+| Domain priority | domains.status/priority/notes | configured domains sorted high/medium/low, show first 6 | no configured domains → empty state |
+| System health | tasks.area + projects.status + events + notes/reviews | unassigned open tasks; paused projects; total events; notes+reviews | counts only; not an overall health score |
 
-Hub grouping is navigation convenience; the twelve IDs remain independently addressable. Existing user-created records and custom domains are preserved.
-
-## Home KPI dictionary
-
-All metrics derive from persisted workspace data. Each KPI exposes source and period. Missing data is Unknown/—, not an invented zero or percentage.
-
-| KPI | Source | Formula | Empty interpretation |
-|---|---|---|---|
-| NOW count | tasks | open tasks with lane=now | zero means no current focus items |
-| Inbox count | tasks | open tasks with lane=inbox | zero means no untriaged items |
-| Completed today | tasks.completedAt | done=true and completedAt equals local ISO date | zero means no completion recorded today |
-| Active projects | projects.status | status=active | zero means no active project records |
-| Tracked domains | domains.status/priority/notes | count records with a non-empty user-entered field | no records means unknown/unreviewed |
-| Notes and reviews | notes + reviews | count(notes)+count(reviews) | zero means no record exists |
-
-Never calculate project completion percentage until deliverables/milestones and their acceptance states are persisted and traceable. Never show time allocation without actual time-block/event duration data. Ratios disclose numerator, denominator, period and source; zero denominator renders —. Charts link to their source records.
+Charts and derived ratios must expose source and period. A zero denominator renders —. Activity/heatmap/Sankey visualizations must use tasks, exam study logs, domains and projects actually stored. No sample data, fake trend arrows, fake percentages or inferred project completion are allowed.
 
 ## Execution contract
 
-- NOW: at most 3 incomplete tasks.
-- NEXT: at most 5 incomplete tasks.
-- SOMEDAY and inbox are not constrained by these caps.
-- Completion moves a task to done and records completedAt; reopening restores previous lane when available.
-- Import normalization preserves every task and deterministically demotes overflow: NOW overflow to NEXT while capacity remains, then SOMEDAY; NEXT overflow to SOMEDAY.
-- The UI must explain rejected/demoted moves; never silently delete or hide tasks.
+- NOW: maximum 3 incomplete tasks.
+- NEXT: maximum 5 incomplete tasks.
+- Inbox and SOMEDAY are not limited by these caps.
+- Completion records completedAt; reopening restores previous lane when available.
+- Migration preserves all tasks and deterministically demotes overflow: NOW overflow to NEXT while capacity remains, then SOMEDAY; NEXT overflow to SOMEDAY.
+- No operation may silently drop a task to satisfy a queue cap.
 
-## State and settings contract
+## Empty, loading, error, offline and permission states
 
-Empty: explain what is absent and provide a relevant create action. Loading: only for a real pending async operation, with timeout/recovery. Error: identify failed operation, preserve local data and provide retry/export guidance. Offline: local CRUD remains available; cloud sync is pending/unavailable and retries after reconnect. Permission: browser notification permission is separate from in-app preference. Success is confirmed only after the operation succeeds.
+- Empty: explain what is absent and provide the relevant create/capture action. No placeholder data or fabricated KPI.
+- Loading: only for a real async operation; always have timeout/retry or cancellation behavior.
+- Error: identify the operation at a safe level, preserve local data, log technical detail without exposing private payloads, and provide retry/export guidance.
+- Offline: local CRUD remains available; cloud sync is visibly pending/unavailable and retries after reconnect.
+- Permission: browser notification permission is separate from in-app preference; denied/unsupported/insecure-context states are explicit.
+- Success: confirm only after the host/storage/network operation actually succeeds.
 
-Settings cover theme, notification-category preferences, browser permission, local/cloud status, JSON export/import, reset confirmation, PWA installation and app/schema version. True closed-app background push is outside first-release guarantees. Import validates app identity, schema, required collections, duplicate IDs and size before confirmation. Invalid/future backups cannot mutate live state.
+## Settings, notifications and MVP boundary
 
-## MVP boundary
+Settings include theme (turquoise/midnight/lime/light), notification categories/priorities, daily check-in time, weekly review day, quiet hours, in-app/browser channels, storage/sync status, JSON export/import, reset confirmation, PWA install and version/diagnostics. Browser permission is owned by the browser, not an app boolean. Closed-app push is not promised.
 
-MVP: local-first execution, project records, Jalali calendar/events, life-domain records, notes/reviews, real Home metrics, settings/theme, validated backup/restore, PWA installability and recovery. Post-MVP: native APK, multi-user accounts, complex backend/microservices, autonomous AI mutation, guaranteed closed-app push and conflict-free sync beyond the current single-owner snapshot model.
+MVP: local-first execution, projects, Jalali calendar/events, domains, reviews/notes, data-backed Home, theme/notifications, validated JSON backup/restore, PWA and recovery. Post-MVP: native APK, multi-user accounts, complex backend/microservices, autonomous AI mutation, guaranteed closed-app push and conflict-free multi-device sync beyond the current snapshot model.
 
 ## Acceptance criteria
 
-- [x] Five bottom-nav destinations defined and aligned with the existing shell.
-- [x] Twelve stable domain IDs defined without seeding personal records.
-- [x] Home KPI sources, formulas and empty-state semantics specified.
-- [x] NOW/NEXT caps and deterministic overflow behavior specified and covered by core tests.
-- [x] Empty/loading/error/offline/permission and success semantics specified.
-- [x] Version-aware import validation and confirmation-before-replacement specified and implemented.
-- [x] MVP and post-MVP boundaries explicit.
+- [x] Persona, primary jobs and five core user flows are defined.
+- [x] Five bottom-nav destinations and Hub routing are defined.
+- [x] Twelve canonical domain IDs/names/scopes/inputs/outputs match the legacy taxonomy and Hub groups.
+- [x] Each visible Home KPI/chart has a data source, formula and empty-state rule.
+- [x] NOW/NEXT limits and deterministic overflow are defined and core-tested.
+- [x] Empty/loading/error/offline/permission states and success semantics are explicit.
+- [x] Theme/notification/settings behavior and MVP/post-MVP boundary are defined.
+- [x] Data dictionary and import/export acceptance rules are defined.
 
-Phase 1 gate: passed by the product contract, KPI dictionary, twelve-domain registry and automated acceptance checks in this change.
+Phase 1 gate: passed.

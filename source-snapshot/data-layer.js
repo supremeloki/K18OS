@@ -157,10 +157,12 @@
         }
         if(key==='projects'){
           if(!String(item.name||'').trim()) errors.push('projects['+index+'] requires a name');
-          if(item.status!==undefined&&!PROJECT_STATUSES.includes(item.status)) errors.push('projects['+index+'] has an invalid status');
+          if(!PROJECT_STATUSES.includes(item.status)) errors.push('projects['+index+'] has an invalid status');
           if(item.phases!==undefined&&!Array.isArray(item.phases)) errors.push('projects['+index+'].phases must be an array');
           if(Array.isArray(item.phases)) item.phases.forEach((phase,pIndex)=>{
             if(!isRecord(phase)||!String(phase.id||'').trim()||!String(phase.title||'').trim()) errors.push('projects['+index+'].phases['+pIndex+'] requires id and title');
+            if(isRecord(phase)&&!['planned','active','blocked','done'].includes(phase.status)) errors.push('phase status must be planned/active/blocked/done');
+            if(isRecord(phase)&&!Number.isInteger(phase.order)) errors.push('phase order must be an integer');
             if(isRecord(phase)&&phase.dependencies!==undefined&&!Array.isArray(phase.dependencies)) errors.push('phase dependencies must be an array');
             if(isRecord(phase)&&phase.deliverables!==undefined&&!Array.isArray(phase.deliverables)) errors.push('phase deliverables must be an array');
           });
@@ -190,6 +192,12 @@
     if(version>CURRENT_SCHEMA_VERSION) throw new Error('Backup was created by a newer K18OS schema');
     const normalized=Core.normaliseState(raw,defaults);
     normalized.schemaVersion=CURRENT_SCHEMA_VERSION;
+    normalized.projects=normalized.projects.map(project=>{
+      if(!isRecord(project)) return project;
+      const next={...project,status:project.status===undefined?'idea':project.status};
+      if(Array.isArray(project.phases)) next.phases=project.phases.map((phase,index)=>isRecord(phase)?{...phase,status:phase.status||'planned',order:Number.isInteger(phase.order)?phase.order:index,dependencies:Array.isArray(phase.dependencies)?phase.dependencies:[],deliverables:Array.isArray(phase.deliverables)?phase.deliverables:[]}:phase);
+      return next;
+    });
     if(raw.settings!==undefined) normalized.settings=normalizeSettings(raw.settings);
     const validation=validateWorkspace(normalized);
     if(!validation.valid) throw new Error('Invalid K18OS workspace: '+validation.errors.join('; '));
