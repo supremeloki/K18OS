@@ -373,3 +373,7 @@ test('Phase 6 execution workflows are integrated and history is durable', () => 
   assert.match(html, /id="taskDueFilter"/);
   assert.match(html, /id="taskDateFilter"/);
 });
+
+
+test('phase 8–10 engines are shipped and wired before the app modules',()=>{assert.match(html,/time-engine\.js/);assert.match(html,/life-domain-engine\.js/);assert.ok(html.indexOf('time-engine.js')<html.indexOf('app.js'));assert.ok(html.indexOf('life-domain-engine.js')<html.indexOf('app.js'));assert.match(buildScript,/public\/time-engine\.js/);assert.match(buildScript,/public\/life-domain-engine\.js/);});
+test('twelve-domain registry and review UI plus settings controls are present',()=>{assert.match(app,/window\.K18LifeDomains/);assert.match(app,/data-domain-template/);assert.match(app,/saveDomainReview/);assert.match(html,/id="timeZoneSelect"/);assert.match(html,/id="notificationsEnabled"/);assert.match(html,/id="weeklyReviewDay"/);assert.match(html,/id="settingsDiagnostics"/);});
