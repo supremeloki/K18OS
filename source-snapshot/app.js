@@ -1254,7 +1254,9 @@
     const cards = visibleRegistry.map(item => {
       const status = overview.find(row => row.id === item.id);
       const existing = state.domains.find(row => row.taxonomyId === item.id || row.id === item.id);
-      return '<button type="button" class="domain-registry-item" data-domain-template="' + escapeHTML(item.id) + '"><b>' + escapeHTML(item.name) + '</b><small>' + escapeHTML(item.scope) + '</small><span>' + (existing ? 'ثبت‌شده' : 'ثبت‌نشده') + ' · ' + (status?.lastReviewDate ? 'آخرین مرور ' + escapeHTML(status.lastReviewDate) : 'بدون مرور ثبت‌شده') + '</span></button>';
+      const weeklyLabel = status?.weeklyLastReviewDate ? escapeHTML(status.weeklyLastReviewDate) + (status.weeklyReviewDue ? ' · سررسید' : ' · به‌موقع') : 'ثبت نشده';
+      const monthlyLabel = status?.monthlyLastReviewDate ? escapeHTML(status.monthlyLastReviewDate) + (status.monthlyReviewDue ? ' · سررسید' : ' · به‌موقع') : 'ثبت نشده';
+      return '<button type="button" class="domain-registry-item" data-domain-template="' + escapeHTML(item.id) + '"><b>' + escapeHTML(item.name) + '</b><small>' + escapeHTML(item.scope) + '</small><span>' + (existing ? 'ثبت‌شده' : 'ثبت‌نشده') + ' · هفتگی: ' + weeklyLabel + ' · ماهانه: ' + monthlyLabel + '</span></button>';
     }).join('');
     if (context) context.insertAdjacentHTML('beforeend','<div class="domain-registry"><div class="domain-registry-head"><b>۱۲ حوزه مرجع</b><small>تعریف حوزه با داده واقعی یکی نیست؛ تا وقتی خودت ثبت نکنی وضعیت Unknown می‌ماند.</small></div><div class="domain-registry-grid">' + cards + '</div></div>');
 
@@ -1282,7 +1284,10 @@
       <h3 class="section-title">پروژه‌های مرتبط</h3><div class="project-grid">${state.projects.filter(project=>project.area===domain.id).map(projectCard).join('')||empty('پروژه‌ای متصل نیست')}</div>`;
     const reviewDomainId = domain.taxonomyId || domain.id;
     const domainReviews = window.K18LifeDomains?.getDomainHistory(state.reviews,reviewDomainId) || [];
-    const reviewHistory = domainReviews.length ? domainReviews.map(item => '<article><b>' + (item.period==='monthly'?'مرور ماهانه':'مرور هفتگی') + ' · ' + escapeHTML(item.date) + '</b><p>' + escapeHTML(item.decision || item.nextAction || item.wins || item.blocks || item.evidence || 'مرور ثبت‌شده') + '</p></article>').join('') : empty('هنوز مروری برای این حوزه ثبت نشده');
+    const reviewField = (label,value) => value ? '<p><b>' + label + ':</b> ' + escapeHTML(value) + '</p>' : '';
+    const reviewHistory = domainReviews.length ? domainReviews.map(item => '<article><b>' + (item.period==='monthly'?'مرور ماهانه':'مرور هفتگی') + ' · ' + escapeHTML(item.date) + '</b>' +
+      reviewField('دستاورد / واقعیت',item.wins) + reviewField('مانع / ریسک',item.blocks) + reviewField('تصمیم',item.decision) +
+      reviewField('اقدام بعدی',item.nextAction) + reviewField('شواهد',item.evidence) + '</article>').join('') : empty('هنوز مروری برای این حوزه ثبت نشده');
     $('#domainDetail').insertAdjacentHTML('beforeend','<section class="domain-review-panel"><h3 class="section-title">مرور دوره‌ای این حوزه</h3><p class="domain-review-note">هیچ امتیاز خودکاری ساخته نمی‌شود؛ فقط شواهد، موانع و تصمیم واقعی ثبت می‌شود.</p><div class="domain-review-form"><label>چرخه<select id="domainReviewPeriod"><option value="weekly">هفتگی</option><option value="monthly">ماهانه</option></select></label><label>دستاورد / واقعیت<textarea id="domainReviewWins" maxlength="2000"></textarea></label><label>مانع / ریسک<textarea id="domainReviewBlocks" maxlength="2000"></textarea></label><label>تصمیم<textarea id="domainReviewDecision" maxlength="2000"></textarea></label><label>اقدام بعدی<textarea id="domainReviewNext" maxlength="2000"></textarea></label><label>شواهد قابل ارجاع<textarea id="domainReviewEvidence" maxlength="2000"></textarea></label><button type="button" class="btn primary small" id="saveDomainReview">ثبت مرور واقعی</button></div><div class="domain-review-history">' + reviewHistory + '</div></section>');
     $('#saveDomainReview').addEventListener('click',()=>saveDomainReview(reviewDomainId));
     $('#saveDomain').onclick = () => {
