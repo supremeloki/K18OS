@@ -491,6 +491,7 @@ test('deployment applies baseline browser security headers without an unsafe bla
   assert.equal(rootPackage.overrides['@vercel/oidc'],'4.0.9');
   assert.equal(rootPackage.overrides['@vercel/cli-config'],'0.4.0');
   assert.match(buildScript, /npm audit --omit=dev/);
+  assert.match(buildScript, /node --check tests\\/browser-acceptance\\.cjs/);
   const headers = vercelConfig.headers.find(rule => rule.source === '/(.*)')?.headers || [];
   const values = Object.fromEntries(headers.map(item => [item.key,item.value]));
   assert.equal(values['X-Content-Type-Options'],'nosniff');
