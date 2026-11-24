@@ -7,10 +7,14 @@
     "node": "22.x"
   },
   "dependencies": {
-    "@vercel/blob": "2.6.1"
+    "@vercel/blob": "2.9.0"
   },
   "scripts": {
     "verify": "node --check api/state.js && (cd source-snapshot && npm run verify)"
   },
-  "type": "module"
+  "type": "module",
+  "overrides": {
+    "@vercel/oidc": "4.0.9",
+    "@vercel/cli-config": "0.4.0"
+  }
 }
