@@ -13,6 +13,7 @@ const sw = read('sw.js');
 const manifest = JSON.parse(read('manifest.webmanifest'));
 const designSystem = read('design-system.css');
 const vercelConfig = JSON.parse(read('../vercel.json'));
+const rootPackage = JSON.parse(read('../package.json'));
 
 test('mobile navigation contains exactly five usable main destinations', () => {
   const mobileNav = html.match(/<nav class="mobile-nav"[\s\S]*?<\/nav>/)?.[0] || '';
@@ -486,6 +487,9 @@ test('PWA updates wait for explicit user approval before replacing the active wo
 });
 
 test('deployment applies baseline browser security headers without an unsafe blanket CSP', () => {
+  assert.equal(rootPackage.dependencies['@vercel/blob'],'2.9.0');
+  assert.equal(rootPackage.overrides['@vercel/oidc'],'4.0.9');
+  assert.equal(rootPackage.overrides['@vercel/cli-config'],'0.4.0');
   assert.match(buildScript, /npm audit --omit=dev/);
   const headers = vercelConfig.headers.find(rule => rule.source === '/(.*)')?.headers || [];
   const values = Object.fromEntries(headers.map(item => [item.key,item.value]));
