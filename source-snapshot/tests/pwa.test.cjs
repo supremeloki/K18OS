@@ -281,7 +281,7 @@ test('all deletable entity types persist and synchronize generic deletion tombst
   assert.match(app, /next\.length > 10000/);
   assert.match(app, /Deletion tombstone safety limit reached/);
   assert.match(read('data-layer.js'), /'k18os\.deleted-records\.v1','id'/);
-  assert.match(read('data-layer.js'), /allowedCollections/);
+  assert.match(read('data-layer.js'), /!\['tasks','projects','events','timeBlocks','notes','domains'\]\.includes\(collection\)/);
   assert.match(app, /Data\.applyDeletionTombstones\(state, JSON\.parse\(localData\['k18os\.deleted-records\.v1'\]/);
   assert.match(app, /Data\.applyDeletionTombstones\(nextState, tombstones\)/);
 });
