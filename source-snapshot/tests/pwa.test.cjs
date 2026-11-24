@@ -12,6 +12,7 @@ const buildScript = read('../vercel-build.sh');
 const sw = read('sw.js');
 const manifest = JSON.parse(read('manifest.webmanifest'));
 const designSystem = read('design-system.css');
+const vercelConfig = JSON.parse(read('../vercel.json'));
 
 test('mobile navigation contains exactly five usable main destinations', () => {
   const mobileNav = html.match(/<nav class="mobile-nav"[\s\S]*?<\/nav>/)?.[0] || '';
@@ -471,4 +472,27 @@ test('cloud hydration does not overwrite the damaged local source while recovery
   const apply = app.slice(start, end);
   assert.ok(apply.includes('if (!storageRecoveryBlocked)'));
   assert.ok(apply.indexOf('if (!storageRecoveryBlocked)') < apply.indexOf('localStore.write(state)'));
+});
+
+
+test('PWA updates wait for explicit user approval before replacing the active worker', () => {
+  assert.match(sw, /K18OS_SKIP_WAITING/);
+  assert.doesNotMatch(sw, /then\(\(\) => self\.skipWaiting\(\)\)/);
+  assert.match(app, /pwa-update-notice/);
+  assert.match(app, /registration\.waiting/);
+  assert.match(app, /controllerchange/);
+  assert.match(app, /approvedUpdate/);
+  assert.match(app, /نسخهٔ جدید آماده است/);
+});
+
+test('deployment applies baseline browser security headers without an unsafe blanket CSP', () => {
+  const headers = vercelConfig.headers.find(rule => rule.source === '/(.*)')?.headers || [];
+  const values = Object.fromEntries(headers.map(item => [item.key,item.value]));
+  assert.equal(values['X-Content-Type-Options'],'nosniff');
+  assert.equal(values['X-Frame-Options'],'DENY');
+  assert.equal(values['Referrer-Policy'],'strict-origin-when-cross-origin');
+  assert.match(values['Permissions-Policy'],/camera=\(\)/);
+  assert.match(values['Strict-Transport-Security'],/max-age=31536000/);
+  assert.equal(Object.keys(values).some(key => /Content-Security-Policy/i.test(key)),false,
+    'CSP remains deferred until inline scripts/styles and external origins are inventoried');
 });
