@@ -373,3 +373,17 @@ test('Phase 6 execution workflows are integrated and history is durable', () => 
   assert.match(html, /id="taskDueFilter"/);
   assert.match(html, /id="taskDateFilter"/);
 });
+
+test('settings expose Crimson theme and accessible 24-hour time pickers', () => {
+  const settings = read('settings.js');
+  const notifications = read('notifications.js');
+  assert.match(html, /data-theme-choice="crimson"/);
+  assert.match(html, /theme-preview--crimson/);
+  assert.match(settings, /'crimson'/);
+  assert.match(settings, /#08090b/);
+  for (const id of ['dailyCheckinTime','quietHoursStart','quietHoursEnd']) assert.match(html, new RegExp('data-time-picker="' + id + '"'));
+  assert.match(notifications, /function syncTimePicker/);
+  assert.match(notifications, /length:24/);
+  assert.match(notifications, /length:60/);
+  assert.match(notifications, /dispatchEvent\(new Event\('change'/);
+});
