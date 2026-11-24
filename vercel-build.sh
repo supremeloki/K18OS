@@ -10,6 +10,9 @@ test -s source-snapshot/sw.js
   npm run verify
 )
 
+# Audit the exact installed production dependency tree before packaging.
+npm audit --omit=dev
+
 mkdir -p public
 cp source-snapshot/index.html \
    source-snapshot/styles.css \
