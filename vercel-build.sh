@@ -12,6 +12,7 @@ test -s source-snapshot/sw.js
 
 # Audit the exact installed production dependency tree before packaging.
 npm audit --omit=dev
+node --check tests/browser-acceptance.cjs
 
 mkdir -p public
 cp source-snapshot/index.html \
