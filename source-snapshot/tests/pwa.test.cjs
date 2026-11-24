@@ -486,6 +486,7 @@ test('PWA updates wait for explicit user approval before replacing the active wo
 });
 
 test('deployment applies baseline browser security headers without an unsafe blanket CSP', () => {
+  assert.match(buildScript, /npm audit --omit=dev/);
   const headers = vercelConfig.headers.find(rule => rule.source === '/(.*)')?.headers || [];
   const values = Object.fromEntries(headers.map(item => [item.key,item.value]));
   assert.equal(values['X-Content-Type-Options'],'nosniff');
