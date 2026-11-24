@@ -2415,7 +2415,39 @@
   render();
   navigate('home');
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-    navigator.serviceWorker.register('./sw.js').catch(error => console.warn('K18OS offline cache unavailable:', error));
+    const updateNotice = document.createElement('button');
+    updateNotice.type = 'button';
+    updateNotice.className = 'pwa-update-notice';
+    updateNotice.textContent = 'نسخهٔ جدید آماده است · بروزرسانی';
+    updateNotice.hidden = true;
+    updateNotice.setAttribute('aria-label', 'اعمال نسخهٔ جدید K18OS');
+    document.body.appendChild(updateNotice);
+    let waitingWorker = null;
+    let approvedUpdate = false;
+    updateNotice.addEventListener('click', () => {
+      if (!waitingWorker) return;
+      if (!confirm('پیش از بروزرسانی، فرم یا ویرایش ذخیره‌نشده را ذخیره کن. نسخهٔ جدید بارگذاری شود؟')) return;
+      approvedUpdate = true;
+      waitingWorker.postMessage({ type: 'K18OS_SKIP_WAITING' });
+    });
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (approvedUpdate) location.reload();
+    });
+    navigator.serviceWorker.register('./sw.js').then(registration => {
+      const offerUpdate = worker => {
+        if (!worker || !navigator.serviceWorker.controller) return;
+        waitingWorker = worker;
+        updateNotice.hidden = false;
+      };
+      offerUpdate(registration.waiting);
+      registration.addEventListener('updatefound', () => {
+        const installing = registration.installing;
+        installing?.addEventListener('statechange', () => {
+          if (installing.state === 'installed') offerUpdate(registration.waiting || installing);
+        });
+      });
+      window.addEventListener('focus', () => registration.update().catch(() => {}));
+    }).catch(error => console.warn('K18OS offline cache unavailable:', error));
   }
   syncCloudState();
   window.addEventListener('k18os:localdatachange', () => { if (cloudReady) queueCloudSync(); });
