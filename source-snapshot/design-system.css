@@ -497,3 +497,15 @@ body{font-size:15px;line-height:1.7;letter-spacing:0}
 /* Phase 8 TimeBlock and conflict presentation */
 .week-time-block{position:absolute;inset-inline:3px;z-index:3;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:4px 6px;border:1px dashed var(--accent);border-radius:8px;background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--text);text-align:right;font-size:.7rem;min-height:14px}.week-time-block strong,.week-time-block small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.week-time-block small{color:var(--muted)}.week-agenda-time-block{border-inline-start:3px dashed var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--surface))}.time-block-event{border-inline-start:3px dashed var(--accent)}.calendar-conflict-summary{padding:10px 14px;border:1px solid #c77b39;border-radius:12px;background:color-mix(in srgb,#c77b39 10%,var(--surface));color:var(--text);margin-bottom:10px}.calendar-conflict-summary ul{margin:6px 0 0;padding-inline-start:20px}.week-summary-list{display:grid;gap:6px}
 @media(max-width:620px){#calendarAddTimeBlock{font-size:.78rem;padding-inline:9px}.week-time-block{font-size:.62rem;padding:3px}}
+
+
+/* Phase 12 — explicit, user-approved PWA update control */
+.pwa-update-notice{
+  position:fixed;z-index:1200;inset-inline:16px;bottom:calc(16px + env(safe-area-inset-bottom));
+  width:min(420px,calc(100% - 32px));margin-inline:auto;padding:13px 18px;
+  border:1px solid var(--accent);border-radius:14px;background:var(--surface);
+  color:var(--text);font:inherit;font-weight:700;box-shadow:0 12px 36px #0005;
+  cursor:pointer
+}
+.pwa-update-notice[hidden]{display:none}
+.pwa-update-notice:focus-visible{outline:3px solid var(--focus-ring);outline-offset:3px}
