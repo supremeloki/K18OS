@@ -154,6 +154,16 @@ body{font-size:15px;line-height:1.7;letter-spacing:0}
   .btn:active,.icon-btn:active{transform:none}
 }
 
+/* Keyboard escape hatch: the first Tab stop jumps over the sidebar to the content. */
+.skip-link{
+  position:fixed;inset-block-start:-100px;inset-inline-start:12px;z-index:200;
+  padding:10px 16px;border-radius:10px;background:var(--accent);color:#04120f;
+  font-size:12px;font-weight:700;text-decoration:none;
+  transition:inset-block-start .15s ease;
+}
+.skip-link:focus,.skip-link:focus-visible{inset-block-start:12px;outline:2px solid #fff;outline-offset:2px}
+.main:focus{outline:none}
+
 
 /* V5.3.1 — second pass: unify the remaining product surfaces */
 .panel,
