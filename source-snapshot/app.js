@@ -162,6 +162,7 @@
   let editId = null;
   let eventDraftTime = '';
   let modalReturnFocus = null;
+  let modalFocusTimer = 0;
   let searchReturnFocus = null;
   let visibleTeams = new Set(state.teams.map(team => team.id));
   let toastTimer = null;
@@ -1687,14 +1688,25 @@
     if (id && isNote) html += `<div class="field full"><button type="button" class="btn danger" data-delete-note="${escapeHTML(id)}">حذف یادداشت</button></div>`;
     if (id && isDomain) html += `<div class="field full"><button type="button" class="btn danger" data-delete-domain="${escapeHTML(id)}">حذف حوزه</button></div>`;
 
-    $('#formFields').innerHTML = html;
+    const formFields = $('#formFields');
+    formFields.innerHTML = html;
     $('#modal').classList.add('open');
     $('#modal').setAttribute('aria-hidden','false');
     document.body.classList.add('modal-open');
-    setTimeout(() => $('#formFields input:not([type=radio]), #formFields textarea, #formFields select')?.focus(), 40);
+    // Defer the default focus until the dialog transition settles, but never steal focus from
+    // someone who already started typing in the form: the old timer moved the caret back to
+    // the title field mid-keystroke and merged the note into the task title.
+    clearTimeout(modalFocusTimer);
+    modalFocusTimer = setTimeout(() => {
+      if (!formFields.isConnected || !$('#modal').classList.contains('open')) return;
+      const active = document.activeElement;
+      if (active && active !== document.body && formFields.contains(active)) return;
+      formFields.querySelector('input:not([type=radio]), textarea, select')?.focus();
+    }, 40);
   }
 
   function closeModal() {
+    clearTimeout(modalFocusTimer);
     $('#modal').classList.remove('open');
     $('#modal').setAttribute('aria-hidden','true');
     document.body.classList.remove('modal-open');
