@@ -54,4 +54,4 @@ grep -q 'K18OS V6.0.0' public/index.html
 grep -q 'id="appSplash"' public/index.html
 grep -q 'id="thinkingOrb"' public/index.html
 grep -q 'orb-loader.js' public/index.html
-grep -q 'MIN_VISIBLE_MS = 10000' public/orb-loader.js
+grep -q 'MIN_VISIBLE_MS = 900' public/orb-loader.js
