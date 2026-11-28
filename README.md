@@ -1,12 +1,13 @@
 # K18OS — Personal Operating System
 
-**Release:** 5.7.1 · Persian RTL · Mobile-first · Installable PWA
+**Release:** 6.0.0 · Persian RTL · Mobile-first · Installable PWA
 
 K18OS is a local-first personal operating system with private cross-device cloud sync for daily execution, study, projects and life tracking.
 
 ## App structure
 - **خانه:** analytical dashboard with selectable 7/30/90-day ranges, real task history, completion trends, project milestones, workload/flow charts and source drill-downs.
-- **پروژه‌ها:** فازها، milestoneها، خروجی‌های قابل تحویل، وابستگی‌های بدون چرخه، ریسک/مانع/تصمیم و پیشرفت محاسبه‌شده فقط از خروجی‌های تکمیل‌شده.\n- **اجرا:** inbox, NOW (maximum 3 active items), NEXT (maximum 5 active items), SOMEDAY and completed work; status, recurrence, tags, history, search, filters and sorting.
+- **پروژه‌ها:** فازها، milestoneها، خروجی‌های قابل تحویل، وابستگی‌های بدون چرخه، ریسک/مانع/تصمیم و پیشرفت محاسبه‌شده فقط از خروجی‌های تکمیل‌شده.
+- **اجرا:** inbox, NOW (maximum 3 active items), NEXT (maximum 5 active items), SOMEDAY and completed work; status, recurrence, tags, history, search, filters and sorting.
 - **هاب:** ten core domains, with direct desktop shortcuts and a complete mobile directory.
 - **تقویم:** 24-hour Jalali weekly planner, detailed seven-day agenda, recurring weekly events and task deadlines.
 - **تنظیمات:** theme selection, JSON backup/restore, PWA installation guidance and seven independent notification categories.
@@ -18,7 +19,13 @@ This is a real web PWA, not an APK or a standalone HTML file. After successful H
 
 ## CI and deployment
 
-GitHub Actions verifies the canonical source and runs the automated test suite. Vercel builds and deploys the static PWA from the private repository on commits to `main`. A successful CI run alone is not proof of a successful production deployment; verify both CI and the Vercel deployment status.
+The Vercel native build pipeline is the active build-time verification path for Git-triggered deployments. `vercel.json` keeps dependency installation separate from the build and runs `bash vercel-build.sh` as the build command.
+
+The build script runs the canonical source checks (`npm run check`) and automated tests (`npm test`) in `source-snapshot`, validates the API entry point, copies the verified PWA files into `public/`, and checks the resulting deployment artifact. A deployment reaches **READY** only after this build command succeeds. The verified build currently reports **139 tests passed, 0 failed**.
+
+GitHub Actions remains a separate workflow; its status is not represented as successful by a green Vercel deployment. A Vercel Preview marked READY proves that this commit passed the Vercel build pipeline, but it is not a Production release and does not by itself prove that GitHub branch-protection checks are configured. Verify the exact commit and preview before any separately approved Production promotion.
+
+This project is on Vercel Hobby and uses a private GitHub repository. Under Vercel's current Hobby collaboration rules, Git deployments are accepted only when Vercel can associate the commit author with the owner of the Hobby team. Keep commits authored by the GitHub identity connected to the Vercel account that owns this project. Never promote a deployment to Production until the approved commit and its build verification have been confirmed.
 
 ## Data, privacy and notifications
 - Tasks, projects, events, reviews, notes, exam progress, notification history/preferences, daily check-ins and theme preferences are cached locally and synchronized through a private Vercel Blob store.
@@ -34,7 +41,6 @@ GitHub Actions verifies the canonical source and runs the automated test suite. 
 ```bash
 npm run verify
 ```
-
 
 ## Product and data contracts
 - Phase 1 product contract: docs/phase-1-product-contract.md

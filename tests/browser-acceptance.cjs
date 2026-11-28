@@ -47,7 +47,7 @@ async function checkNoHorizontalOverflow(page, label) {
 
 (async () => {
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, ...(process.env.K18OS_BROWSER_CHANNEL ? { channel: process.env.K18OS_BROWSER_CHANNEL } : {}) });
   const runtimeErrors = [];
   try {
     const desktop = await browser.newPage({ viewport: { width: 1440, height: 960 }, deviceScaleFactor: 1 });
@@ -56,7 +56,7 @@ async function checkNoHorizontalOverflow(page, label) {
     desktop.on('console', message => { if (message.type() === 'error') desktopDiagnostics.consoleErrors.push(message.text()); });
     desktop.on('requestfailed', request => desktopDiagnostics.requestFailures.push({ url: request.url(), error: request.failure()?.errorText }));
     await waitForReady(desktop, desktopDiagnostics);
-    assert.equal(await desktop.title(), 'K18OS V5.7.1 — سیستم‌عامل شخصی');
+    assert.equal(await desktop.title(), 'K18OS V6.0.0 — سیستم‌عامل شخصی');
     assert.ok(await desktop.locator('#sideNav').isVisible(), 'desktop sidebar navigation must be visible');
     assert.ok(!(await desktop.locator('#mobileNav').isVisible()), 'mobile navigation must be hidden on desktop');
     assert.equal(await desktop.locator('#sideNav [data-view]').count(), 5, 'desktop navigation has five destinations');
@@ -77,6 +77,43 @@ async function checkNoHorizontalOverflow(page, label) {
     await desktop.locator('#modal').waitFor({ state: 'hidden' });
     const domainId = await desktop.evaluate(() => window.K18OS.getState().domains.find(item => item.name === 'حوزه E2E')?.id);
     assert.ok(domainId, 'domain must persist after create');
+    assert.ok((await desktop.locator('#domainList').innerText()).includes('داده ثبت نشده'), 'a domain without entries must remain explicitly unrecorded');
+
+    // Record a typed, dated DomainEntry and verify it survives reload.
+    const domainEntryDate = await desktop.evaluate(() => { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); });
+    await desktop.locator('#domainEntryRecordedAt').fill(domainEntryDate);
+    await desktop.locator('#domainEntrySourceType').selectOption('objective_metric');
+    await desktop.locator('#domainEntryValueType').selectOption('number');
+    await desktop.locator('#domainEntryValue').fill('87.2');
+    await desktop.locator('#domainEntryUnit').fill('kg');
+    await desktop.locator('#domainEntryNote').fill('اندازه‌گیری ثبت‌شده در تست مرورگر');
+    await desktop.locator('#domainEntryEvidence').fill('https://example.com/e2e-evidence');
+    await desktop.locator('#saveDomainEntry').click();
+    await desktop.waitForFunction(({id,date}) => window.K18OS.getState().domainEntries.some(item => item.domainId===id && item.recordedAt===date && item.value==='87.2' && item.unit==='kg'), {id:domainId,date:domainEntryDate});
+    assert.ok((await desktop.locator('.domain-entry-history').innerText()).includes('87.2 kg'), 'domain detail must show the recorded value and unit');
+    assert.ok((await desktop.locator('.domain-entry-history').innerText()).includes(domainEntryDate), 'domain detail must show the recorded date');
+
+    // Weekly and monthly reviews are independent and every supplied field remains visible.
+    await desktop.locator('#domainReviewPeriod').selectOption('weekly');
+    await desktop.locator('#domainReviewWins').fill('دستاورد واقعی E2E');
+    await desktop.locator('#domainReviewBlocks').fill('مانع واقعی E2E');
+    await desktop.locator('#domainReviewDecision').fill('تصمیم واقعی E2E');
+    await desktop.locator('#domainReviewNext').fill('اقدام بعدی E2E');
+    await desktop.locator('#domainReviewEvidence').fill('شاهد واقعی E2E');
+    await desktop.locator('#saveDomainReview').click();
+    await desktop.waitForFunction(id => window.K18OS.getState().reviews.some(item => item.domainId===id && item.period==='weekly'), domainId);
+    await desktop.locator('#domainReviewPeriod').selectOption('monthly');
+    await desktop.locator('#domainReviewDecision').fill('تصمیم ماهانه E2E');
+    await desktop.locator('#saveDomainReview').click();
+    await desktop.waitForFunction(id => window.K18OS.getState().reviews.filter(item => item.domainId===id).length===2, domainId);
+    const domainReviewText = await desktop.locator('.domain-review-history').innerText();
+    for (const field of ['دستاورد واقعی E2E','مانع واقعی E2E','تصمیم واقعی E2E','اقدام بعدی E2E','شاهد واقعی E2E','تصمیم ماهانه E2E']) assert.ok(domainReviewText.includes(field), 'domain review history must render '+field);
+
+    await desktop.reload({ waitUntil: 'domcontentloaded' });
+    await waitForReady(desktop, desktopDiagnostics);
+    await desktop.evaluate(() => window.K18OS.navigate('domains'));
+    assert.ok((await desktop.locator('.domain-entry-history').innerText()).includes('87.2 kg'), 'DomainEntry must persist across a full reload');
+    assert.ok((await desktop.locator('.domain-review-history').innerText()).includes('دستاورد واقعی E2E'), 'domain reviews must persist across a full reload');
 
     // Create a project and link it to the new domain.
     await desktop.locator('#sideNav [data-view="home"]').click();
@@ -199,6 +236,163 @@ async function checkNoHorizontalOverflow(page, label) {
     await checkNoHorizontalOverflow(desktop, 'desktop 1440px');
     await desktop.screenshot({ path: path.join(OUTPUT_DIR, 'desktop-1440x960.png'), fullPage: true });
 
+    // Phase 10: exercise real Settings controls, persistence, diagnostics and recovery flows.
+    await desktop.locator('#sideNav [data-view="settings"]').click();
+    await assertNavigationSynced(desktop, 'settings');
+    await desktop.locator('#themeSelect').selectOption('midnight');
+    assert.equal(await desktop.locator('html').getAttribute('data-theme'), 'midnight', 'theme selection must apply immediately');
+    assert.ok((await desktop.locator('#themePreferenceStatus').innerText()).includes('ذخیره شد'), 'theme persistence must report success');
+    await desktop.locator('#timeZoneSelect').fill('Asia/Tehran');
+    await desktop.locator('#timeZoneSelect').dispatchEvent('change');
+    await desktop.waitForFunction(() => window.K18Data.createSettingsStore(localStorage).read().timeZone === 'Asia/Tehran');
+    await desktop.locator('#timeZoneSelect').fill('Mars/Olympus');
+    await desktop.locator('#timeZoneSelect').dispatchEvent('change');
+    assert.ok((await desktop.locator('#timeZoneStatus').innerText()).includes('معتبر نیست'), 'invalid IANA timezone must be rejected');
+    assert.equal(await desktop.locator('#timeZoneSelect').inputValue(), 'Asia/Tehran');
+    await desktop.locator('#notificationsEnabled').uncheck();
+    await desktop.locator('#weeklyReviewDay').selectOption('1');
+    await desktop.locator('#dailyCheckinTime').fill('19:15');
+    await desktop.locator('#quietHoursEnabled').check();
+    await desktop.locator('#quietHoursStart').fill('22:00');
+    await desktop.locator('#quietHoursEnd').fill('07:00');
+    await desktop.locator('#inAppNotificationsEnabled').uncheck();
+    await desktop.locator('#notificationCategories [data-notification-category="critical"]').uncheck();
+    await desktop.locator('#notificationCategories [data-notification-priority="reminders"]').selectOption('80');
+    // Browser-owned permission is granted only through an explicit user action in a secure context.
+    await desktop.context().grantPermissions(['notifications'], { origin: new URL(BASE_URL).origin });
+    await desktop.locator('#enableNotifications').click();
+    await desktop.waitForFunction(() => 'Notification' in window && Notification.permission === 'granted');
+    await desktop.waitForFunction(() => JSON.parse(localStorage.getItem('k18os.notification-preferences.v1') || '{}').channels?.browser === true);
+    await desktop.locator('#testNotification').click();
+    await desktop.waitForFunction(() => document.querySelector('#notificationEngineStatus').textContent.includes('موفقیت'));
+
+    const phase10Settings = await desktop.evaluate(() => ({
+      settings: JSON.parse(localStorage.getItem('k18os.settings.v1') || '{}'),
+      preferences: JSON.parse(localStorage.getItem('k18os.notification-preferences.v1') || '{}')
+    }));
+    assert.equal(phase10Settings.settings.theme, 'midnight');
+    assert.equal(phase10Settings.settings.timeZone, 'Asia/Tehran');
+    assert.equal(phase10Settings.preferences.enabled, false);
+    assert.equal(phase10Settings.preferences.weeklyReviewDay, 1);
+    assert.equal(phase10Settings.preferences.dailyCheckinTime, '19:15');
+    assert.equal(phase10Settings.preferences.quietHours.start, '22:00');
+    assert.equal(phase10Settings.preferences.quietHours.end, '07:00');
+    assert.equal(phase10Settings.preferences.channels.inApp, false);
+    assert.equal(phase10Settings.preferences.channels.browser, true);
+    assert.equal(phase10Settings.preferences.categories.critical, false);
+    assert.equal(phase10Settings.preferences.priorities.reminders, 80);
+    assert.ok((await desktop.locator('#settingsDiagnostics').innerText()).includes('Local storage'), 'diagnostics must report local storage capability');
+    assert.ok((await desktop.locator('#settingsDiagnostics').innerText()).includes('Network'), 'diagnostics must report network state');
+    assert.ok((await desktop.locator('#settingsDiagnostics').innerText()).includes('Browser notifications'), 'diagnostics must report browser permission state');
+    assert.ok((await desktop.locator('#settingsDiagnostics').innerText()).includes('Secure context'), 'diagnostics must report secure-context requirements');
+    assert.ok((await desktop.locator('#settingsDiagnostics').innerText()).includes('Notification API'), 'diagnostics must report Notification API support');
+    assert.ok((await desktop.locator('#settingsAboutVersion').innerText()).includes('K18OS'), 'About must expose the application identity');
+
+    // Settings and notification preferences must survive a full browser reload.
+    await desktop.reload({ waitUntil: 'domcontentloaded' });
+    await waitForReady(desktop, { consoleErrors: [], requestFailures: [] });
+    await desktop.locator('#sideNav [data-view="settings"]').click();
+    assert.equal(await desktop.locator('html').getAttribute('data-theme'), 'midnight');
+    assert.equal(await desktop.locator('#timeZoneSelect').inputValue(), 'Asia/Tehran');
+    assert.equal(await desktop.locator('#notificationsEnabled').isChecked(), false);
+    assert.equal(await desktop.locator('#weeklyReviewDay').inputValue(), '1');
+    assert.equal(await desktop.locator('#dailyCheckinTime').inputValue(), '19:15');
+    assert.equal(await desktop.locator('#quietHoursEnabled').isChecked(), true);
+    assert.equal(await desktop.locator('#inAppNotificationsEnabled').isChecked(), false);
+    assert.equal(await desktop.locator('#browserNotificationsEnabled').isChecked(), true);
+    assert.equal(await desktop.locator('#notificationCategories [data-notification-category="critical"]').isChecked(), false);
+    assert.equal(await desktop.locator('#notificationCategories [data-notification-priority="reminders"]').inputValue(), '80');
+
+    // Export includes versioned workspace data plus local theme/notification preferences.
+    const backupDownloadPromise = desktop.waitForEvent('download');
+    await desktop.locator('#exportData').click();
+    const backupDownload = await backupDownloadPromise;
+    const backupPath = path.join(OUTPUT_DIR, 'phase10-backup.json');
+    await backupDownload.saveAs(backupPath);
+    const backup = JSON.parse(fs.readFileSync(backupPath, 'utf8'));
+    assert.equal(backup.app, 'K18OS');
+    assert.ok(backup.data.domainEntries.some(item => item.value === '87.2'), 'backup must include DomainEntry history');
+    assert.ok(backup.data.reviews.some(item => item.domainId === domainId && item.period === 'monthly'), 'backup must include per-domain review history');
+    assert.ok(backup.data.__k18osLocalData['k18os.settings.v1'], 'backup must include versioned settings');
+    assert.ok(backup.data.__k18osLocalData['k18os.notification-preferences.v1'], 'backup must include notification preferences');
+
+    // Import cancellation and reset cancellation must leave the current workspace intact.
+    const stateBeforeCancel = await desktop.evaluate(() => window.K18OS.getState());
+    desktop.once('dialog', dialog => dialog.dismiss());
+    await desktop.locator('#importFile').setInputFiles(backupPath);
+    assert.deepEqual(await desktop.evaluate(() => window.K18OS.getState()), stateBeforeCancel, 'cancelled import must not mutate workspace data');
+    desktop.once('dialog', dialog => dialog.dismiss());
+    await desktop.locator('#resetData').click();
+    assert.deepEqual(await desktop.evaluate(() => window.K18OS.getState()), stateBeforeCancel, 'cancelled reset must preserve workspace data');
+
+    // Confirm reset, then restore the exact backup and verify settings/data recovery.
+    desktop.once('dialog', dialog => dialog.accept());
+    await desktop.locator('#resetData').click();
+    await desktop.waitForFunction(() => window.K18OS.getState().tasks.length === 0 && window.K18OS.getState().domainEntries.length === 0);
+    desktop.once('dialog', dialog => dialog.accept());
+    await desktop.locator('#importFile').setInputFiles(backupPath);
+    await desktop.waitForFunction(({title,entryValue}) => window.K18OS.getState().tasks.some(item => item.title === title) && window.K18OS.getState().domainEntries.some(item => item.value === entryValue), {title:recurringTitle,entryValue:'87.2'});
+    await desktop.reload({ waitUntil: 'domcontentloaded' });
+    await waitForReady(desktop, { consoleErrors: [], requestFailures: [] });
+    await desktop.locator('#sideNav [data-view="settings"]').click();
+    assert.equal(await desktop.locator('html').getAttribute('data-theme'), 'midnight', 'backup restore must recover theme');
+    assert.equal(await desktop.locator('#timeZoneSelect').inputValue(), 'Asia/Tehran', 'backup restore must recover timezone');
+    assert.equal(await desktop.locator('#notificationsEnabled').isChecked(), false, 'backup restore must recover notification master switch');
+    assert.equal(await desktop.locator('#weeklyReviewDay').inputValue(), '1', 'backup restore must recover weekly review day');
+    assert.equal(await desktop.locator('#notificationCategories [data-notification-priority="reminders"]').inputValue(), '80', 'backup restore must recover category priorities');
+
+    // Phase 8: exercise TimeBlock create, calendar visibility, edit, backup persistence and delete.
+    const timeBlockDate = await desktop.evaluate(() => {
+      const d = new Date();
+      return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+    });
+    await desktop.evaluate(() => window.K18OS.navigate('calendar'));
+    await desktop.locator('#showWeekView').click();
+    await desktop.locator('#calendarAddTimeBlock').click();
+    await desktop.locator('#formFields [name="title"]').fill('TimeBlock CRUD E2E');
+    await desktop.locator('#formFields [name="date"]').fill(timeBlockDate);
+    await desktop.locator('#formFields [name="startTime"]').fill('09:00');
+    await desktop.locator('#formFields [name="endDate"]').fill(timeBlockDate);
+    await desktop.locator('#formFields [name="endTime"]').fill('10:30');
+    await desktop.locator('#formFields [name="timeZone"]').fill('UTC');
+    await desktop.locator('#formFields [name="category"]').selectOption('study');
+    await desktop.locator('#formFields [name="actualMinutes"]').fill('45');
+    await desktop.locator('#formFields [name="notes"]').fill('Phase 8 browser acceptance');
+    await desktop.locator('#entityForm button[type="submit"]').click();
+    await desktop.locator('#modal').waitFor({ state: 'hidden' });
+    const timeBlockId = await desktop.evaluate(title => window.K18OS.getState().timeBlocks.find(item => item.title === title)?.id, 'TimeBlock CRUD E2E');
+    assert.ok(timeBlockId, 'TimeBlock must persist after create');
+    let timeBlock = await desktop.evaluate(id => window.K18OS.getState().timeBlocks.find(item => item.id === id), timeBlockId);
+    assert.equal(timeBlock.timeZone, 'UTC');
+    assert.equal(timeBlock.actualMinutesRecorded, true);
+    assert.equal(timeBlock.actualMinutes, 45);
+    await desktop.locator('#showMonthView').click();
+    const monthDay = desktop.locator('#calGrid [data-day="' + timeBlockDate + '"]');
+    await monthDay.waitFor({ state: 'visible' });
+    assert.equal(await monthDay.locator('.cal-marker').count(), 1, 'month view must mark a day containing a TimeBlock');
+    await monthDay.click();
+    assert.ok(await desktop.locator('#dayEvents [data-edit-time-block="' + timeBlockId + '"]').count() === 1, 'month day details must expose the TimeBlock');
+    await desktop.locator('#showWeekView').click();
+    const weeklyEdit = desktop.locator('#weekAgenda [data-edit-time-block="' + timeBlockId + '"]');
+    await weeklyEdit.waitFor({ state: 'visible' });
+    await weeklyEdit.click();
+    await desktop.locator('#formFields [name="actualMinutes"]').fill('50');
+    await desktop.locator('#formFields [name="notes"]').fill('Edited by browser acceptance');
+    await desktop.locator('#entityForm button[type="submit"]').click();
+    await desktop.locator('#modal').waitFor({ state: 'hidden' });
+    await desktop.waitForFunction(id => window.K18OS.getState().timeBlocks.some(item => item.id === id && item.actualMinutes === 50 && item.notes === 'Edited by browser acceptance'), timeBlockId);
+    await desktop.reload({ waitUntil: 'domcontentloaded' });
+    await waitForReady(desktop, { consoleErrors: [], requestFailures: [] });
+    timeBlock = await desktop.evaluate(id => window.K18OS.getState().timeBlocks.find(item => item.id === id), timeBlockId);
+    assert.equal(timeBlock?.actualMinutes, 50, 'TimeBlock edits must survive a full reload');
+    await desktop.evaluate(() => window.K18OS.navigate('calendar'));
+    await desktop.locator('#showMonthView').click();
+    await desktop.locator('#calGrid [data-day="' + timeBlockDate + '"]').click();
+    await desktop.locator('#dayEvents [data-edit-time-block="' + timeBlockId + '"]').click();
+    desktop.once('dialog', dialog => dialog.accept());
+    await desktop.locator('#formFields [data-delete-time-block="' + timeBlockId + '"]').click();
+    await desktop.waitForFunction(id => !window.K18OS.getState().timeBlocks.some(item => item.id === id), timeBlockId);
+
     const mobileContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
     const mobile = await mobileContext.newPage();
     const mobileDiagnostics = { consoleErrors: [], requestFailures: [] };
@@ -222,9 +416,40 @@ async function checkNoHorizontalOverflow(page, label) {
     await assertNavigationSynced(mobile, 'execution');
     await mobile.locator('#mobileNav [data-view="calendar"]').click();
     await assertNavigationSynced(mobile, 'calendar');
+    await mobile.locator('#calendarAddTimeBlock').click();
+    const mobileTimeBlockForm = await mobile.locator('#formFields').evaluate(element => {
+      const form=element.getBoundingClientRect();
+      const controls=Array.from(element.querySelectorAll('input,select,textarea,button')).map(node=>node.getBoundingClientRect());
+      return {left:form.left,right:form.right,controlsWithin:controls.every(rect=>rect.left>=0&&rect.right<=window.innerWidth)};
+    });
+    assert.ok(mobileTimeBlockForm.left>=0 && mobileTimeBlockForm.right<=390 && mobileTimeBlockForm.controlsWithin,'TimeBlock form must fit the 390px mobile viewport: '+JSON.stringify(mobileTimeBlockForm));
+    await mobile.locator('#cancelModal').click();
+
     await mobile.locator('#mobileNav [data-view="home"]').click();
     await assertNavigationSynced(mobile, 'home');
-    await checkNoHorizontalOverflow(mobile, 'mobile 390px');
+
+    // The Phase 9 entry/review workflow must remain usable on a narrow touch viewport.
+    await mobile.evaluate(() => window.K18OS.navigate('domains'));
+    await mobile.locator('#newDomain').click();
+    await mobile.locator('#formFields [name="name"]').fill('حوزه موبایل E2E');
+    await mobile.locator('#formFields [name="category"]').selectOption('life');
+    await mobile.locator('#formFields [name="status"]').fill('در حال اجرا');
+    await mobile.locator('#entityForm button[type="submit"]').click();
+    await mobile.locator('#modal').waitFor({ state: 'hidden' });
+    await mobile.locator('#domainEntrySourceType').selectOption('self_assessment');
+    assert.equal(await mobile.locator('#domainEntryValueType').inputValue(),'text','qualitative self-assessment must not expose numeric scoring');
+    assert.equal(await mobile.locator('#domainEntryValueType option[value="number"]').isDisabled(),true);
+    await mobile.locator('#domainEntryValue').fill('ارزیابی کیفی موبایل');
+    await mobile.locator('#saveDomainEntry').click();
+    await mobile.waitForFunction(() => window.K18OS.getState().domainEntries.some(item => item.sourceType==='self_assessment' && item.value==='ارزیابی کیفی موبایل'));
+    const mobileEntryForm = await mobile.locator('.domain-entry-form').evaluate(element => {
+      const form=element.getBoundingClientRect();
+      const controls=Array.from(element.querySelectorAll('input,select,textarea,button')).map(node=>node.getBoundingClientRect());
+      return {left:form.left,right:form.right,controlsWithin:controls.every(rect=>rect.left>=0&&rect.right<=window.innerWidth),width:form.width};
+    });
+    assert.ok(mobileEntryForm.left>=0 && mobileEntryForm.right<=390 && mobileEntryForm.controlsWithin,'DomainEntry controls must fit the 390px viewport: '+JSON.stringify(mobileEntryForm));
+    await checkNoHorizontalOverflow(mobile, 'mobile 390px with Phase 9 domain entry form');
+    await mobile.evaluate(() => window.K18OS.navigate('home'));
     const mobileMetrics = await mobile.evaluate(() => ({
       viewport: window.innerWidth,
       topbarHeight: Math.round(document.querySelector('.topbar').getBoundingClientRect().height),

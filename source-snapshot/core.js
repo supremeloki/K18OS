@@ -144,6 +144,9 @@
     };
   }
 
+  function validTimeZone(value) { try { return typeof value === 'string' && Boolean(value) && Boolean(new Intl.DateTimeFormat('en', { timeZone: value })); } catch { return false; } }
+  function systemTimeZone() { try { const value = Intl.DateTimeFormat().resolvedOptions().timeZone; return validTimeZone(value) ? value : 'UTC'; } catch { return 'UTC'; } }
+
   function normaliseEvent(event, teams = []) {
     const validTeam = teams.some(team => team.id === event.teamId);
     const fallbackTeam = teams.find(team => team.id === 'personal')?.id || teams[0]?.id || 'personal';
@@ -163,7 +166,9 @@
       duration,
       repeat,
       repeatUntil,
-      teamId: validTeam ? event.teamId : fallbackTeam
+      teamId: validTeam ? event.teamId : fallbackTeam,
+      timeZone: validTimeZone(event.timeZone) ? event.timeZone : systemTimeZone(),
+      dstDisambiguation: ['earlier','later'].includes(event.dstDisambiguation) ? event.dstDisambiguation : 'ask'
     };
   }
 
@@ -200,7 +205,9 @@
     merged.projects = Array.isArray(source.projects) ? source.projects : defaults.projects.map(project => ({ ...project }));
     merged.domains = Array.isArray(source.domains) ? source.domains : defaults.domains.map(domain => ({ ...domain }));
     merged.events = (Array.isArray(source.events) ? source.events : []).map(event => normaliseEvent(event, teams)).filter(event => event.title);
+    merged.timeBlocks = Array.isArray(source.timeBlocks) ? source.timeBlocks : [];
     merged.reviews = Array.isArray(source.reviews) ? source.reviews : [];
+    merged.domainEntries = Array.isArray(source.domainEntries) ? source.domainEntries : (Array.isArray(defaults.domainEntries) ? defaults.domainEntries : []);
     merged.notes = Array.isArray(source.notes) ? source.notes : [];
     merged.taskHistory = Array.isArray(source.taskHistory) ? source.taskHistory : [];
     return merged;
@@ -209,6 +216,6 @@
   return {
     localISO, fromISO, addDays, jalaliParts, jalaliMonthDays, saturdayWeek,
     parseTime, formatTime, faDigits, layoutOverlappingEvents,
-    normaliseTask, normaliseEvent, eventOccursOn, normaliseState
+    normaliseTask, normaliseEvent, eventOccursOn, normaliseState, validTimeZone, systemTimeZone
   };
 });

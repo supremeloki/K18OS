@@ -468,3 +468,53 @@ body{font-size:15px;line-height:1.7;letter-spacing:0}
   .task-history-list li{grid-template-columns:1fr}
   .task-history-list li time{grid-column:1/-1}
 }
+
+/* Phase 8–10 acceptance UI */
+.domain-registry{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);width:100%}
+.domain-registry-head{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.domain-registry-head small,.domain-registry-item small,.domain-registry-item span,.domain-review-note{color:var(--muted);font-size:.78rem}
+.domain-registry-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px}
+.domain-registry-item{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:right;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);min-width:0}
+.domain-registry-item b{font-size:.88rem}.domain-registry-item small{line-height:1.5}
+.domain-review-panel{margin:22px 0;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.domain-review-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.domain-review-form label{display:flex;flex-direction:column;gap:5px;font-size:.82rem}
+.domain-review-form textarea{min-height:70px;width:100%;resize:vertical}
+.domain-review-form button{align-self:end}.domain-review-history{display:grid;gap:8px;margin-top:14px}
+.domain-review-history article{padding:10px;border:1px solid var(--line);border-radius:10px}
+.domain-review-history p{margin:5px 0 0;color:var(--muted)}
+.domain-entry-panel{margin:22px 0;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.domain-entry-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.domain-entry-form label{display:flex;flex-direction:column;gap:5px;font-size:.82rem}
+.domain-entry-form input,.domain-entry-form select,.domain-entry-form textarea{width:100%;min-width:0}
+.domain-entry-form textarea{min-height:70px;resize:vertical}
+.domain-entry-form .full{grid-column:1/-1}
+.domain-entry-history{display:grid;gap:8px;margin-top:14px}
+.domain-entry-history article{padding:10px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
+.domain-entry-history p{margin:5px 0 0;color:var(--muted)}
+@media(max-width:620px){.domain-review-form,.domain-entry-form{grid-template-columns:1fr}.domain-entry-form .full{grid-column:auto}.domain-registry-grid{grid-template-columns:1fr}}
+
+/* Phase 8 TimeBlock and conflict presentation */
+.week-time-block{position:absolute;inset-inline:3px;z-index:3;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:4px 6px;border:1px dashed var(--accent);border-radius:8px;background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--text);text-align:right;font-size:.7rem;min-height:14px}.week-time-block strong,.week-time-block small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.week-time-block small{color:var(--muted)}.week-agenda-time-block{border-inline-start:3px dashed var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--surface))}.time-block-event{border-inline-start:3px dashed var(--accent)}.calendar-conflict-summary{padding:10px 14px;border:1px solid #c77b39;border-radius:12px;background:color-mix(in srgb,#c77b39 10%,var(--surface));color:var(--text);margin-bottom:10px}.calendar-conflict-summary ul{margin:6px 0 0;padding-inline-start:20px}.week-summary-list{display:grid;gap:6px}
+@media(max-width:620px){#calendarAddTimeBlock{font-size:.78rem;padding-inline:9px}.week-time-block{font-size:.62rem;padding:3px}}
+
+
+/* Phase 12 — explicit, user-approved PWA update control */
+.pwa-update-notice{
+  position:fixed;z-index:1200;inset-inline:16px;bottom:calc(16px + env(safe-area-inset-bottom));
+  width:min(420px,calc(100% - 32px));margin-inline:auto;padding:13px 18px;
+  border:1px solid var(--accent);border-radius:14px;background:var(--surface);
+  color:var(--text);font:inherit;font-weight:700;box-shadow:0 12px 36px #0005;
+  cursor:pointer
+}
+.pwa-update-notice[hidden]{display:none}
+.pwa-update-notice:focus-visible{outline:3px solid var(--focus-ring);outline-offset:3px}
+
+/* Overlay stacking: dialogs, search and toasts must sit above the fixed mobile navigation. */
+.modal-backdrop{z-index:100}
+.search-backdrop{z-index:110}
+.toast{z-index:130}
+@media(max-width:760px){
+  .modal-backdrop{padding:10px 10px calc(78px + env(safe-area-inset-bottom))}
+  .modal{max-height:calc(100dvh - 96px)}
+}
