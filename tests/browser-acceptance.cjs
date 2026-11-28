@@ -56,7 +56,7 @@ async function checkNoHorizontalOverflow(page, label) {
     desktop.on('console', message => { if (message.type() === 'error') desktopDiagnostics.consoleErrors.push(message.text()); });
     desktop.on('requestfailed', request => desktopDiagnostics.requestFailures.push({ url: request.url(), error: request.failure()?.errorText }));
     await waitForReady(desktop, desktopDiagnostics);
-    assert.equal(await desktop.title(), 'K18OS V6.0.0 — سیستم‌عامل شخصی');
+    assert.equal(await desktop.title(), 'K18OS V6.1.0 — سیستم‌عامل شخصی');
     assert.ok(await desktop.locator('#sideNav').isVisible(), 'desktop sidebar navigation must be visible');
     assert.ok(!(await desktop.locator('#mobileNav').isVisible()), 'mobile navigation must be hidden on desktop');
     assert.equal(await desktop.locator('#sideNav [data-view]').count(), 5, 'desktop navigation has five destinations');
@@ -179,8 +179,13 @@ async function checkNoHorizontalOverflow(page, label) {
     assert.ok((await desktop.locator('.task-history-panel').innerText()).includes('ویرایش کار'), 'edit event should be retained');
     await desktop.locator('#closeModal').click();
 
-    // Completion creates the next recurrence and keeps both records.
+    // Completion creates the next recurrence and keeps both records. The click handler runs
+    // after the service worker settles, so wait for the durable state instead of sampling once.
     await desktop.locator('#view-execution [data-complete="' + taskId + '"]').click();
+    await desktop.waitForFunction(title => {
+      const tasks = window.K18OS.getState().tasks.filter(item => item.title === title);
+      return tasks.length === 2 && tasks.some(item => item.done) && tasks.some(item => !item.done);
+    }, recurringTitle, { timeout: PAGE_TIMEOUT_MS });
     const recurrenceState = await desktop.evaluate(title => {
       const state = window.K18OS.getState();
       return {
