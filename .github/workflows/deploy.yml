@@ -54,6 +54,10 @@ jobs:
         env:
           K18OS_BASE_URL: http://127.0.0.1:4173
           PLAYWRIGHT_MODULE: /tmp/k18os-browser/node_modules/playwright
+          # Full Chromium (new headless) instead of chrome-headless-shell: the shell
+          # build cannot persist a granted Notification permission, which the Phase 10
+          # notification acceptance flow requires.
+          K18OS_BROWSER_CHANNEL: chromium
 
       - name: Upload responsive browser screenshots
         if: always()
