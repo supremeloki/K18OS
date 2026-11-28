@@ -1151,7 +1151,12 @@
     $('#examDate').value=exam.date||''; $('#examRank').value=exam.rank||'';
     $('#examNotes').value=exam.notes||'';
     const remaining=exam.date?Math.ceil((new Date(`${exam.date}T12:00:00`)-new Date(`${localISO()}T12:00:00`))/86400000):null;
-    $('#examCountdown').textContent=remaining===null?'—':fa(Math.max(0,remaining));
+    const countdown=$('#examCountdown');
+    countdown.classList.toggle('is-unset',remaining===null);
+    countdown.textContent=remaining===null?'تعیین نشده':fa(Math.max(0,remaining));
+    const examHint=$('#examDateHint');
+    if(examHint) examHint.textContent=exam.date?`معادل شمسی: ${jalaliDate(new Date(`${exam.date}T12:00:00`))}`:'تاریخ را میلادی وارد کن؛ معادل شمسی خودکار نمایش داده می‌شود.';
+    $('#examCountdownCta').hidden=remaining!==null;
     $('#examTargetSummary').textContent=exam.target?`${exam.target}${exam.track?' · '+exam.track:''}`:'هنوز هدف آزمون تنظیم نشده';
     const logs=exam.studyLogs||[], subjects=exam.subjects||[];
     const totalMinutes=logs.reduce((sum,x)=>sum+(Number(x.minutes)||0),0);
@@ -1267,16 +1272,16 @@
     }).join('');
     if (context) context.insertAdjacentHTML('beforeend','<div class="domain-registry"><div class="domain-registry-head"><b>۱۲ حوزه مرجع</b><small>تعریف حوزه با داده واقعی یکی نیست؛ تا وقتی خودت ثبت نکنی وضعیت Unknown می‌ماند.</small></div><div class="domain-registry-grid">' + cards + '</div></div>');
 
+    const domainList = $('#domainList');
     if (!domain) {
-      $('#domainList').innerHTML = empty(
-        category ? 'در این دسته هنوز حوزه‌ای ثبت نشده' : 'هنوز حوزه‌ای ثبت نشده',
-        category ? 'اولین حوزه را برای این بخش اضافه کن؛ هیچ مورد نمونه‌ای از قبل ساخته نشده است.' : 'اولین حوزه را بر اساس ساختار واقعی خودت اضافه کن.'
-      );
-      $('#domainDetail').innerHTML = `<div class="domain-empty"><div class="eyebrow">PERSONAL DOMAIN / EMPTY STATE</div><h2>${escapeHTML(category?.title || 'معماری حوزه‌های شخصی')}</h2><p>${category ? 'برای این بخش هنوز داده‌ای ثبت نشده است. با افزودن حوزه، اطلاعات واقعی خودت را اینجا نگه دار.' : 'هیچ حوزه‌ای از قبل به‌صورت نمونه ساخته نشده است.'}</p><button class="btn primary" type="button" data-add-domain>افزودن حوزه</button></div>`;
+      domainList.innerHTML = '';
+      domainList.hidden = true;
+      $('#domainDetail').innerHTML = `<div class="domain-empty"><div class="eyebrow">PERSONAL DOMAIN / EMPTY STATE</div><h2>${escapeHTML(category?.title || 'معماری حوزه‌های شخصی')}</h2><p>${category ? 'برای این بخش هنوز داده‌ای ثبت نشده است. با افزودن حوزه، اطلاعات واقعی خودت را اینجا نگه دار.' : 'هیچ حوزه‌ای از قبل به‌صورت نمونه ساخته نشده است؛ حوزه‌های مرجع بالا فقط قالب پیشنهادی‌اند.'}</p><button class="btn primary" type="button" data-add-domain>افزودن حوزه</button></div>`;
       return;
     }
 
-    $('#domainList').innerHTML = visibleDomains.map(item => {
+    domainList.hidden = false;
+    domainList.innerHTML = visibleDomains.map(item => {
       const identity=item.taxonomyId||item.id;
       const latest=window.K18LifeDomains?.getLatestDomainEntry(state.domainEntries,identity)||null;
       const meta=latest?('آخرین داده: '+domainEntrySourceLabel(latest.sourceType)+' · '+formatDomainEntryValue(latest)+' · '+latest.recordedAt):'داده ثبت نشده';
@@ -2152,6 +2157,7 @@
     $('#newDomain')?.addEventListener('click', () => openModal('domain'));
     $('#domainContext')?.addEventListener('click', event => { const button=event.target.closest('[data-domain-template]'); if(!button)return; const id=button.dataset.domainTemplate; const existing=state.domains.find(item=>item.taxonomyId===id||item.id===id); if(existing){selectedDomain=existing.id;selectedHubCategory='';renderDomains();return;} const template=Data.DOMAIN_REGISTRY.find(item=>item.id===id); if(template)openModal('domain',null,template); });
     $('#saveExamConfig').addEventListener('click', saveExamConfig);
+    $('#examCountdownCta')?.addEventListener('click', () => { $('#examDate').focus(); $('#examDate').scrollIntoView({block:'center',behavior:'smooth'}); });
     $('#addExamSubject').addEventListener('click', addExamSubject);
     $('#studyLogForm').addEventListener('submit', addStudyLog);
     $('#saveExamNotes').addEventListener('click', () => { state.exam=state.exam||{}; state.exam.notes=$('#examNotes').value; persist(); toast('یادداشت کنکور ذخیره شد'); });

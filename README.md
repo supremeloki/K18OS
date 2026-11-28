@@ -1,6 +1,6 @@
 # K18OS — Personal Operating System
 
-**Release:** 6.0.0 · Persian RTL · Mobile-first · Installable PWA
+**Release:** 6.1.0 · Persian RTL · Mobile-first · Installable PWA
 
 K18OS is a local-first personal operating system with private cross-device cloud sync for daily execution, study, projects and life tracking.
 
@@ -21,7 +21,7 @@ This is a real web PWA, not an APK or a standalone HTML file. After successful H
 
 The Vercel native build pipeline is the active build-time verification path for Git-triggered deployments. `vercel.json` keeps dependency installation separate from the build and runs `bash vercel-build.sh` as the build command.
 
-The build script runs the canonical source checks (`npm run check`) and automated tests (`npm test`) in `source-snapshot`, validates the API entry point, copies the verified PWA files into `public/`, and checks the resulting deployment artifact. A deployment reaches **READY** only after this build command succeeds. The verified build currently reports **139 tests passed, 0 failed**.
+The build script runs the canonical source checks (`npm run check`) and automated tests (`npm test`) in `source-snapshot`, validates the API entry point, copies the verified PWA files into `public/`, and checks the resulting deployment artifact. A deployment reaches **READY** only after this build command succeeds. The verified build currently reports **159 tests passed, 0 failed**.
 
 GitHub Actions remains a separate workflow; its status is not represented as successful by a green Vercel deployment. A Vercel Preview marked READY proves that this commit passed the Vercel build pipeline, but it is not a Production release and does not by itself prove that GitHub branch-protection checks are configured. Verify the exact commit and preview before any separately approved Production promotion.
 

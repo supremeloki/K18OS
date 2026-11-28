@@ -518,3 +518,17 @@ body{font-size:15px;line-height:1.7;letter-spacing:0}
   .modal-backdrop{padding:10px 10px calc(78px + env(safe-area-inset-bottom))}
   .modal{max-height:calc(100dvh - 96px)}
 }
+
+
+/* Shared control, empty-state and accessibility polish (V6.1.0) */
+input[type="checkbox"],input[type="radio"]{inline-size:18px;block-size:18px;accent-color:var(--accent);flex:none;cursor:pointer}
+input[type="checkbox"]:focus-visible,input[type="radio"]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.project-grid>.empty{grid-column:1/-1}
+.area-detail{min-height:0}
+.domain-empty{min-height:0;justify-items:center;text-align:center;padding:34px 24px;border:1px dashed var(--line);border-radius:16px;background:var(--surface)}
+.domain-empty p{max-width:52ch}
+.countdown-value.is-unset{font-size:20px;letter-spacing:0;color:var(--muted)}
+.notification-timing-grid .weekly-review-setting{display:grid;gap:7px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--surface2);font-size:11px;color:var(--text)}
+.notification-timing-grid .weekly-review-setting select{min-height:38px;width:100%}
+.field-hint{display:block;margin-top:5px;color:var(--muted);font-size:10px;min-height:15px}
+.exam-countdown .btn{margin-top:10px}
