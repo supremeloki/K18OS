@@ -172,6 +172,11 @@ async function checkNoHorizontalOverflow(page, label) {
     // Edit the task and verify a durable change-history event.
     await desktop.locator('#view-execution [data-edit-task="' + taskId + '"]').click();
     assert.ok(await desktop.locator('.task-history-list li').count() >= 1, 'created history should appear in edit form');
+    // The deferred default focus must not steal the caret from a user who already started
+    // typing: doing so merged the description into the title input.
+    await desktop.evaluate(() => document.querySelector('#formFields [name="description"]').focus());
+    await desktop.waitForTimeout(150);
+    assert.equal(await desktop.evaluate(() => document.activeElement?.name), 'description', 'opening the form must not move focus away from an active field');
     await desktop.locator('#formFields [name="description"]').fill('شرح ویرایش‌شده');
     await desktop.locator('#entityForm button[type="submit"]').click();
     await desktop.locator('#modal').waitFor({ state: 'hidden' });
@@ -182,10 +187,20 @@ async function checkNoHorizontalOverflow(page, label) {
     // Completion creates the next recurrence and keeps both records. The click handler runs
     // after the service worker settles, so wait for the durable state instead of sampling once.
     await desktop.locator('#view-execution [data-complete="' + taskId + '"]').click();
-    await desktop.waitForFunction(title => {
-      const tasks = window.K18OS.getState().tasks.filter(item => item.title === title);
-      return tasks.length === 2 && tasks.some(item => item.done) && tasks.some(item => !item.done);
-    }, recurringTitle, { timeout: PAGE_TIMEOUT_MS });
+    try {
+      await desktop.waitForFunction(title => {
+        const tasks = window.K18OS.getState().tasks.filter(item => item.title === title);
+        return tasks.length === 2 && tasks.some(item => item.done) && tasks.some(item => !item.done);
+      }, recurringTitle, { timeout: PAGE_TIMEOUT_MS });
+    } catch (error) {
+      const diagnostic = await desktop.evaluate(title => ({
+        tasks: window.K18OS.getState().tasks.filter(item => item.title === title).map(item => ({ id: item.id, done: item.done, lane: item.lane, due: item.due, repeat: item.repeat, repeatUntil: item.repeatUntil || null })),
+        total: window.K18OS.getState().tasks.length,
+        toast: document.querySelector('#toast')?.textContent || '',
+        button: Boolean(document.querySelector('#view-execution [data-complete="' + title + '"]'))
+      }), taskId);
+      throw new Error('recurrence was not created: ' + JSON.stringify(diagnostic) + '; cause: ' + error.message);
+    }
     const recurrenceState = await desktop.evaluate(title => {
       const state = window.K18OS.getState();
       return {

@@ -505,8 +505,9 @@ test('deployment applies baseline browser security headers without an unsafe bla
   assert.equal(values['Referrer-Policy'],'strict-origin-when-cross-origin');
   assert.match(values['Permissions-Policy'],/camera=\(\)/);
   assert.match(values['Strict-Transport-Security'],/max-age=31536000/);
-  assert.equal(Object.keys(values).some(key => /Content-Security-Policy/i.test(key)),false,
-    'CSP remains deferred until inline scripts/styles and external origins are inventoried');
+  const cspKey = Object.keys(values).find(key => /Content-Security-Policy/i.test(key));
+  assert.equal(cspKey, 'Content-Security-Policy-Report-Only',
+    'CSP must stay report-only until the hash-verified policy has run in production');
 });
 
 test('PWA update uses a distinct cache namespace and retires the old cache only on activation', () => {
@@ -563,3 +564,61 @@ test('empty states and form controls use shared, sized presentation', () => {
   assert.match(html, /id="examCountdownCta"/);
   assert.match(app, /countdown\.classList\.toggle\('is-unset'/);
 });
+
+test('the modal never steals focus after the user starts typing', () => {
+  assert.match(app, /let modalFocusTimer = 0;/, 'the deferred focus needs a cancellable timer');
+  assert.match(app, /clearTimeout\(modalFocusTimer\)/);
+  assert.match(app, /formFields\.contains\(active\)/, 'default focus must not override an active form control');
+  assert.doesNotMatch(app, /setTimeout\(\(\) => \$\('#formFields input:not\(\[type=radio\]\)/,
+    'the unguarded 40ms focus jump merged typed text into the title field');
+});
+
+test('deployment headers harden the shell and pin the CSP hash to the real inline script', () => {
+  const crypto = require('node:crypto');
+  const vercel = JSON.parse(read('../vercel.json'));
+  const globalRule = vercel.headers.find(rule => rule.source === '/(.*)');
+  assert.ok(globalRule, 'deployment config must keep a global header rule');
+  const headers = Object.fromEntries(globalRule.headers.map(header => [header.key, header.value]));
+  assert.equal(headers['X-Content-Type-Options'], 'nosniff');
+  assert.equal(headers['X-Frame-Options'], 'DENY');
+  assert.equal(headers['Referrer-Policy'], 'strict-origin-when-cross-origin');
+  assert.match(headers['Strict-Transport-Security'], /max-age=\d+/);
+  assert.match(headers['Permissions-Policy'], /camera=\(\)/);
+
+  const csp = headers['Content-Security-Policy-Report-Only'];
+  assert.ok(csp, 'CSP must ship in report-only mode before enforcement');
+  const scriptSrc = csp.split(';').map(part => part.trim()).find(part => part.startsWith('script-src'));
+  assert.match(scriptSrc, /'self'/, 'same-origin scripts must stay allowed');
+  assert.doesNotMatch(scriptSrc, /'unsafe-inline'/, 'script-src must not fall back to unsafe-inline');
+
+  // Every inline script in the shell must be covered by a hash, otherwise the policy
+  // silently misses it when it is later enforced instead of reported.
+  const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
+  assert.ok(inlineScripts.length >= 1, 'the theme bootstrap is inline and must be hashed');
+  for (const source of inlineScripts) {
+    const hash = 'sha256-' + crypto.createHash('sha256').update(source, 'utf8').digest('base64');
+    assert.ok(csp.includes("'" + hash + "'"), 'CSP must include the hash of the current inline script: ' + hash);
+  }
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.match(csp, /object-src 'none'/);
+
+  const swRule = vercel.headers.find(rule => rule.source === '/sw.js');
+  assert.ok(swRule, 'the service worker must override caching');
+  assert.equal(swRule.headers.find(header => header.key === 'Cache-Control').value, 'public, max-age=0, must-revalidate');
+});
+
+test('keyboard users can skip the sidebar and the CI job is bounded and cached', () => {
+  const design = read('design-system.css');
+  assert.match(html, /<a class="skip-link" href="#mainContent">/, 'shell must expose a skip link as the first focusable element');
+  assert.match(html, /<main class="main" id="mainContent" tabindex="-1">/, 'skip target must be focusable');
+  assert.match(design, /\.skip-link:focus[^{]*\{[^}]*inset-block-start:12px/);
+  assert.match(design, /\.main:focus\{outline:none\}/);
+
+  const workflow = read('../.github/workflows/deploy.yml');
+  assert.match(workflow, /^\s*timeout-minutes: \d+$/m, 'the CI job needs a hard time limit');
+  assert.match(workflow, /cancel-in-progress: true/, 'superseded runs must not burn minutes');
+  assert.match(workflow, /npm ci --no-audit --no-fund/, 'CI must install from the lockfile');
+  assert.match(workflow, /actions\/cache@v4/, 'the Playwright browser download must be cached');
+  assert.doesNotMatch(workflow, /npm install --prefix \/tmp\/k18os-browser[^\n]*\n[^\n]*install --with-deps/, 'system deps must be installed separately from the cached browsers');
+});
+
