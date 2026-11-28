@@ -324,21 +324,42 @@ async function checkNoHorizontalOverflow(page, label) {
     assert.ok(backup.data.__k18osLocalData['k18os.settings.v1'], 'backup must include versioned settings');
     assert.ok(backup.data.__k18osLocalData['k18os.notification-preferences.v1'], 'backup must include notification preferences');
 
+    // Dialogs use one handler plus an explicit answer queue. `once` handlers race with the
+    // asynchronous import flow, which opens its confirm only after the file is read; the
+    // leftover handler then collides with the next dialog ("already handled").
+    const dialogQueue = [];
+    desktop.on('dialog', async dialog => {
+      const entry = dialogQueue.shift() || { action: 'dismiss' };
+      try {
+        if (entry.action === 'accept') await dialog.accept();
+        else await dialog.dismiss();
+      } catch {}
+      if (entry.resolve) entry.resolve();
+    });
+    const answerDialog = action => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('expected a dialog answered with ' + action + ' within 20s')), 20_000);
+      dialogQueue.push({ action, resolve: () => { clearTimeout(timer); resolve(); } });
+    });
+
     // Import cancellation and reset cancellation must leave the current workspace intact.
     const stateBeforeCancel = await desktop.evaluate(() => window.K18OS.getState());
-    desktop.once('dialog', dialog => dialog.dismiss());
+    const importCancel = answerDialog('dismiss');
     await desktop.locator('#importFile').setInputFiles(backupPath);
+    await importCancel;
     assert.deepEqual(await desktop.evaluate(() => window.K18OS.getState()), stateBeforeCancel, 'cancelled import must not mutate workspace data');
-    desktop.once('dialog', dialog => dialog.dismiss());
+    const resetCancel = answerDialog('dismiss');
     await desktop.locator('#resetData').click();
+    await resetCancel;
     assert.deepEqual(await desktop.evaluate(() => window.K18OS.getState()), stateBeforeCancel, 'cancelled reset must preserve workspace data');
 
     // Confirm reset, then restore the exact backup and verify settings/data recovery.
-    desktop.once('dialog', dialog => dialog.accept());
+    const resetConfirm = answerDialog('accept');
     await desktop.locator('#resetData').click();
+    await resetConfirm;
     await desktop.waitForFunction(() => window.K18OS.getState().tasks.length === 0 && window.K18OS.getState().domainEntries.length === 0);
-    desktop.once('dialog', dialog => dialog.accept());
+    const importConfirm = answerDialog('accept');
     await desktop.locator('#importFile').setInputFiles(backupPath);
+    await importConfirm;
     await desktop.waitForFunction(({title,entryValue}) => window.K18OS.getState().tasks.some(item => item.title === title) && window.K18OS.getState().domainEntries.some(item => item.value === entryValue), {title:recurringTitle,entryValue:'87.2'});
     await desktop.reload({ waitUntil: 'domcontentloaded' });
     await waitForReady(desktop, { consoleErrors: [], requestFailures: [] });
@@ -397,8 +418,9 @@ async function checkNoHorizontalOverflow(page, label) {
     await desktop.locator('#showMonthView').click();
     await desktop.locator('#calGrid [data-day="' + timeBlockDate + '"]').click();
     await desktop.locator('#dayEvents [data-edit-time-block="' + timeBlockId + '"]').click();
-    desktop.once('dialog', dialog => dialog.accept());
+    const deleteTimeBlock = answerDialog('accept');
     await desktop.locator('#formFields [data-delete-time-block="' + timeBlockId + '"]').click();
+    await deleteTimeBlock;
     await desktop.waitForFunction(id => !window.K18OS.getState().timeBlocks.some(item => item.id === id), timeBlockId);
 
     const mobileContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
