@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "npm install --no-audit --no-fund && bash vercel-build.sh",
-  "buildCommand": "echo 'K18OS V5.4.0 static PWA and private API prepared'",
+  "installCommand": "npm install --no-audit --no-fund",
+  "buildCommand": "bash vercel-build.sh",
   "outputDirectory": "public",
   "cleanUrls": false,
   "trailingSlash": false,
@@ -13,5 +13,32 @@
   },
   "regions": [
     "fra1"
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(), payment=()"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000; includeSubDomains"
+        }
+      ]
+    }
   ]
 }

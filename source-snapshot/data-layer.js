@@ -8,10 +8,10 @@
   'use strict';
   if (!Core || typeof Core.normaliseState !== 'function') throw new Error('K18OS Core must load before Data Layer');
 
-  const CURRENT_SCHEMA_VERSION = 6;
+  const CURRENT_SCHEMA_VERSION = 8;
   const SETTINGS_SCHEMA_VERSION = 1;
   const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
-  const COLLECTIONS = ['tasks','projects','domains','events','reviews','notes','teams','taskHistory'];
+  const COLLECTIONS = ['tasks','projects','domains','domainEntries','events','timeBlocks','reviews','notes','teams','taskHistory'];
   const REQUIRED = ['tasks','projects','domains','taskHistory'];
   const TASK_LANES = ['inbox','now','next','someday','done'];
   const PROJECT_STATUSES = ['active','paused','idea','done'];
@@ -19,7 +19,10 @@
   const TASK_RECURRENCES = ['none','daily','weekly','monthly'];
   const TASK_HISTORY_ACTIONS = ['created','updated','moved','status_changed','completed','reopened','deleted','recurrence_created'];
   const THEMES = ['turquoise','midnight','lime','light'];
+  const DEFAULT_TIME_ZONE = (() => { try { const value=Intl.DateTimeFormat().resolvedOptions().timeZone; return Core.validTimeZone(value)?value:'UTC'; } catch { return 'UTC'; } })();
   const NOTIFICATION_CATEGORIES = ['critical','reminders','daily','insights','progress','reviews','strategic'];
+  const DOMAIN_ENTRY_TYPES = ['text','number','date','boolean','duration','currency','percentage'];
+  const DOMAIN_ENTRY_SOURCES = ['objective_metric','self_assessment','qualitative_observation'];
 
   const DOMAIN_REGISTRY = Object.freeze([
     {id:'career',name:'مسیر حرفه‌ای و شغل',desc:'مهارت، فرصت شغلی، رزومه، برند حرفه‌ای و شبکه‌سازی',scope:'هویت حرفه‌ای، درآمد، فرصت‌ها و رشد شغلی',group:'career',inputs:['نقش و وضعیت شغلی','مهارت‌ها و شکاف‌ها','فرصت‌ها و موعدها','رزومه و نمونه‌کار','اقدام‌های شبکه‌سازی'],outputs:['اقدام بعدی شغلی','شواهد مهارت و دستاورد','تصمیم و موعد پیگیری']},
@@ -39,6 +42,7 @@
   const DEFAULT_SETTINGS = Object.freeze({
     schemaVersion: SETTINGS_SCHEMA_VERSION,
     theme: 'turquoise',
+    timeZone: DEFAULT_TIME_ZONE,
     notifications: Object.freeze({
       enabled: true,
       categories: Object.freeze({critical:true,reminders:true,daily:true,insights:true,progress:true,reviews:true,strategic:true}),
@@ -74,6 +78,7 @@
   const isRecord = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
   const validTime = value => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(value || ''));
   const validDate = value => Boolean(Core.fromISO(value));
+  const validHttpUrl = value => { const text=String(value||'').trim(),lower=text.toLowerCase(); return !/\s/.test(text)&&((lower.startsWith('https://')&&text.length>8)||(lower.startsWith('http://')&&text.length>7)); };
   const clone = value => JSON.parse(JSON.stringify(value));
 
   function validateSettings(value) {
@@ -83,6 +88,7 @@
     if(!Number.isInteger(version)||version<0) errors.push('settings schemaVersion must be a non-negative integer');
     if(version>SETTINGS_SCHEMA_VERSION) errors.push('settings schema is newer than this application');
     if(value.theme!==undefined&&!THEMES.includes(value.theme)) errors.push('settings theme is invalid');
+    if(value.timeZone!==undefined&&!Core.validTimeZone(value.timeZone)) errors.push('settings timeZone must be a valid IANA identifier');
     const n=value.notifications;
     if(n!==undefined&&!isRecord(n)) errors.push('settings notifications must be an object');
     if(isRecord(n)){
@@ -121,6 +127,7 @@
     const normalized={
       schemaVersion:SETTINGS_SCHEMA_VERSION,
       theme:THEMES.includes(raw.theme)?raw.theme:DEFAULT_SETTINGS.theme,
+      timeZone:Core.validTimeZone(raw.timeZone)?raw.timeZone:DEFAULT_SETTINGS.timeZone,
       notifications:{
         enabled:typeof incoming.enabled==='boolean'?incoming.enabled:base.enabled,
         categories,
@@ -150,6 +157,7 @@
     const strict=version>=CURRENT_SCHEMA_VERSION;
     for(const key of COLLECTIONS) if(value[key]!==undefined&&!Array.isArray(value[key])) errors.push(key+' must be an array');
     for(const key of REQUIRED) if(!Array.isArray(value[key])) errors.push(key+' is required and must be an array');
+    if(strict) for(const key of COLLECTIONS) if(!Array.isArray(value[key])) errors.push(key+' is required for schema v8');
     for(const key of COLLECTIONS) if(Array.isArray(value[key])){
       const seen=new Set();
       value[key].forEach((item,index)=>{
@@ -158,7 +166,7 @@
         if(id&&seen.has(id)) errors.push(key+' contains duplicate id: '+id);
         if(id) seen.add(id);
         if(!strict)return;
-        if(['tasks','projects','domains','events','teams','taskHistory'].includes(key)&&!id) errors.push(key+'['+index+'] requires a stable id');
+        if(['tasks','projects','domains','domainEntries','events','timeBlocks','teams','taskHistory'].includes(key)&&!id) errors.push(key+'['+index+'] requires a stable id');
         if(key==='tasks'){
           if(!String(item.title||'').trim()) errors.push('tasks['+index+'] requires a title');
           if(!TASK_LANES.includes(item.lane)) errors.push('tasks['+index+'] has an invalid lane');
@@ -197,19 +205,80 @@
             if(isRecord(phase)&&phase.deliverables!==undefined&&!Array.isArray(phase.deliverables)) errors.push('phase deliverables must be an array');
           });
         }
-        if(key==='domains'&&!String(item.name||'').trim()) errors.push('domains['+index+'] requires a name');
+        if(key==='domains'){
+          if(!String(item.name||'').trim()) errors.push('domains['+index+'] requires a name');
+          if(item.taxonomyId!==undefined&&item.taxonomyId!==''&&!DOMAIN_REGISTRY.some(domain=>domain.id===item.taxonomyId)) errors.push('domains['+index+'].taxonomyId references an unknown canonical domain');
+        }
+        if(key==='domainEntries'){
+          if(typeof item.domainId!=='string'||!item.domainId.trim()) errors.push('domainEntries['+index+'].domainId is required');
+          if(!validDate(item.recordedAt)) errors.push('domainEntries['+index+'].recordedAt must be a valid ISO date');
+          if(!DOMAIN_ENTRY_TYPES.includes(item.valueType)) errors.push('domainEntries['+index+'].valueType is invalid');
+          if(!DOMAIN_ENTRY_SOURCES.includes(item.sourceType)) errors.push('domainEntries['+index+'].sourceType is invalid');
+          if(item.sourceType!=='objective_metric'&&item.valueType!=='text') errors.push('self-assessment and qualitative observations must remain text until a scoring rubric is approved');
+          if(typeof item.value!=='string'||!item.value.trim()||item.value.length>2000) errors.push('domainEntries['+index+'].value must be a non-empty string of at most 2000 characters');
+          if(['number','duration','currency','percentage'].includes(item.valueType)){
+            if(!Number.isFinite(Number(item.value))) errors.push('domainEntries['+index+'].value must be numeric for its valueType');
+            if(typeof item.unit!=='string'||!item.unit.trim()||item.unit.length>40) errors.push('domainEntries['+index+'].unit is required for numeric values');
+          } else if(item.unit!==undefined&&(typeof item.unit!=='string'||item.unit.length>40)) errors.push('domainEntries['+index+'].unit must be at most 40 characters');
+          if(item.valueType==='date'&&!validDate(item.value)) errors.push('domainEntries['+index+'].value must be a valid ISO date');
+          if(item.valueType==='boolean'&&!['true','false'].includes(item.value)) errors.push('domainEntries['+index+'].value must be true or false');
+          if(item.note!==undefined&&(typeof item.note!=='string'||item.note.length>2000)) errors.push('domainEntries['+index+'].note must be at most 2000 characters');
+          if(item.evidenceUri!==undefined&&(typeof item.evidenceUri!=='string'||item.evidenceUri.length>2048||(item.evidenceUri&&!validHttpUrl(item.evidenceUri)))) errors.push('domainEntries['+index+'].evidenceUri must be an HTTP(S) URL');
+          if(item.sourceType==='objective_metric'&&!String(item.note||'').trim()&&!String(item.evidenceUri||'').trim()) errors.push('domainEntries['+index+'] objective metrics require a note or evidence URL');
+          if(typeof item.createdAt!=='string'||!Number.isFinite(Date.parse(item.createdAt))) errors.push('domainEntries['+index+'].createdAt must be a valid timestamp');
+        }
         if(key==='events'){
           if(!String(item.title||'').trim()) errors.push('events['+index+'] requires a title');
           if(!validDate(item.date)) errors.push('events['+index+'] requires a valid ISO date');
           if(!validTime(item.time)) errors.push('events['+index+'] requires a valid HH:mm time');
           if(!Number.isFinite(Number(item.duration))||Number(item.duration)<15||Number(item.duration)>720) errors.push('events['+index+'] duration must be 15..720 minutes');
           if(item.repeat!==undefined&&!['none','weekly'].includes(item.repeat)) errors.push('events['+index+'] has an invalid recurrence');
+          if(item.timeZone!==undefined&&!Core.validTimeZone(item.timeZone)) errors.push('events['+index+'].timeZone must be a valid IANA identifier');
+          if(item.dstDisambiguation!==undefined&&!['ask','earlier','later'].includes(item.dstDisambiguation)) errors.push('events['+index+'].dstDisambiguation is invalid');
+        }
+        if(key==='timeBlocks'){
+          if(!String(item.title||'').trim()) errors.push('timeBlocks['+index+'] requires a title');
+          const instant=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)&&validDate(value.slice(0,10))&&Number.isFinite(Date.parse(value));
+          if(!instant(item.startAt)||!instant(item.endAt)||Date.parse(item.endAt)<=Date.parse(item.startAt)) errors.push('timeBlocks['+index+'] requires an ordered absolute ISO interval');
+          else if(Date.parse(item.endAt)-Date.parse(item.startAt)>86400000) errors.push('timeBlocks['+index+'] cannot exceed 24 hours');
+          if(!Core.validTimeZone(item.timeZone)) errors.push('timeBlocks['+index+'].timeZone must be a valid IANA identifier');
+          if(!['work','study','health','project','personal','other'].includes(item.category)) errors.push('timeBlocks['+index+'] has an invalid category');
+          if(item.actualMinutesRecorded!==true&&item.actualMinutesRecorded!==false) errors.push('timeBlocks['+index+'].actualMinutesRecorded must be boolean');
+          if(item.actualMinutesRecorded===true&&(!Number.isInteger(item.actualMinutes)||item.actualMinutes<0||item.actualMinutes>1440)) errors.push('timeBlocks['+index+'].actualMinutes must be 0..1440 when recorded');
+          if(item.actualMinutesRecorded===false&&item.actualMinutes!==null&&item.actualMinutes!==undefined) errors.push('timeBlocks['+index+'] cannot contain unrecorded actual minutes');
+          if(item.taskId!==undefined&&typeof item.taskId!=='string') errors.push('timeBlocks['+index+'].taskId must be a string');
+          if(item.projectId!==undefined&&typeof item.projectId!=='string') errors.push('timeBlocks['+index+'].projectId must be a string');
+          if(item.notes!==undefined&&(typeof item.notes!=='string'||item.notes.length>2000)) errors.push('timeBlocks['+index+'].notes must be at most 2000 characters');
+          if(typeof item.createdAt!=='string'||!Number.isFinite(Date.parse(item.createdAt))) errors.push('timeBlocks['+index+'].createdAt must be a valid timestamp');
+          if(typeof item.updatedAt!=='string'||!Number.isFinite(Date.parse(item.updatedAt))) errors.push('timeBlocks['+index+'].updatedAt must be a valid timestamp');
+        }
+        if(key==='reviews'&&item.domainId){
+          if(typeof item.domainId!=='string'||!item.domainId.trim()) errors.push('reviews['+index+'].domainId must be a non-empty string');
+          if(!['weekly','monthly'].includes(item.period)) errors.push('reviews['+index+'].period must be weekly or monthly');
+          if(!validDate(item.date)) errors.push('reviews['+index+'].date must be a valid ISO date');
+          if(typeof item.createdAt!=='string'||!Number.isFinite(Date.parse(item.createdAt))) errors.push('reviews['+index+'].createdAt must be a valid timestamp');
+          const fields=['wins','blocks','decision','nextAction','evidence'];
+          for(const field of fields) if(item[field]!==undefined&&(typeof item[field]!=='string'||item[field].length>2000)) errors.push('reviews['+index+'].'+field+' must be at most 2000 characters');
+          if(!fields.some(field=>String(item[field]||'').trim())) errors.push('reviews['+index+'] requires real evidence or a decision');
         }
         if(key==='teams'&&!String(item.name||'').trim()) errors.push('teams['+index+'] requires a name');
       });
     }
-    if(strict&&Array.isArray(value.tasks)&&Array.isArray(value.projects)){
+    if(strict&&Array.isArray(value.tasks)&&Array.isArray(value.projects)&&Array.isArray(value.timeBlocks)){
       const projects=new Map(value.projects.map(project=>[project.id,project]));
+      // Registry entries are metadata, not user records. A review must point to an explicitly
+      // created canonical or custom domain (by record ID or preserved taxonomy ID).
+      const knownDomainIds=new Set(Array.isArray(value.domains)?value.domains.flatMap(domain=>[domain.id,domain.taxonomyId].filter(Boolean)):[]);
+      const taxonomyKeys=new Set();
+      (Array.isArray(value.domains)?value.domains:[]).forEach((domain,index)=>{
+        const taxonomyId=domain.taxonomyId||(DOMAIN_REGISTRY.some(item=>item.id===domain.id)?domain.id:'');
+        if(taxonomyId){if(taxonomyKeys.has(taxonomyId))errors.push('domains['+index+'] duplicates canonical taxonomy ID: '+taxonomyId);taxonomyKeys.add(taxonomyId);}
+      });
+      const reviewKeys=new Set();
+      (Array.isArray(value.reviews)?value.reviews:[]).forEach((review,index)=>{if(!review.domainId)return;if(!knownDomainIds.has(review.domainId))errors.push('reviews['+index+'].domainId references an unknown domain');const key=[review.domainId,review.period,review.date].join('|');if(reviewKeys.has(key))errors.push('duplicate domain review for the same domain, period and date');reviewKeys.add(key);});
+      (Array.isArray(value.domainEntries)?value.domainEntries:[]).forEach((entry,index)=>{if(!knownDomainIds.has(entry.domainId))errors.push('domainEntries['+index+'].domainId references an unknown domain');});
+      const taskIds=new Set(value.tasks.map(task=>task.id));
+      value.timeBlocks.forEach((block,index)=>{if(block.taskId&&!taskIds.has(block.taskId))errors.push('timeBlocks['+index+'].taskId references a missing task');if(block.projectId&&!projects.has(block.projectId))errors.push('timeBlocks['+index+'].projectId references a missing project');});
       value.tasks.forEach((task,index)=>{if(task.phaseId){const project=projects.get(task.projectId);if(!project||!Array.isArray(project.phases)||!project.phases.some(phase=>phase.id===task.phaseId))errors.push('tasks['+index+'].phaseId must reference a phase in its linked project');}});
     }
     if(value.__k18osLocalData!==undefined){
@@ -228,6 +297,9 @@
     const version=Number(raw.schemaVersion||0);
     if(!Number.isInteger(version)||version<0) throw new TypeError('Unsupported workspace schema version');
     if(version>CURRENT_SCHEMA_VERSION) throw new Error('Backup was created by a newer K18OS schema');
+    const schemaV7Collections=COLLECTIONS.filter(key=>key!=='domainEntries');
+    if(version>=7) for(const key of schemaV7Collections) if(!Array.isArray(raw[key])) throw new Error('Schema-v7 workspace requires '+key+' to be an array');
+    if(version>=8) for(const key of COLLECTIONS) if(!Array.isArray(raw[key])) throw new Error('Schema-v8 workspace requires '+key+' to be an array');
     const normalized=Core.normaliseState(raw,defaults);
     normalized.schemaVersion=CURRENT_SCHEMA_VERSION;
     normalized.projects=normalized.projects.map(project=>{
@@ -236,6 +308,8 @@
       if(Array.isArray(project.phases)) next.phases=project.phases.map((phase,index)=>isRecord(phase)?{...phase,status:phase.status||'planned',order:Number.isInteger(phase.order)?phase.order:index,dependencies:Array.isArray(phase.dependencies)?phase.dependencies:[],deliverables:Array.isArray(phase.deliverables)?phase.deliverables:[]}:phase);
       return next;
     });
+    normalized.timeBlocks=(Array.isArray(raw.timeBlocks)?raw.timeBlocks:[]).map(item=>isRecord(item)?{...item,id:String(item.id||''),title:String(item.title||''),taskId:String(item.taskId||''),projectId:String(item.projectId||''),actualMinutesRecorded:item.actualMinutesRecorded===true,actualMinutes:item.actualMinutesRecorded===true?item.actualMinutes:null,notes:String(item.notes||'')}:item);
+    normalized.domainEntries=(Array.isArray(raw.domainEntries)?raw.domainEntries:[]).map(item=>isRecord(item)?{...item,id:String(item.id||''),domainId:String(item.domainId||''),recordedAt:String(item.recordedAt||''),valueType:String(item.valueType||''),sourceType:String(item.sourceType||''),value:String(item.value??''),unit:String(item.unit||''),note:String(item.note||''),evidenceUri:String(item.evidenceUri||''),createdAt:String(item.createdAt||'')}:item);
     normalized.tasks=normalized.tasks.map(task=>({
       ...Core.normaliseTask(task),
       status:task.done||task.lane==='done'?'done':TASK_STATUSES.includes(task.status)?task.status:'todo'
@@ -367,10 +441,102 @@
     };
   }
 
-    function createBackup(workspace,exportedAt) {
+    function mergeRecords(preferred = [], secondary = [], keyField = 'id') {
+    const merged = new Map();
+    for (const item of secondary) merged.set(item?.[keyField] || JSON.stringify(item), item);
+    for (const item of preferred) merged.set(item?.[keyField] || JSON.stringify(item), item);
+    return [...merged.values()];
+  }
+
+  function applyDeletionTombstones(workspace, tombstones = []) {
+    const latest = new Map();
+    const add = (collection, recordId, deletedAt) => {
+      if (!['tasks','projects','events','timeBlocks','notes','domains'].includes(collection) || !recordId) return;
+      if (typeof deletedAt !== 'string' || !deletedAt.trim()) return;
+      const timestamp = Date.parse(deletedAt);
+      if (!Number.isFinite(timestamp)) return;
+      const key = collection + ':' + String(recordId);
+      if (timestamp > (latest.get(key) || 0)) latest.set(key, timestamp);
+    };
+    for (const item of Array.isArray(tombstones) ? tombstones : []) add(item?.collection, item?.recordId, item?.deletedAt);
+    for (const item of Array.isArray(workspace?.taskHistory) ? workspace.taskHistory : []) {
+      if (item.action === 'deleted') add('tasks', item.taskId, item.at);
+    }
+    const result = { ...workspace };
+    for (const collection of ['tasks','projects','events','timeBlocks','notes','domains']) {
+      if (!Array.isArray(workspace?.[collection])) continue;
+      result[collection] = workspace[collection].filter(record => {
+        const deletedAt = latest.get(collection + ':' + String(record.id)) || 0;
+        const changedValue = record.updatedAt || record.createdAt;
+        const changedAt = changedValue ? (Date.parse(changedValue) || 0) : 0;
+        return !deletedAt || changedAt > deletedAt;
+      });
+    }
+    return result;
+  }
+
+  function mergeWorkspaceStates(local, remote, mergedAt = new Date().toISOString()) {
+    const localIsNewer = Date.parse(local?.updatedAt || 0) >= Date.parse(remote?.updatedAt || 0);
+    const preferred = localIsNewer ? local : remote;
+    const secondary = localIsNewer ? remote : local;
+    const merged = { ...secondary, ...preferred };
+    for (const key of ['tasks','projects','domains','domainEntries','events','timeBlocks','reviews','notes','teams','taskHistory']) {
+      merged[key] = mergeRecords(preferred[key] || [], secondary[key] || []);
+    }
+    // Task deletion is represented by an immutable taskHistory tombstone; honor it
+    // after unioning device snapshots so a stale copy cannot resurrect the task.
+    const latestTaskDeletion = new Map();
+    for (const item of merged.taskHistory) {
+      if (item.action !== 'deleted') continue;
+      const taskId = String(item.taskId);
+      const deletedAt = Date.parse(item.at || 0);
+      if (Number.isFinite(deletedAt) && deletedAt > (latestTaskDeletion.get(taskId) || 0)) latestTaskDeletion.set(taskId, deletedAt);
+    }
+    if (latestTaskDeletion.size) {
+      merged.tasks = merged.tasks.filter(task => {
+        const deletedAt = latestTaskDeletion.get(String(task.id)) || 0;
+        const changedAt = Date.parse(task.updatedAt || task.createdAt || 0) || 0;
+        return !deletedAt || changedAt > deletedAt;
+      });
+    }
+    merged.exam = { ...(secondary.exam || {}), ...(preferred.exam || {}) };
+    for (const key of ['target','track','date','rank','notes']) {
+      if (!merged.exam[key] && secondary.exam?.[key]) merged.exam[key] = secondary.exam[key];
+    }
+    merged.exam.subjects = mergeRecords(preferred.exam?.subjects || [], secondary.exam?.subjects || []);
+    merged.exam.studyLogs = mergeRecords(preferred.exam?.studyLogs || [], secondary.exam?.studyLogs || []);
+    const preferredLocal = preferred.__k18osLocalData || {};
+    const secondaryLocal = secondary.__k18osLocalData || {};
+    merged.__k18osLocalData = { ...secondaryLocal, ...preferredLocal };
+    const localThemeTime = Date.parse(local?.__k18osLocalData?.['k18os-theme-updated'] || 0);
+    const remoteThemeTime = Date.parse(remote?.__k18osLocalData?.['k18os-theme-updated'] || 0);
+    if (remoteThemeTime > localThemeTime && remote?.__k18osLocalData?.['k18os-theme']) {
+      merged.__k18osLocalData['k18os-theme'] = remote.__k18osLocalData['k18os-theme'];
+      merged.__k18osLocalData['k18os-theme-updated'] = remote.__k18osLocalData['k18os-theme-updated'];
+    }
+    for (const [key, field] of [['k18os.notifications.v1','id'],['k18os.daily-checkins.v1','date'],['k18os.deleted-records.v1','id']]) {
+      try {
+        const a = JSON.parse(preferredLocal[key] || '[]'), b = JSON.parse(secondaryLocal[key] || '[]');
+        merged.__k18osLocalData[key] = JSON.stringify(mergeRecords(a, b, field));
+      } catch {}
+    }
+    try {
+      const tombstones = JSON.parse(merged.__k18osLocalData['k18os.deleted-records.v1'] || '[]');
+      Object.assign(merged, applyDeletionTombstones(merged, tombstones));
+    } catch {}
+    merged.updatedAt = mergedAt;
+    return merged;
+  }
+
+  function createBackup(workspace,exportedAt) {
     const validation=validateWorkspace(workspace);
     if(!validation.valid) throw new Error('Cannot export invalid workspace: '+validation.errors.join('; '));
-    return {app:'K18OS',schemaVersion:CURRENT_SCHEMA_VERSION,exportedAt:exportedAt||new Date().toISOString(),data:{...workspace,schemaVersion:CURRENT_SCHEMA_VERSION}};
+    const backup = {app:'K18OS',schemaVersion:CURRENT_SCHEMA_VERSION,exportedAt:exportedAt||new Date().toISOString(),data:{...workspace,schemaVersion:CURRENT_SCHEMA_VERSION}};
+    const serialized = JSON.stringify(backup);
+    if (new TextEncoder().encode(serialized).byteLength > MAX_BACKUP_BYTES) {
+      throw new Error('Backup file exceeds the 5 MiB safety limit and cannot be restored by this version');
+    }
+    return backup;
   }
 
   function parseBackup(text) {
@@ -428,8 +594,8 @@
   }
 
   return Object.freeze({
-    CURRENT_SCHEMA_VERSION,SETTINGS_SCHEMA_VERSION,MAX_BACKUP_BYTES,DOMAIN_REGISTRY,KPI_DEFINITIONS,DEFAULT_SETTINGS,
-    validateWorkspace,normalizeWorkspace,calculateHomeMetrics,createBackup,parseBackup,createLocalStore,
+    CURRENT_SCHEMA_VERSION,SETTINGS_SCHEMA_VERSION,MAX_BACKUP_BYTES,DOMAIN_REGISTRY,DOMAIN_ENTRY_TYPES,DOMAIN_ENTRY_SOURCES,KPI_DEFINITIONS,DEFAULT_SETTINGS,
+    validateWorkspace,normalizeWorkspace,calculateHomeMetrics,mergeRecords,applyDeletionTombstones,mergeWorkspaceStates,createBackup,parseBackup,createLocalStore,
     normalizeSettings,validateSettings,createSettingsStore
   });
 });

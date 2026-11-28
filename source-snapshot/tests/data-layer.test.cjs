@@ -4,7 +4,7 @@ const Core=require('../core.js');
 global.K18Core=Core;
 const Data=require('../data-layer.js');
 
-function defaults(){return {schemaVersion:6,tasks:[],projects:[],domains:[],events:[],reviews:[],notes:[],teams:[{id:'personal',name:'شخصی'}],taskHistory:[],exam:{subjects:[],studyLogs:[]}};}
+function defaults(){return {schemaVersion:8,tasks:[],projects:[],domains:[],domainEntries:[],events:[],timeBlocks:[],reviews:[],notes:[],teams:[{id:'personal',name:'شخصی'}],taskHistory:[],exam:{subjects:[],studyLogs:[]}};}
 function validWorkspace(){return {
   ...defaults(),
   tasks:[
@@ -31,7 +31,7 @@ test('the twelve domain definitions match the legacy taxonomy and Hub group mapp
 test('v4 migration is additive, idempotent and preserves user records',()=>{
   const raw={schemaVersion:4,tasks:[{id:'t1',title:'کار قدیمی',lane:'next'}],projects:[{id:'p1',name:'پروژه'}],domains:[{id:'career',name:'حوزه شخصی',notes:'داده کاربر'}],events:[],reviews:[],notes:[]};
   const next=Data.normalizeWorkspace(raw,defaults());
-  assert.equal(next.schemaVersion,6);assert.equal(next.tasks[0].id,'t1');assert.equal(next.projects[0].id,'p1');
+  assert.equal(next.schemaVersion,8);assert.equal(next.tasks[0].id,'t1');assert.equal(next.projects[0].id,'p1');
   assert.equal(next.projects[0].status,'idea');assert.equal(next.domains[0].notes,'داده کاربر');
   assert.equal(Data.normalizeWorkspace(next,defaults()).domains.length,1);
 });
@@ -106,7 +106,7 @@ test('settings store reads, writes and clears a versioned settings document',()=
 
 test('backup envelope round trips and duplicate identifiers are rejected',()=>{
   const parsed=Data.parseBackup(JSON.stringify(Data.createBackup(validWorkspace(),'2026-11-23T00:00:00.000Z')));
-  assert.equal(parsed.schemaVersion,6);assert.equal(parsed.tasks.length,4);
+  assert.equal(parsed.schemaVersion,8);assert.equal(parsed.tasks.length,4);
   const invalid={...validWorkspace(),tasks:[{id:'same',title:'a',lane:'now',done:false},{id:'same',title:'b',lane:'next',done:false}]};
   assert.equal(Data.validateWorkspace(invalid).valid,false);
   assert.throws(()=>Data.parseBackup(JSON.stringify({app:'K18OS',data:invalid})),/duplicate id/);
@@ -128,15 +128,31 @@ test('local store writes schema version, validates and preserves data across a n
   const first=Data.createLocalStore(storage,'k18os.test');
   first.write(validWorkspace());
   const second=Data.createLocalStore(storage,'k18os.test');
-  assert.equal(JSON.parse(second.readRaw()).schemaVersion,6);
+  assert.equal(JSON.parse(second.readRaw()).schemaVersion,8);
   assert.equal(JSON.parse(second.readRaw()).tasks.length,4);
   assert.throws(()=>first.write({...validWorkspace(),tasks:[{id:'bad',title:'bad',lane:'urgent',done:false}]}),/invalid workspace/);
   second.clear();assert.equal(second.readRaw(),null);
 });
 
+test('local storage quota failure leaves the previous persisted workspace untouched',()=>{
+  const map=new Map();
+  const initial=validWorkspace();
+  const key='k18os.quota-test';
+  map.set(key,JSON.stringify(initial));
+  const storage={
+    getItem:k=>map.has(k)?map.get(k):null,
+    setItem:(k,v)=>{throw new Error('QuotaExceededError');},
+    removeItem:k=>map.delete(k)
+  };
+  const store=Data.createLocalStore(storage,key);
+  const before=store.readRaw();
+  assert.throws(()=>store.write({...initial,tasks:[...initial.tasks,{id:'t-new',title:'جدید',lane:'next',done:false,status:'todo',priority:'متوسط',tags:[],repeat:'none',repeatUntil:'',projectId:'',area:''}]}),/QuotaExceededError/);
+  assert.equal(store.readRaw(),before,'failed setItem must not replace the previous serialized workspace');
+});
+
 test('legacy v0 state remains readable and is stamped with current schema',()=>{
   const next=Data.normalizeWorkspace({tasks:[],projects:[],domains:[],events:[],reviews:[],notes:[]},defaults());
-  assert.equal(next.schemaVersion,6);
+  assert.equal(next.schemaVersion,8);
 });
 
 test('backup preserves versioned local settings and notification records',()=>{
@@ -151,10 +167,10 @@ test('workspace validator rejects malformed local preference snapshots',()=>{
   assert.ok(result.errors.some(x=>x.includes('__k18osLocalData.k18os-theme')));
 });
 
-test('schema v6 adds durable task history and migrates older workspaces without inventing past events',()=>{
+test('schema v8 preserves durable task history and migrates older workspaces without inventing past events',()=>{
   const legacy={schemaVersion:5,tasks:[{id:'legacy-1',title:'کار قدیمی',lane:'next',done:false,createdAt:'2026-11-20T10:00:00.000Z'}],projects:[],domains:[],events:[],reviews:[],notes:[]};
   const migrated=Data.normalizeWorkspace(legacy,defaults());
-  assert.equal(migrated.schemaVersion,6);
+  assert.equal(migrated.schemaVersion,8);
   assert.deepEqual(migrated.taskHistory,[]);
   assert.equal(migrated.tasks[0].status,'todo');
   assert.deepEqual(migrated.tasks[0].tags,[]);
@@ -209,3 +225,143 @@ test('period completion does not double count a legacy completedAt when matching
 
 test('workspace rejects task phase links that do not belong to the linked project',()=>{const w=validWorkspace();w.projects=[{id:'p1',name:'P',status:'active',phases:[{id:'phase-1',title:'One',status:'planned',order:0,dependencies:[],deliverables:[]}]}];w.tasks=[{id:'t1',title:'Task',lane:'inbox',done:false,status:'todo',priority:'متوسط',tags:[],repeat:'none',repeatUntil:'',projectId:'p1',phaseId:'missing',area:''}];assert.equal(Data.validateWorkspace(w).valid,false);});
 test('workspace validates phase dependency cycles and invalid timelines',()=>{const w=validWorkspace();w.projects=[{id:'p1',name:'P',status:'active',phases:[{id:'a',title:'A',status:'planned',order:0,dependencies:['b'],deliverables:[]},{id:'b',title:'B',status:'planned',order:1,dependencies:['a'],deliverables:[]}]}];assert.equal(Data.validateWorkspace(w).valid,false);});
+
+test('schema v8 migrates schema-v6 workspaces with empty TimeBlock and DomainEntry collections and preserves user records',()=>{const legacy={schemaVersion:6,tasks:[{id:'t1',title:'Old task',lane:'next',done:false}],projects:[{id:'p1',name:'Old project'}],domains:[],events:[],reviews:[],notes:[],teams:[],taskHistory:[]};const migrated=Data.normalizeWorkspace(legacy,defaults());assert.equal(migrated.schemaVersion,8);assert.deepEqual(migrated.timeBlocks,[]);assert.deepEqual(migrated.domainEntries,[]);assert.equal(migrated.tasks[0].id,'t1');assert.equal(migrated.projects[0].id,'p1');});
+
+test('schema v8 validates TimeBlock interval, timezone, actual-minute provenance and task/project references',()=>{const workspace={...validWorkspace(),schemaVersion:8,timeBlocks:[{id:'tb1',title:'Deep work',startAt:'2026-11-23T09:00:00.000Z',endAt:'2026-11-23T10:00:00.000Z',timeZone:'UTC',category:'work',taskId:'t-now',projectId:'p-active',actualMinutesRecorded:true,actualMinutes:45,notes:'',createdAt:'2026-11-23T10:00:00.000Z',updatedAt:'2026-11-23T10:00:00.000Z'}]};assert.equal(Data.validateWorkspace(workspace).valid,true);workspace.timeBlocks[0].taskId='missing';assert.equal(Data.validateWorkspace(workspace).valid,false);workspace.timeBlocks[0].taskId='t-now';workspace.timeBlocks[0].projectId='missing';assert.equal(Data.validateWorkspace(workspace).valid,false);workspace.timeBlocks[0].projectId='p-active';workspace.timeBlocks[0].endAt='2026-11-23T08:00:00.000Z';assert.equal(Data.validateWorkspace(workspace).valid,false);});
+
+test('domain reviews reject orphan references and duplicate period/date records',()=>{const base=validWorkspace();base.reviews=[{id:'dr1',domainId:'career',period:'weekly',date:'2026-11-23',wins:'واقعیت ثبت‌شده',createdAt:'2026-11-23T10:00:00.000Z'}];assert.equal(Data.validateWorkspace(base).valid,true);base.reviews.push({id:'dr2',domainId:'career',period:'weekly',date:'2026-11-23',decision:'تصمیم',createdAt:'2026-11-23T11:00:00.000Z'});assert.equal(Data.validateWorkspace(base).valid,false);base.reviews.pop();base.reviews[0].domainId='unknown';assert.equal(Data.validateWorkspace(base).valid,false);});
+
+test('schema v8 rejects missing collection arrays instead of silently normalizing them',()=>{const raw=validWorkspace();delete raw.reviews;assert.throws(()=>Data.normalizeWorkspace(raw,defaults()),/reviews/);});
+test('schema v7 upgrades additively to v8 with an empty DomainEntry collection',()=>{
+  const legacy={...defaults(),schemaVersion:7,domains:[{id:'career',name:'مسیر حرفه‌ای'}]};
+  delete legacy.domainEntries;
+  const migrated=Data.normalizeWorkspace(legacy,defaults());
+  assert.equal(migrated.schemaVersion,8);
+  assert.deepEqual(migrated.domainEntries,[]);
+  assert.equal(migrated.domains[0]?.id,'career');
+});
+
+test('DomainEntry validation enforces domain references, typed values, units and timestamps',()=>{
+  const entry={id:'de1',domainId:'career',recordedAt:'2026-11-23',sourceType:'objective_metric',valueType:'number',value:'87.2',unit:'kg',note:'اندازه‌گیری ثبت‌شده',evidenceUri:'',createdAt:'2026-11-23T10:00:00Z'};
+  const valid={...defaults(),domains:[{id:'career',name:'مسیر حرفه‌ای'}],domainEntries:[entry]};
+  assert.equal(Data.validateWorkspace(valid).valid,true);
+  const orphan={...defaults(),domainEntries:[entry]};
+  assert.ok(Data.validateWorkspace(orphan).errors.some(error=>error.includes('domainEntries[0].domainId')));
+  const missingUnit={...valid,domainEntries:[{...entry,unit:''}]};
+  assert.ok(Data.validateWorkspace(missingUnit).errors.some(error=>error.includes('.unit is required')));
+  const invalidDate={...valid,domainEntries:[{...entry,recordedAt:'2026-02-30'}]};
+  assert.ok(Data.validateWorkspace(invalidDate).errors.some(error=>error.includes('.recordedAt')));
+  const invalidType={...valid,domainEntries:[{...entry,valueType:'score'}]};
+  assert.ok(Data.validateWorkspace(invalidType).errors.some(error=>error.includes('.valueType is invalid')));
+  const numericSelfAssessment={...valid,domainEntries:[{...entry,sourceType:'self_assessment'}]};
+  assert.ok(Data.validateWorkspace(numericSelfAssessment).errors.some(error=>error.includes('must remain text')));
+  const unsupportedObjective={...valid,domainEntries:[{...entry,note:'',evidenceUri:''}]};
+  assert.ok(Data.validateWorkspace(unsupportedObjective).errors.some(error=>error.includes('objective metrics require a note or evidence URL')));
+  const qualitative={...valid,domainEntries:[{...entry,sourceType:'self_assessment',valueType:'text',value:'احساس رضایت'}]};
+  assert.equal(Data.validateWorkspace(qualitative).valid,true);
+});
+
+
+test('domain review references require an explicitly created domain record',()=>{
+  const review={id:'dr1',domainId:'career',period:'weekly',date:'2026-11-23',createdAt:'2026-11-23T10:00:00Z',wins:'خروجی واقعی'};
+  const linked={...defaults(),domains:[{id:'custom-career',taxonomyId:'career',name:'مسیر حرفه‌ای'}],reviews:[review]};
+  assert.equal(Data.validateWorkspace(linked).valid,true);
+  const orphan={...defaults(),reviews:[review]};
+  assert.ok(Data.validateWorkspace(orphan).errors.some(error=>error.includes('unknown domain')));
+});
+test('domain review validation rejects duplicate period/date keys and invalid taxonomy IDs',()=>{
+  const review={id:'dr1',domainId:'career',period:'weekly',date:'2026-11-23',createdAt:'2026-11-23T10:00:00Z',wins:'خروجی واقعی'};
+  const duplicate={...defaults(),domains:[{id:'career',name:'مسیر حرفه‌ای'}],reviews:[review,{...review,id:'dr2'}]};
+  assert.ok(Data.validateWorkspace(duplicate).errors.some(error=>error.includes('duplicate domain review')));
+  const invalidTaxonomy={...defaults(),domains:[{id:'custom-1',taxonomyId:'not-in-registry',name:'حوزه سفارشی'}]};
+  assert.ok(Data.validateWorkspace(invalidTaxonomy).errors.some(error=>error.includes('unknown canonical domain')));
+});
+
+test('workspace rejects multiple user records mapped to the same canonical taxonomy ID',()=>{
+  const workspace={...defaults(),domains:[
+    {id:'career-one',taxonomyId:'career',name:'مسیر حرفه‌ای اول'},
+    {id:'career-two',taxonomyId:'career',name:'مسیر حرفه‌ای دوم'}
+  ]};
+  assert.ok(Data.validateWorkspace(workspace).errors.some(error=>error.includes('duplicates canonical taxonomy ID')));
+});
+
+test('multi-device workspace merge preserves task history from both devices and resolves duplicate IDs by newer snapshot',()=>{
+  const local={...validWorkspace(),updatedAt:'2026-11-24T12:00:00.000Z',taskHistory:[
+    {id:'h-local',taskId:'t-now',title:'محلی',action:'created',date:'2026-11-24',at:'2026-11-24T10:00:00.000Z',changes:{}},
+    {id:'h-shared',taskId:'t-now',title:'نسخه جدید',action:'updated',date:'2026-11-24',at:'2026-11-24T11:00:00.000Z',changes:{}}
+  ]};
+  const remote={...validWorkspace(),updatedAt:'2026-11-24T09:00:00.000Z',taskHistory:[
+    {id:'h-remote',taskId:'t-next',title:'ابری',action:'created',date:'2026-11-24',at:'2026-11-24T08:00:00.000Z',changes:{}},
+    {id:'h-shared',taskId:'t-now',title:'نسخه قدیمی',action:'updated',date:'2026-11-24',at:'2026-11-24T07:00:00.000Z',changes:{}}
+  ]};
+  local.timeBlocks=[{id:'tb-local',title:'محلی'}];
+  remote.timeBlocks=[{id:'tb-remote',title:'ابری'}];
+  const merged=Data.mergeWorkspaceStates(local,remote,'2026-11-24T13:00:00.000Z');
+  assert.deepEqual(merged.timeBlocks.map(item=>item.id).sort(),['tb-local','tb-remote']);
+  assert.deepEqual(merged.taskHistory.map(item=>item.id).sort(),['h-local','h-remote','h-shared']);
+  assert.equal(merged.taskHistory.find(item=>item.id==='h-shared').title,'نسخه جدید');
+  assert.equal(merged.updatedAt,'2026-11-24T13:00:00.000Z');
+});
+
+test('multi-device merge honors task deletion tombstones and does not resurrect stale tasks',()=>{
+  const deleted={id:'h-delete',taskId:'t-now',title:'کار جاری',action:'deleted',date:'2026-11-24',at:'2026-11-24T12:00:00.000Z',changes:{title:{from:'کار جاری',to:'حذف‌شده'}}};
+  const local={...validWorkspace(),updatedAt:'2026-11-24T12:05:00.000Z',tasks:validWorkspace().tasks.filter(item=>item.id!=='t-now'),taskHistory:[deleted]};
+  const remote={...validWorkspace(),updatedAt:'2026-11-24T11:55:00.000Z',tasks:validWorkspace().tasks.map(item=>item.id==='t-now'?{...item,updatedAt:'2026-11-24T11:50:00.000Z'}:item),taskHistory:[]};
+  const merged=Data.mergeWorkspaceStates(local,remote,'2026-11-24T12:10:00.000Z');
+  assert.equal(merged.tasks.some(item=>item.id==='t-now'),false);
+  assert.ok(merged.taskHistory.some(item=>item.id==='h-delete'&&item.action==='deleted'));
+  const intentionallyRestored={...remote,tasks:remote.tasks.map(item=>item.id==='t-now'?{...item,updatedAt:'2026-11-24T12:07:00.000Z'}:item)};
+  const restored=Data.mergeWorkspaceStates(local,intentionallyRestored,'2026-11-24T12:11:00.000Z');
+  assert.equal(restored.tasks.some(item=>item.id==='t-now'),true,'a task changed after its tombstone remains eligible for intentional restoration');
+});
+
+test('multi-device merge applies generic deletion tombstones to all deletable record collections',()=>{
+  const local={...validWorkspace(),updatedAt:'2026-11-24T12:05:00.000Z',tasks:validWorkspace().tasks.filter(item=>item.id!=='t-now'),projects:validWorkspace().projects.filter(item=>item.id!=='p-active'),events:[],timeBlocks:[],notes:[],domains:[],__k18osLocalData:{'k18os.deleted-records.v1':JSON.stringify([
+    {id:'tasks:t-now',collection:'tasks',recordId:'t-now',deletedAt:'2026-11-24T12:00:00.000Z'},
+    {id:'projects:p-active',collection:'projects',recordId:'p-active',deletedAt:'2026-11-24T12:00:00.000Z'},
+    {id:'events:e1',collection:'events',recordId:'e1',deletedAt:'2026-11-24T12:00:00.000Z'},
+    {id:'timeBlocks:tb1',collection:'timeBlocks',recordId:'tb1',deletedAt:'2026-11-24T12:00:00.000Z'},
+    {id:'notes:n1',collection:'notes',recordId:'n1',deletedAt:'2026-11-24T12:00:00.000Z'}
+  ])}};
+  const remote={...validWorkspace(),updatedAt:'2026-11-24T11:55:00.000Z',timeBlocks:[{id:'tb1',title:'بلوک قدیمی'}],__k18osLocalData:{'k18os.deleted-records.v1':JSON.stringify([
+    {id:'domains:career',collection:'domains',recordId:'career',deletedAt:'2026-11-24T12:00:00.000Z'}
+  ])}};
+  const merged=Data.mergeWorkspaceStates(local,remote,'2026-11-24T12:10:00.000Z');
+  assert.equal(merged.tasks.some(item=>item.id==='t-now'),false);
+  assert.equal(merged.projects.some(item=>item.id==='p-active'),false);
+  assert.equal(merged.events.some(item=>item.id==='e1'),false);
+  assert.equal(merged.timeBlocks.some(item=>item.id==='tb1'),false);
+  assert.equal(merged.notes.some(item=>item.id==='n1'),false);
+  assert.equal(merged.domains.some(item=>item.id==='career'),false,'remote tombstones must merge with local tombstones');
+});
+
+test('local and cloud deletion tombstones are applied consistently during workspace recovery',()=>{
+  const workspace={...validWorkspace(),tasks:validWorkspace().tasks.filter(item=>item.id!=='t-now'),projects:validWorkspace().projects,events:validWorkspace().events};
+  const tombstones=[{id:'events:e1',collection:'events',recordId:'e1',deletedAt:'2026-11-24T12:00:00.000Z'}];
+  const merged=Data.applyDeletionTombstones(workspace,tombstones);
+  assert.equal(merged.events.some(item=>item.id==='e1'),false);
+  const withTaskHistory=Data.applyDeletionTombstones({...validWorkspace(),taskHistory:[{id:'h-delete',taskId:'t-now',title:'کار جاری',action:'deleted',date:'2026-11-24',at:'2026-11-24T12:00:00.000Z',changes:{}}]},[]);
+  assert.equal(withTaskHistory.tasks.some(item=>item.id==='t-now'),false);
+});
+
+test('malformed deletion tombstones without a valid timestamp never delete user records',()=>{
+  const workspace=validWorkspace();
+  const result=Data.applyDeletionTombstones(workspace,[
+    {id:'tasks:t-now',collection:'tasks',recordId:'t-now'},
+    {id:'tasks:t-next',collection:'tasks',recordId:'t-next',deletedAt:'not-a-date'}
+  ]);
+  assert.equal(result.tasks.length,workspace.tasks.length);
+});
+
+test('backup export refuses a payload larger than the import safety limit',()=>{
+  const workspace={...validWorkspace(),__k18osLocalData:{'k18os.settings.v1':'x'.repeat(Data.MAX_BACKUP_BYTES)}};
+  assert.throws(()=>Data.createBackup(workspace,'2026-11-24T00:00:00.000Z'),/5 MiB/);
+});
+
+test('backup payloads at or below the safety limit remain round-trippable',()=>{
+  const backup=Data.createBackup(validWorkspace(),'2026-11-24T00:00:00.000Z');
+  const restored=Data.parseBackup(JSON.stringify(backup));
+  assert.equal(restored.tasks.length,validWorkspace().tasks.length);
+  assert.equal(restored.schemaVersion,Data.CURRENT_SCHEMA_VERSION);
+});
