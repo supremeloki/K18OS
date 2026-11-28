@@ -1,9 +1,44 @@
 'use strict';
-const CACHE_NAME = 'k18os-v6-0-0-release-3';
+const CACHE_NAME = 'k18os-v6-1-0-release-1';
 const APP_SHELL = [
   './', './index.html', './styles.css', './design-system.css', './orb-loader.js', './time-engine.js', './core.js', './execution-engine.js', './project-engine.js', './data-layer.js', './life-domain-engine.js', './charts.js', './app.js', './notifications.js', './settings.js',
   './manifest.webmanifest', './icon.svg', './icon-192.webp', './icon-512.webp'
 ];
+const NAVIGATION_TIMEOUT_MS = 4000;
+
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('K18OS_NETWORK_TIMEOUT')), ms);
+    promise.then(value => { clearTimeout(timer); resolve(value); }, error => { clearTimeout(timer); reject(error); });
+  });
+}
+
+async function cacheFirst(req) {
+  const cache = await caches.open(CACHE_NAME);
+  const cached = await cache.match(req);
+  const network = fetch(req).then(response => {
+    if (response && response.ok) cache.put(req, response.clone());
+    return response;
+  }).catch(() => cached || Response.error());
+  // Stale-while-revalidate: return the cached copy instantly and refresh it in the background.
+  return cached || network;
+}
+
+async function networkFirstNavigation(req) {
+  const cache = await caches.open(CACHE_NAME);
+  const shell = (await cache.match('./index.html')) || (await cache.match('./'));
+  try {
+    const response = await withTimeout(fetch(req), NAVIGATION_TIMEOUT_MS);
+    if (response && response.ok) {
+      const copy = response.clone();
+      cache.put('./index.html', copy);
+    }
+    return response;
+  } catch {
+    return shell || Response.error();
+  }
+}
+
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
 });
@@ -15,12 +50,15 @@ self.addEventListener('activate', event => {
 });
 self.addEventListener('fetch', event => {
   const req = event.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-  if (new URL(req.url).pathname.startsWith('/api/')) return;
-  event.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
-    if (res && res.ok) { const copy=res.clone(); caches.open(CACHE_NAME).then(cache=>cache.put(req,copy)); }
-    return res;
-  }).catch(() => req.mode === 'navigate' ? caches.match('./index.html') : Response.error())));
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
+  if (req.mode === 'navigate') {
+    event.respondWith(networkFirstNavigation(req));
+    return;
+  }
+  event.respondWith(cacheFirst(req));
 });
 self.addEventListener('notificationclick', event => {
   event.notification.close();
