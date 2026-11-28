@@ -239,8 +239,10 @@ async function checkNoHorizontalOverflow(page, label) {
     // Phase 10: exercise real Settings controls, persistence, diagnostics and recovery flows.
     await desktop.locator('#sideNav [data-view="settings"]').click();
     await assertNavigationSynced(desktop, 'settings');
-    await desktop.locator('#themeSelect').selectOption('midnight');
+    await desktop.locator('[data-theme-choice="midnight"]').click();
     assert.equal(await desktop.locator('html').getAttribute('data-theme'), 'midnight', 'theme selection must apply immediately');
+    assert.equal(await desktop.locator('[data-theme-choice="midnight"]').getAttribute('aria-pressed'), 'true', 'active theme card must expose its selected state');
+    assert.equal(await desktop.locator('#themeSelect').inputValue(), 'midnight', 'hidden theme select must stay in sync for assistive fallbacks');
     assert.ok((await desktop.locator('#themePreferenceStatus').innerText()).includes('ذخیره شد'), 'theme persistence must report success');
     await desktop.locator('#timeZoneSelect').fill('Asia/Tehran');
     await desktop.locator('#timeZoneSelect').dispatchEvent('change');
@@ -251,10 +253,16 @@ async function checkNoHorizontalOverflow(page, label) {
     assert.equal(await desktop.locator('#timeZoneSelect').inputValue(), 'Asia/Tehran');
     await desktop.locator('#notificationsEnabled').uncheck();
     await desktop.locator('#weeklyReviewDay').selectOption('1');
-    await desktop.locator('#dailyCheckinTime').fill('19:15');
+    const setTime = async (id, hour, minute) => {
+      const picker = desktop.locator('[data-time-picker="' + id + '"]');
+      await picker.locator('[data-time-part="hour"]').selectOption(hour);
+      await picker.locator('[data-time-part="minute"]').selectOption(minute);
+    };
+    await setTime('dailyCheckinTime', '19', '15');
     await desktop.locator('#quietHoursEnabled').check();
-    await desktop.locator('#quietHoursStart').fill('22:00');
-    await desktop.locator('#quietHoursEnd').fill('07:00');
+    await setTime('quietHoursStart', '22', '00');
+    await setTime('quietHoursEnd', '07', '00');
+    assert.equal(await desktop.locator('#dailyCheckinTime').inputValue(), '19:15', '24-hour picker must write back the canonical time value');
     await desktop.locator('#inAppNotificationsEnabled').uncheck();
     await desktop.locator('#notificationCategories [data-notification-category="critical"]').uncheck();
     await desktop.locator('#notificationCategories [data-notification-priority="reminders"]').selectOption('80');
