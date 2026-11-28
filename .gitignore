@@ -1,0 +1,7 @@
+node_modules/
+public/
+artifacts/
+.vercel/
+*.log
+.DS_Store
+Thumbs.db

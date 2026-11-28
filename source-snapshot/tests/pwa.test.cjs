@@ -153,17 +153,21 @@ test('initial splash uses the ThinkingOrbs Composing canvas and stays visible fo
   assert.ok(buildScript.includes("test -s public/index.html"));
   assert.ok(buildScript.includes("test -s public/orb-loader.js"));
   assert.ok(buildScript.includes("grep -q 'id=") && buildScript.includes("thinkingOrb"), 'production build must assert the orb canvas is shipped');
-  assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 10000' public/orb-loader.js"));
+  assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 900' public/orb-loader.js"));
 
   assert.ok(sw.includes('k18os-v6-0-0-release-2'));
-  assert.match(orbLoader, /MIN_VISIBLE_MS = 10000/);
-  assert.match(orbLoader, /BOOT_TIMEOUT_MS = 12000/);
+  assert.match(orbLoader, /MIN_VISIBLE_MS = 900/);
+  assert.match(orbLoader, /BOOT_TIMEOUT_MS = 8000/);
   assert.match(orbLoader, /splashRecovery/);
   assert.match(html, /class="splash-card"/);
   assert.match(html, /family=Sora/);
   assert.match(read('styles.css'), /\.splash-card/);
   assert.match(orbLoader, /performance\.now\(\) - splashStartedAt/);
   assert.match(orbLoader, /Math\.max\(0, MIN_VISIBLE_MS - elapsed\)/);
+  assert.ok(Number(orbLoader.match(/MIN_VISIBLE_MS = (\d+)/)[1]) <= 3000, 'splash must not block first use for long');
+  const design = read('design-system.css');
+  assert.match(design, /\.modal-backdrop\{z-index:100\}/, 'task dialog must stack above the mobile navigation');
+  assert.match(read('styles.css'), /\.mobile-nav\{[\s\S]*?z-index:60/, 'mobile navigation keeps its own layer');
 });
 
 test('Vercel cloud state API uses the supported Web Fetch export contract', () => {
