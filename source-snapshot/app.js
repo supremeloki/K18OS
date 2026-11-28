@@ -3,6 +3,7 @@
 (() => {
   const Core = window.K18Core;
   const Data = window.K18Data;
+  const Time = window.K18Time;
   const Execution = window.K18Execution;
   if (!Execution) throw new Error('K18OS Execution Engine must load before the app');
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -11,6 +12,9 @@
   const faDigits = Core.faDigits;
   const localISO = Core.localISO;
   const STORAGE_KEY = 'k18os.v4';
+  const RECOVERY_KEY = 'k18os.recovery.raw.v1';
+  let storageRecoveryBlocked = false;
+  let storageRecoveryAvailable = false;
   const localStore = Data.createLocalStore({
     getItem: key => localStorage.getItem(key),
     setItem: (key, value) => localStorage.setItem(key, value),
@@ -58,7 +62,7 @@
   const defaultState = {
     schemaVersion: Data.CURRENT_SCHEMA_VERSION,
     tasks: [], projects: projectSeed.map(x => ({...x})), domains: domainsSeed.map(x => ({...x})),
-    events: [], reviews: [], notes: [], taskHistory: [], exam: {target:'',track:'',date:'',rank:'',notes:'',subjects:[],studyLogs:[]}, teams: DEFAULT_TEAMS.map(x => ({...x})),
+    events: [], timeBlocks: [], reviews: [], domainEntries: [], notes: [], taskHistory: [], exam: {target:'',track:'',date:'',rank:'',notes:'',subjects:[],studyLogs:[]}, teams: DEFAULT_TEAMS.map(x => ({...x})),
     createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
   };
 
@@ -66,9 +70,29 @@
     return JSON.parse(JSON.stringify(value));
   }
 
-  function loadState() {
+  function preserveCorruptState(raw, error) {
+    if (typeof raw !== 'string' || !raw) return;
     try {
-      let raw = localStore.readRaw();
+      const existing = localStorage.getItem(RECOVERY_KEY);
+      if (existing === null) {
+        localStorage.setItem(RECOVERY_KEY, raw);
+        storageRecoveryAvailable = localStorage.getItem(RECOVERY_KEY) === raw;
+        if (!storageRecoveryAvailable) storageRecoveryBlocked = true;
+      } else {
+        storageRecoveryAvailable = true;
+        if (existing !== raw) storageRecoveryBlocked = true;
+      }
+    } catch (recoveryError) {
+      storageRecoveryBlocked = true;
+      console.warn('K18OS: corrupt local data could not be quarantined; writes are blocked.', recoveryError);
+    }
+    console.warn('K18OS: preserved unreadable workspace data for manual recovery.', error);
+  }
+
+  function loadState() {
+    let raw = null;
+    try {
+      raw = localStore.readRaw();
       let migrated = false;
       if (!raw) {
         for (const key of LEGACY_KEYS) {
@@ -78,7 +102,13 @@
       }
       if (!raw) return safeClone(defaultState);
       const parsed = JSON.parse(raw);
-      const result = Data.normalizeWorkspace(parsed, defaultState);
+      let result = Data.normalizeWorkspace(parsed, defaultState);
+      try {
+        const tombstones = JSON.parse(localStorage.getItem('k18os.deleted-records.v1') || '[]');
+        result = Data.applyDeletionTombstones(result, tombstones);
+      } catch (tombstoneError) {
+        console.warn('K18OS: local deletion tombstones could not be applied during startup.', tombstoneError);
+      }
       const beforeCleanup = JSON.stringify({projects:result.projects,domains:result.domains});
       result.projects = result.projects.filter(project => {
         const seed = LEGACY_PROJECT_SEEDS.get(project.id);
@@ -104,6 +134,7 @@
       if (migrated || cleanupChanged || Number(parsed.schemaVersion || 0) !== Data.CURRENT_SCHEMA_VERSION) { try { localStore.write(result); } catch (migrationError) { console.warn('K18OS: legacy data loaded but could not be migrated yet.', migrationError); } }
       return result;
     } catch (error) {
+      preserveCorruptState(raw, error);
       console.warn('K18OS: local data could not be read.', error);
       return safeClone(defaultState);
     }
@@ -258,7 +289,8 @@
         .sort((a,b) => Core.parseTime(a.time) - Core.parseTime(b.time));
       const tasks = state.tasks.filter(item => item.due === iso && !item.done)
         .sort((a,b) => Core.parseTime(a.time || '09:00') - Core.parseTime(b.time || '09:00'));
-      totalMinutes += events.reduce((sum,item) => sum + (Number(item.duration) || 0), 0);
+      const timeBlocks = state.timeBlocks.filter(block=>{try{const p=Time.getZonedParts(block.startAt,block.timeZone);return [p.year,String(p.month).padStart(2,'0'),String(p.day).padStart(2,'0')].join('-')===iso;}catch{return false;}});
+      totalMinutes += events.reduce((sum,item) => sum + (Number(item.duration) || 0), 0)+timeBlocks.reduce((sum,item)=>sum+(Date.parse(item.endAt)-Date.parse(item.startAt))/60000,0);
       const items = [];
       events.forEach(item => {
         const team = teamById(item.teamId);
@@ -271,6 +303,7 @@
           (link ? '<div class="resource-links">' + link + '</div>' : '') +
           '</div><button class="mini-icon" type="button" data-edit-event="' + escapeHTML(item.id) + '">ویرایش</button></article>'});
       });
+      timeBlocks.forEach(block=>{const p=Time.getZonedParts(block.startAt,block.timeZone),time=String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0');items.push({time,html:'<article class="week-agenda-item week-agenda-time-block"><div class="week-agenda-time">'+escapeHTML(faDigits(time))+'</div><div class="week-agenda-copy"><b>'+escapeHTML(block.title)+'</b><small>Time Block · '+escapeHTML(block.category)+' · '+escapeHTML(block.timeZone)+(block.actualMinutesRecorded?' · واقعی: '+fa(block.actualMinutes)+' دقیقه':' · زمان واقعی ثبت نشده')+'</small>'+(block.notes?'<p>'+escapeHTML(block.notes)+'</p>':'')+'</div><button class="mini-icon" type="button" data-edit-time-block="'+escapeHTML(block.id)+'">ویرایش</button></article>'});});
       tasks.forEach(item => {
         const link = externalAnchor(item.url, 'بازکردن منبع');
         const domain = domainById(item.area);
@@ -285,7 +318,7 @@
       const parts = Core.jalaliParts(day);
       const weekday = new Intl.DateTimeFormat('fa-IR',{weekday:'long'}).format(day);
       return '<section class="week-agenda-day"><header><div><b>' + escapeHTML(weekday) + '</b><small>' + fa(parts.day) + ' · ' + escapeHTML(getJalaliMonthLabel(day)) + '</small></div><span>' +
-        fa(events.length) + ' رویداد · ' + fa(tasks.length) + ' موعد</span></header><div class="week-agenda-items">' +
+        fa(events.length) + ' رویداد · ' + fa(timeBlocks.length) + ' Time Block · ' + fa(tasks.length) + ' موعد</span></header><div class="week-agenda-items">' +
         (items.length ? items.map(item => item.html).join('') : empty('برنامه‌ای ثبت نشده','برای افزودن رویداد، از دکمهٔ ثبت رویداد استفاده کن.')) +
         '</div></section>';
     }).join('');
@@ -325,52 +358,16 @@
   }
 
   function hasUserData(value) {
+    const exam = value?.exam || {};
+    const teamsDifferFromDefaults = Array.isArray(value?.teams) && JSON.stringify(value.teams) !== JSON.stringify(DEFAULT_TEAMS);
     return Object.keys(value?.__k18osLocalData || {}).length > 0 ||
-      ['tasks','projects','domains','events','reviews','notes'].some(key => Array.isArray(value?.[key]) && value[key].length > 0) ||
-      Boolean(value?.exam?.target || value?.exam?.date || value?.exam?.subjects?.length || value?.exam?.studyLogs?.length);
+      ['tasks','projects','domains','domainEntries','events','timeBlocks','reviews','notes','taskHistory'].some(key => Array.isArray(value?.[key]) && value[key].length > 0) ||
+      teamsDifferFromDefaults ||
+      Boolean(exam.target || exam.track || exam.date || exam.rank || exam.notes || exam.subjects?.length || exam.studyLogs?.length);
   }
 
-  function mergeRecords(preferred = [], secondary = [], keyField = 'id') {
-    const merged = new Map();
-    for (const item of secondary) merged.set(item?.[keyField] || JSON.stringify(item), item);
-    for (const item of preferred) merged.set(item?.[keyField] || JSON.stringify(item), item);
-    return [...merged.values()];
-  }
 
-  function mergeWorkspaceStates(local, remote) {
-    const localIsNewer = Date.parse(local?.updatedAt || 0) >= Date.parse(remote?.updatedAt || 0);
-    const preferred = localIsNewer ? local : remote;
-    const secondary = localIsNewer ? remote : local;
-    const merged = { ...secondary, ...preferred };
-    for (const key of ['tasks','projects','domains','events','reviews','notes','teams']) {
-      merged[key] = mergeRecords(preferred[key] || [], secondary[key] || []);
-    }
-    merged.exam = { ...(secondary.exam || {}), ...(preferred.exam || {}) };
-    for (const key of ['target','track','date','rank','notes']) {
-      if (!merged.exam[key] && secondary.exam?.[key]) merged.exam[key] = secondary.exam[key];
-    }
-    merged.exam.subjects = mergeRecords(preferred.exam?.subjects || [], secondary.exam?.subjects || []);
-    merged.exam.studyLogs = mergeRecords(preferred.exam?.studyLogs || [], secondary.exam?.studyLogs || []);
-    const preferredLocal = preferred.__k18osLocalData || {};
-    const secondaryLocal = secondary.__k18osLocalData || {};
-    merged.__k18osLocalData = { ...secondaryLocal, ...preferredLocal };
-    const localThemeTime = Date.parse(local.__k18osLocalData?.['k18os-theme-updated'] || 0);
-    const remoteThemeTime = Date.parse(remote.__k18osLocalData?.['k18os-theme-updated'] || 0);
-    if (remoteThemeTime > localThemeTime && remote.__k18osLocalData?.['k18os-theme']) {
-      merged.__k18osLocalData['k18os-theme'] = remote.__k18osLocalData['k18os-theme'];
-      merged.__k18osLocalData['k18os-theme-updated'] = remote.__k18osLocalData['k18os-theme-updated'];
-    }
-    for (const [key, field] of [['k18os.notifications.v1','id'],['k18os.daily-checkins.v1','date']]) {
-      try {
-        const a = JSON.parse(preferredLocal[key] || '[]'), b = JSON.parse(secondaryLocal[key] || '[]');
-        merged.__k18osLocalData[key] = JSON.stringify(mergeRecords(a, b, field));
-      } catch {}
-    }
-    merged.updatedAt = new Date().toISOString();
-    return merged;
-  }
-
-  const CLOUD_LOCAL_KEYS = ['k18os.notifications.v1','k18os.notification-preferences.v1','k18os.daily-checkins.v1','k18os-theme','k18os-theme-updated','k18os.settings.v1'];
+  const CLOUD_LOCAL_KEYS = ['k18os.notifications.v1','k18os.notification-preferences.v1','k18os.daily-checkins.v1','k18os.deleted-records.v1','k18os-theme','k18os-theme-updated','k18os.settings.v1'];
 
   function cloudSnapshot() {
     const snapshot = safeClone(state);
@@ -396,10 +393,16 @@
       if (meta) meta.content = syncedTheme === 'light' ? '#f3f7f7' : syncedTheme === 'midnight' ? '#090e16' : syncedTheme === 'lime' ? '#0b100d' : '#080d10';
     }
     state = Data.normalizeWorkspace(incoming, defaultState);
+    try { state = Data.applyDeletionTombstones(state, JSON.parse(localData['k18os.deleted-records.v1'] || '[]')); }
+    catch (tombstoneError) { console.warn('K18OS: cloud deletion tombstones could not be applied.', tombstoneError); }
     selectedDomain = state.domains[0]?.id || '';
     visibleTeams = new Set(state.teams.map(team => team.id));
-    try { localStore.write(state); }
-    catch (error) { console.warn('K18OS: cloud data loaded but local cache failed.', error); }
+    if (!storageRecoveryBlocked) {
+      try { localStore.write(state); }
+      catch (error) { console.warn('K18OS: cloud data loaded but local cache failed.', error); }
+    } else {
+      console.warn('K18OS: cloud state is available, but damaged local source remains untouched until recovery.');
+    }
     render();
     window.K18SettingsUI?.reloadFromStorage?.();
     window.K18NotificationsUI?.reloadFromStorage?.();
@@ -462,7 +465,7 @@
         setCloudStatus('همگام‌سازی فعال', 'آخرین اطلاعات مشترک از فضای ابری دریافت شد.');
         cloudReady = true;
       } else {
-        const merged = mergeWorkspaceStates(localSnapshot, remote.state);
+        const merged = Data.mergeWorkspaceStates(localSnapshot, remote.state);
         applyCloudState(merged);
         cloudReady = true;
         await writeCloudState(cloudSnapshot(), cloudEtag);
@@ -493,6 +496,10 @@
   }
 
   function persist(showError = true) {
+    if (storageRecoveryBlocked) {
+      if (showError) toast('دادهٔ قبلی هنوز ایمن‌سازی نشده؛ ابتدا خروجی بازیابی اضطراری بگیر یا یک پشتیبان معتبر بازیابی کن.', 'error');
+      return false;
+    }
     state.updatedAt = new Date().toISOString();
     localRevision++;
     try {
@@ -1245,6 +1252,21 @@
         : `<div class="domain-context-copy"><strong>همهٔ حوزه‌های ثبت‌شده</strong><small>حوزه‌های دسته‌بندی‌شده و موارد قدیمیِ بدون دسته در این فهرست دیده می‌شوند.</small></div>`;
     }
 
+    const registry = window.K18LifeDomains?.REGISTRY || Data.DOMAIN_REGISTRY || [];
+    const overview = window.K18LifeDomains?.buildOverview(state.domains,state.reviews,localISO()) || [];
+    const visibleRegistry = registry.filter(item => !category || domainCategoryFor({id:item.id}) === category.id);
+    const cards = visibleRegistry.map(item => {
+      const status = overview.find(row => row.id === item.id);
+      const existing = state.domains.find(row => row.taxonomyId === item.id || row.id === item.id);
+      const weeklyLabel = status?.weeklyLastReviewDate ? escapeHTML(status.weeklyLastReviewDate) + (status.weeklyReviewDue ? ' · سررسید' : ' · به‌موقع') : 'ثبت نشده';
+      const monthlyLabel = status?.monthlyLastReviewDate ? escapeHTML(status.monthlyLastReviewDate) + (status.monthlyReviewDue ? ' · سررسید' : ' · به‌موقع') : 'ثبت نشده';
+      const entryDomainId = existing ? (existing.taxonomyId || existing.id) : item.id;
+      const latestEntry = window.K18LifeDomains?.getLatestDomainEntry(state.domainEntries,entryDomainId) || null;
+      const latestEntryLabel = latestEntry ? escapeHTML(domainEntrySourceLabel(latestEntry.sourceType)) + ' · ' + escapeHTML(formatDomainEntryValue(latestEntry)) + ' · ' + escapeHTML(latestEntry.recordedAt) : 'داده ثبت نشده';
+      return '<button type="button" class="domain-registry-item" data-domain-template="' + escapeHTML(item.id) + '"><b>' + escapeHTML(item.name) + '</b><small>' + escapeHTML(item.scope) + '</small><span>' + (existing ? 'حوزه تعریف‌شده' : 'حوزه ساخته‌نشده') + ' · آخرین داده: ' + latestEntryLabel + ' · هفتگی: ' + weeklyLabel + ' · ماهانه: ' + monthlyLabel + '</span></button>';
+    }).join('');
+    if (context) context.insertAdjacentHTML('beforeend','<div class="domain-registry"><div class="domain-registry-head"><b>۱۲ حوزه مرجع</b><small>تعریف حوزه با داده واقعی یکی نیست؛ تا وقتی خودت ثبت نکنی وضعیت Unknown می‌ماند.</small></div><div class="domain-registry-grid">' + cards + '</div></div>');
+
     if (!domain) {
       $('#domainList').innerHTML = empty(
         category ? 'در این دسته هنوز حوزه‌ای ثبت نشده' : 'هنوز حوزه‌ای ثبت نشده',
@@ -1254,7 +1276,12 @@
       return;
     }
 
-    $('#domainList').innerHTML = visibleDomains.map(item => `<button type="button" class="area-select ${item.id===domain.id?'active':''}" data-domain="${escapeHTML(item.id)}"><span>${escapeHTML(item.name)}</span><span aria-hidden="true">›</span></button>`).join('');
+    $('#domainList').innerHTML = visibleDomains.map(item => {
+      const identity=item.taxonomyId||item.id;
+      const latest=window.K18LifeDomains?.getLatestDomainEntry(state.domainEntries,identity)||null;
+      const meta=latest?('آخرین داده: '+domainEntrySourceLabel(latest.sourceType)+' · '+formatDomainEntryValue(latest)+' · '+latest.recordedAt):'داده ثبت نشده';
+      return `<button type="button" class="area-select ${item.id===domain.id?'active':''}" data-domain="${escapeHTML(item.id)}"><span>${escapeHTML(item.name)}<small>${escapeHTML(meta)}</small></span><span aria-hidden="true">›</span></button>`;
+    }).join('');
     $('#domainDetail').innerHTML = `
       <div class="eyebrow">${escapeHTML(category?.title || 'PERSONAL DOMAIN')}</div><h2>${escapeHTML(domain.name)}</h2><p>${escapeHTML(domain.desc||'توضیحی ثبت نشده است.')}</p>
       <div class="resource-links">${externalAnchor(domain.url,'بازکردن وب‌سایت / مرجع حوزه')}</div>
@@ -1267,6 +1294,32 @@
       <h3 class="section-title">یادداشت و زمینه</h3><textarea class="notes" id="domainNotes" placeholder="یادداشت شخصی این حوزه...">${escapeHTML(domain.notes||'')}</textarea>
       <div class="domain-save-row"><button class="btn primary small" id="saveDomain" type="button">ذخیره تغییرات</button><button class="btn ghost small" type="button" data-edit-domain="${escapeHTML(domain.id)}">ویرایش عنوان و شرح</button><button class="btn danger small" type="button" data-delete-domain="${escapeHTML(domain.id)}">حذف حوزه</button></div>
       <h3 class="section-title">پروژه‌های مرتبط</h3><div class="project-grid">${state.projects.filter(project=>project.area===domain.id).map(projectCard).join('')||empty('پروژه‌ای متصل نیست')}</div>`;
+    const reviewDomainId = domain.taxonomyId || domain.id;
+    const domainReviews = window.K18LifeDomains?.getDomainHistory(state.reviews,reviewDomainId) || [];
+    const reviewField = (label,value) => value ? '<p><b>' + label + ':</b> ' + escapeHTML(value) + '</p>' : '';
+    const reviewHistory = domainReviews.length ? domainReviews.map(item => '<article><b>' + (item.period==='monthly'?'مرور ماهانه':'مرور هفتگی') + ' · ' + escapeHTML(item.date) + '</b>' +
+      reviewField('دستاورد / واقعیت',item.wins) + reviewField('مانع / ریسک',item.blocks) + reviewField('تصمیم',item.decision) +
+      reviewField('اقدام بعدی',item.nextAction) + reviewField('شواهد',item.evidence) + '</article>').join('') : empty('هنوز مروری برای این حوزه ثبت نشده');
+    const domainEntries = window.K18LifeDomains?.getDomainEntryHistory(state.domainEntries,reviewDomainId) || [];
+    const entryHistory = domainEntries.length ? domainEntries.map(item => '<article><b>' + escapeHTML(item.recordedAt) + ' · ' + escapeHTML(domainEntrySourceLabel(item.sourceType)) + ' · ' + escapeHTML(domainEntryTypeLabel(item.valueType)) + '</b><p>' + escapeHTML(formatDomainEntryValue(item)) + '</p>' +
+      (item.note ? '<p>' + escapeHTML(item.note) + '</p>' : '') +
+      (item.evidenceUri ? '<p><a href="' + escapeHTML(item.evidenceUri) + '" target="_blank" rel="noopener noreferrer">بازکردن شاهد</a></p>' : '') + '</article>').join('') : empty('برای این حوزه هنوز داده‌ای ثبت نشده است.');
+    $('#domainDetail').insertAdjacentHTML('beforeend',
+      '<section class="domain-entry-panel"><h3 class="section-title">ثبت دادهٔ واقعی حوزه</h3><p class="domain-review-note">هر ورودی با تاریخ و نوع مشخص ذخیره می‌شود؛ مقدار ثبت‌نشده حدس زده نمی‌شود و امتیاز خودکار نداریم.</p>' +
+      '<div class="domain-entry-form"><label>تاریخ ثبت<input id="domainEntryRecordedAt" type="date" value="' + escapeHTML(localISO()) + '" required></label>' +
+      '<label>ماهیت داده<select id="domainEntrySourceType"><option value="objective_metric">شاخص عینی</option><option value="self_assessment">خودارزیابی کیفی</option><option value="qualitative_observation">مشاهده کیفی</option></select></label>' +
+      '<label>نوع مقدار<select id="domainEntryValueType"><option value="text">متن</option><option value="number">عدد</option><option value="date">تاریخ</option><option value="boolean">بله / خیر</option><option value="duration">مدت</option><option value="currency">مبلغ</option><option value="percentage">درصد</option></select></label>' +
+      '<label>مقدار<input id="domainEntryValue" type="text" maxlength="2000" placeholder="برای بله/خیر true یا false؛ تاریخ به‌صورت YYYY-MM-DD" required></label><label>واحد (برای دادهٔ عددی الزامی)<input id="domainEntryUnit" type="text" maxlength="40"></label>' +
+      '<label class="full">یادداشت<textarea id="domainEntryNote" maxlength="2000"></textarea></label><label class="full">لینک شاهد / سند<input id="domainEntryEvidence" type="url" maxlength="2048" placeholder="https://..."></label>' +
+      '<button type="button" class="btn primary small" id="saveDomainEntry">ثبت داده</button></div><div class="domain-entry-history">' + entryHistory + '</div></section>' +
+      '<section class="domain-review-panel"><h3 class="section-title">مرور دوره‌ای این حوزه</h3><p class="domain-review-note">هیچ امتیاز خودکاری ساخته نمی‌شود؛ فقط شواهد، موانع و تصمیم واقعی ثبت می‌شود.</p><div class="domain-review-form"><label>چرخه<select id="domainReviewPeriod"><option value="weekly">هفتگی</option><option value="monthly">ماهانه</option></select></label><label>دستاورد / واقعیت<textarea id="domainReviewWins" maxlength="2000"></textarea></label><label>مانع / ریسک<textarea id="domainReviewBlocks" maxlength="2000"></textarea></label><label>تصمیم<textarea id="domainReviewDecision" maxlength="2000"></textarea></label><label>اقدام بعدی<textarea id="domainReviewNext" maxlength="2000"></textarea></label><label>شواهد قابل ارجاع<textarea id="domainReviewEvidence" maxlength="2000"></textarea></label><button type="button" class="btn primary small" id="saveDomainReview">ثبت مرور واقعی</button></div><div class="domain-review-history">' + reviewHistory + '</div></section>');
+    $('#domainEntrySourceType').addEventListener('change',event=>{
+      const qualitative=event.target.value!=='objective_metric',typeSelect=$('#domainEntryValueType');
+      if(qualitative){typeSelect.value='text';Array.from(typeSelect.options).forEach(option=>{option.disabled=option.value!=='text';});}
+      else Array.from(typeSelect.options).forEach(option=>{option.disabled=false;});
+    });
+    $('#saveDomainEntry').addEventListener('click',()=>saveDomainEntry(reviewDomainId));
+    $('#saveDomainReview').addEventListener('click',()=>saveDomainReview(reviewDomainId));
     $('#saveDomain').onclick = () => {
       domain.notes = $('#domainNotes').value;
       domain.status = $('#domainStatus').value.trim();
@@ -1290,7 +1343,8 @@
     month.days.forEach(item => {
       const hasEvents = state.events.some(event => eventOccursOn(event, item.iso) && visibleTeams.has(event.teamId));
       const hasTasks = state.tasks.some(task => task.due === item.iso && !task.done);
-      cells += `<button type="button" class="cal-date ${item.iso === today ? 'today' : ''} ${item.iso === selectedDay ? 'selected' : ''}" data-day="${item.iso}" aria-label="${faDigits(item.day)} ${getJalaliMonthLabel(item.date)}" aria-pressed="${String(item.iso === selectedDay)}">${fa(item.day)}${hasEvents || hasTasks ? '<i class="cal-marker"></i>' : ''}</button>`;
+      const hasTimeBlocks = state.timeBlocks.some(block=>{try{const p=Time.getZonedParts(block.startAt,block.timeZone);return [p.year,String(p.month).padStart(2,'0'),String(p.day).padStart(2,'0')].join('-')===item.iso;}catch{return false;}});
+      cells += `<button type="button" class="cal-date ${item.iso === today ? 'today' : ''} ${item.iso === selectedDay ? 'selected' : ''}" data-day="${item.iso}" aria-label="${faDigits(item.day)} ${getJalaliMonthLabel(item.date)}" aria-pressed="${String(item.iso === selectedDay)}">${fa(item.day)}${hasEvents || hasTasks || hasTimeBlocks ? '<i class="cal-marker"></i>' : ''}</button>`;
     });
     $('#calGrid').innerHTML = cells;
     renderDayEvents();
@@ -1301,12 +1355,14 @@
     $('#selectedDateTitle').textContent = jalaliDate(date);
     const events = state.events.filter(event => eventOccursOn(event, selectedDay) && visibleTeams.has(event.teamId));
     const tasks = state.tasks.filter(task => task.due === selectedDay && !task.done);
+    const timeBlocks=state.timeBlocks.filter(block=>{try{const p=Time.getZonedParts(block.startAt,block.timeZone);return [p.year,String(p.month).padStart(2,'0'),String(p.day).padStart(2,'0')].join('-')===selectedDay;}catch{return false;}});
     const eventHTML = events.sort((a,b) => Core.parseTime(a.time) - Core.parseTime(b.time)).map(event => {
       const team = teamById(event.teamId);
-      return `<div class="event"><button class="event-edit" type="button" data-edit-event="${escapeHTML(event.id)}"><b>${escapeHTML(event.title)}</b></button><small>${escapeHTML(faDigits(event.time))} · ${escapeHTML(team.name)} · ${fa(event.duration)} دقیقه${event.repeat === 'weekly' ? ' · هر هفته' : ''}</small>${event.location ? `<small>${escapeHTML(event.location)}</small>` : ''}${event.description ? `<p>${escapeHTML(event.description)}</p>` : ''}${externalAnchor(event.url,'بازکردن لینک')}</div>`;
+      return `<div class="event"><button class="event-edit" type="button" data-edit-event="${escapeHTML(event.id)}"><b>${escapeHTML(event.title)}</b></button><small>${escapeHTML(faDigits(event.time))} · ${escapeHTML(team.name)} · ${fa(event.duration)} دقیقه · ${escapeHTML(event.timeZone || 'منطقه زمانی دستگاه')}${event.repeat === 'weekly' ? ' · هر هفته' : ''}</small>${event.location ? `<small>${escapeHTML(event.location)}</small>` : ''}${event.description ? `<p>${escapeHTML(event.description)}</p>` : ''}${externalAnchor(event.url,'بازکردن لینک')}</div>`;
     }).join('');
+    const timeBlockHTML=timeBlocks.map(block=>{const p=Time.getZonedParts(block.startAt,block.timeZone),e=Time.getZonedParts(block.endAt,block.timeZone),start=String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0'),end=String(e.hour).padStart(2,'0')+':'+String(e.minute).padStart(2,'0');return `<div class="event time-block-event"><button class="event-edit" type="button" data-edit-time-block="${escapeHTML(block.id)}"><b>${escapeHTML(block.title)}</b></button><small>${escapeHTML(faDigits(start))}–${escapeHTML(faDigits(end))} · Time Block · ${escapeHTML(block.category)} · ${escapeHTML(block.timeZone)}</small><small>${block.actualMinutesRecorded?'زمان واقعی: '+fa(block.actualMinutes)+' دقیقه':'زمان واقعی ثبت نشده'}</small></div>`;}).join('');
     const taskHTML = tasks.map(task => `<div class="event task-event"><button class="event-edit" type="button" data-edit-task="${escapeHTML(task.id)}"><b>${escapeHTML(task.title)}</b></button><small>موعد کار · ${escapeHTML(task.lane.toUpperCase())}</small></div>`).join('');
-    $('#dayEvents').innerHTML = eventHTML + taskHTML || empty('برای این روز چیزی ثبت نشده');
+    $('#dayEvents').innerHTML = eventHTML + timeBlockHTML + taskHTML || empty('برای این روز چیزی ثبت نشده');
   }
 
   function getOccasions() {
@@ -1378,8 +1434,10 @@
         const team = teamById(event.teamId);
         const width = 100 / event.laneCount;
         const inlineStart = event.lane * width;
-        dayMarkup += `<button type="button" class="week-event team-${escapeHTML(team.color)}" draggable="${event.repeat === 'weekly' ? 'false' : 'true'}" data-week-event="${escapeHTML(event.id)}" style="top:${pos.top+2}px;height:${pos.height-4}px;inset-inline-start:${inlineStart}%;width:${width}%" aria-label="${escapeHTML(event.title)}؛ ${escapeHTML(faDigits(event.time))}؛ ${escapeHTML(team.name)}"><strong>${escapeHTML(event.title)}</strong><small>${escapeHTML(faDigits(event.time))} · ${escapeHTML(team.name)}</small></button>`;
+        dayMarkup += `<button type="button" class="week-event team-${escapeHTML(team.color)}" draggable="${event.repeat === 'weekly' ? 'false' : 'true'}" data-week-event="${escapeHTML(event.id)}" style="top:${pos.top+2}px;height:${pos.height-4}px;inset-inline-start:${inlineStart}%;width:${width}%" aria-label="${escapeHTML(event.title)}؛ ${escapeHTML(faDigits(event.time))}؛ ${escapeHTML(team.name)}"><strong>${escapeHTML(event.title)}</strong><small>${escapeHTML(faDigits(event.time))} · ${escapeHTML(team.name)} · ${escapeHTML(event.timeZone || 'منطقه زمانی دستگاه')}</small></button>`;
       }
+      const blocks=state.timeBlocks.filter(block=>{try{const p=Time.getZonedParts(block.startAt,block.timeZone);return [p.year,String(p.month).padStart(2,'0'),String(p.day).padStart(2,'0')].join('-')===date;}catch{return false;}});
+      blocks.forEach(block=>{const start=Time.getZonedParts(block.startAt,block.timeZone),end=Time.getZonedParts(block.endAt,block.timeZone),startMinutes=start.hour*60+start.minute,endDate=[end.year,String(end.month).padStart(2,'0'),String(end.day).padStart(2,'0')].join('-'),endMinutes=endDate===date?end.hour*60+end.minute:1440,top=(startMinutes/60)*SLOT_HEIGHT,height=Math.max(14,((Math.max(startMinutes+15,Math.min(1440,endMinutes))-startMinutes)/60)*SLOT_HEIGHT);dayMarkup+=`<button type="button" class="week-time-block" data-week-time-block="${escapeHTML(block.id)}" style="top:${top+2}px;height:${height-4}px" aria-label="Time Block: ${escapeHTML(block.title)}"><strong>${escapeHTML(block.title)}</strong><small>${escapeHTML(faDigits(String(start.hour).padStart(2,'0')+':'+String(start.minute).padStart(2,'0')))}</small></button>`;});
       tasks.forEach(task => {
         const dueMinutes = Core.parseTime(task.time || '09:00');
         if (dueMinutes >= WEEK_START_HOUR*60 && dueMinutes < WEEK_END_HOUR*60) {
@@ -1398,7 +1456,23 @@
     $('#weekTaskCount').textContent = fa(visibleTasks.length);
     $('#weekTeamCount').textContent = fa(new Set(visibleEvents.map(event => event.teamId)).size);
     renderWeeklyAgenda(days);
+    renderTimeAllocationSummary(days);
+    renderCalendarConflicts(days);
     renderUpcomingOccasions();
+  }
+
+  function renderTimeAllocationSummary(days){
+    const start=localISO(days[0]),end=localISO(days[6]),zone=Data.normalizeSettings({}).timeZone;
+    const rows=Time.aggregateTimeAllocation(state.timeBlocks,start,end,zone);
+    const target=$('#timeAllocationSummary');if(!target)return;
+    target.innerHTML=rows.length?rows.map(row=>'<div class="week-summary-row"><span>'+escapeHTML(row.category)+' · '+fa(row.count)+' ثبت</span><b>'+fa(row.minutes)+' دقیقه</b></div>').join(''):'<div class="muted">هنوز دقیقه واقعی ثبت نشده است؛ زمان برنامه‌ریزی‌شده به‌عنوان زمان انجام‌شده محاسبه نمی‌شود.</div>';
+  }
+  function renderCalendarConflicts(days){
+    const target=$('#calendarConflictSummary');if(!target)return;
+    const records=[...state.events,...state.timeBlocks],byId=new Map(records.map(item=>[item.id,item]));
+    const conflicts=Time.findConflicts(records).filter(item=>{const instant=Date.parse(item.startsAt);return instant>=days[0].getTime()-86400000&&instant<=days[6].getTime()+2*86400000;});
+    target.hidden=!conflicts.length;
+    target.innerHTML=conflicts.length?'<b>تداخل زمانی شناسایی شد</b><ul>'+conflicts.map(item=>'<li>'+escapeHTML(byId.get(item.firstId)?.title||item.firstId)+' با '+escapeHTML(byId.get(item.secondId)?.title||item.secondId)+' · '+escapeHTML(item.startsAt)+'</li>').join('')+'</ul>':'';
   }
 
   function setCalendarMode(mode) {
@@ -1413,15 +1487,43 @@
   }
 
   function renderReviews() {
-    const latest = state.reviews[0];
+    const generalReviews = state.reviews.filter(review => !review.domainId);
+    const latest = generalReviews[0];
     $('#reviewWins').value = latest?.wins || '';
     $('#reviewBlocks').value = latest?.blocks || '';
     $('#reviewStop').value = latest?.stop || '';
     $('#reviewNext').value = latest?.next || '';
-    $('#reviewHistory').innerHTML = state.reviews.length ? state.reviews.map(review => `<button type="button" class="review-history-item" data-review="${escapeHTML(review.id)}"><span><b>${escapeHTML(review.dateLabel || review.date || '')}</b><small>${escapeHTML((review.next || review.wins || 'مرور هفتگی').slice(0,100))}</small></span><i aria-hidden="true">›</i></button>`).join('') : empty('هنوز مروری ذخیره نشده');
+    $('#reviewHistory').innerHTML = generalReviews.length ? generalReviews.map(review => `<button type="button" class="review-history-item" data-review="${escapeHTML(review.id)}"><span><b>${escapeHTML(review.dateLabel || review.date || '')}</b><small>${escapeHTML((review.next || review.wins || 'مرور هفتگی').slice(0,100))}</small></span><i aria-hidden="true">›</i></button>`).join('') : empty('هنوز مروری ذخیره نشده');
     renderNotes();
   }
 
+  function domainEntryTypeLabel(type){return ({text:'متن',number:'عدد',date:'تاریخ',boolean:'بله / خیر',duration:'مدت',currency:'مبلغ',percentage:'درصد'})[type]||'داده';}
+  function domainEntrySourceLabel(type){return ({objective_metric:'شاخص عینی',self_assessment:'خودارزیابی کیفی',qualitative_observation:'مشاهده کیفی'})[type]||'داده';}
+  function formatDomainEntryValue(entry){
+    const value=entry.valueType==='boolean'?(entry.value==='true'?'بله':'خیر'):String(entry.value??'');
+    return [value,entry.unit].filter(Boolean).join(' ');
+  }
+  function saveDomainEntry(domainId){
+    const entry={id:makeId('domain-entry'),domainId,recordedAt:$('#domainEntryRecordedAt').value,sourceType:$('#domainEntrySourceType').value,valueType:$('#domainEntryValueType').value,
+      value:$('#domainEntryValue').value.trim(),unit:$('#domainEntryUnit').value.trim(),note:$('#domainEntryNote').value.trim(),
+      evidenceUri:$('#domainEntryEvidence').value.trim(),createdAt:new Date().toISOString()};
+    const candidate={...state,domainEntries:[entry,...state.domainEntries]};
+    const validation=Data.validateWorkspace(candidate);
+    if(!validation.valid){toast(validation.errors.filter(error=>error.includes('domainEntries')).join('؛ ')||'دادهٔ حوزه معتبر نیست.','error');return;}
+    state.domainEntries.unshift(entry);
+    if(!persist()){state.domainEntries.shift();return;}
+    renderDomains();renderHome();toast('دادهٔ حوزه ثبت شد');
+  }
+  function saveDomainReview(domainId) {
+    try {
+      const review = window.K18LifeDomains.createReview({id:makeId('domain-review'),domainId,period:$('#domainReviewPeriod').value,date:localISO(),wins:$('#domainReviewWins').value,blocks:$('#domainReviewBlocks').value,decision:$('#domainReviewDecision').value,nextAction:$('#domainReviewNext').value,evidence:$('#domainReviewEvidence').value},new Date());
+      const existing=state.reviews.find(item=>item.domainId===review.domainId&&item.period===review.period&&item.date===review.date);
+      const previous=existing?safeClone(existing):null;
+      if(existing)Object.assign(existing,{...review,id:existing.id,createdAt:existing.createdAt});else state.reviews.unshift(review);
+      if(!persist()){if(existing)Object.assign(existing,previous);else state.reviews.shift();return;}
+      renderDomains(); renderHome(); toast(existing?'مرور همین دوره به‌روزرسانی شد':'مرور حوزه ثبت شد');
+    } catch(error) { toast(error.message || 'ثبت مرور ناموفق بود.','error'); }
+  }
   function renderNotes(query = '') {
     const normalQuery = query.trim().toLocaleLowerCase('fa');
     const notes = state.notes.filter(note => !normalQuery || `${note.title} ${note.content} ${note.tags || ''} ${note.url || ''} ${note.authors || ''}`.toLocaleLowerCase('fa').includes(normalQuery));
@@ -1467,19 +1569,20 @@
     return `<div class="field ${full ? 'full' : ''}"><label for="${name}">${label}</label>${control}</div>`;
   }
 
-  function openModal(type, id = null) {
+  function openModal(type, id = null, template = null) {
     formType = type;
     editId = id;
     modalReturnFocus = document.activeElement;
-    const list = type === 'task' ? state.tasks : type === 'project' ? state.projects : type === 'event' ? state.events : type === 'domain' ? state.domains : state.notes;
-    const object = id ? list.find(item => item.id === id) : {};
+    const list = type === 'task' ? state.tasks : type === 'project' ? state.projects : type === 'event' ? state.events : type === 'timeBlock' ? state.timeBlocks : type === 'domain' ? state.domains : state.notes;
+    const object = template || (id ? list.find(item => item.id === id) : {});
     if (id && !object) { toast('مورد موردنظر پیدا نشد.', 'error'); return; }
     const isTask = type === 'task';
     const isProject = type === 'project';
     const isEvent = type === 'event';
+    const isTimeBlock = type === 'timeBlock';
     const isNote = type === 'note';
     const isDomain = type === 'domain';
-    const headings = {task:id?'ویرایش کار':'ثبت کار یا ورودی',project:id?'ویرایش پروژه':'پروژه جدید',event:id?'ویرایش رویداد':'ثبت رویداد',note:id?'ویرایش یادداشت':'یادداشت جدید',domain:id?'ویرایش حوزه':'حوزه جدید'};
+    const headings = {task:id?'ویرایش کار':'ثبت کار یا ورودی',project:id?'ویرایش پروژه':'پروژه جدید',event:id?'ویرایش رویداد':'ثبت رویداد',timeBlock:id?'ویرایش Time Block':'ثبت Time Block',note:id?'ویرایش یادداشت':'یادداشت جدید',domain:id?'ویرایش حوزه':'حوزه جدید'};
     $('#modalTitle').textContent = headings[type] || 'ثبت مورد جدید';
     let html = '';
 
@@ -1522,6 +1625,8 @@
       html += field('عنوان رویداد','title',object.title,'text',null,true,true);
       html += field('تاریخ','date',object.date || selectedDay,'date',null,false,true);
       html += field('ساعت شروع','time',object.time || eventDraftTime || '09:00','time',null,false,true);
+      html += field('منطقه زمانی (IANA)','timeZone',object.timeZone || Data.normalizeSettings({}).timeZone,'text',null,true,true);
+      html += field('ساعت تکراری در تغییر ساعت فصلی','dstDisambiguation',object.dstDisambiguation || 'ask','select',[['ask','در صورت ابهام، ثبت را متوقف کن'],['earlier','انتخاب زمان اول'],['later','انتخاب زمان دوم']],true);
       html += `<div class="field full"><span class="field-label">تیم / حوزه</span><div class="team-pills">${pills}</div></div>`;
       html += '<div class="field"><label for="duration">مدت (دقیقه)</label><input id="duration" name="duration" type="number" min="15" max="720" step="15" value="' + escapeHTML(String(object.duration || 60)) + '" required></div>';
       html += field('مکان / محل','location',object.location,'text');
@@ -1529,9 +1634,27 @@
       html += field('تکرار تا تاریخ (اختیاری)','repeatUntil',object.repeatUntil || '','date');
       html += field('لینک جلسه / منبع','url',object.url,'url',null,true);
       html += field('توضیح و جزئیات','description',object.description,'textarea',null,true);
+    } else if (isTimeBlock) {
+      const zone=object.timeZone||Data.normalizeSettings({}).timeZone;
+      let startDate=selectedDay||localISO(),startTime='09:00',endDate=selectedDay||localISO(),endTime='10:00';
+      try{if(object.startAt){const p=Time.getZonedParts(object.startAt,zone);startDate=[p.year,String(p.month).padStart(2,'0'),String(p.day).padStart(2,'0')].join('-');startTime=String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0');}if(object.endAt){const p=Time.getZonedParts(object.endAt,zone);endDate=[p.year,String(p.month).padStart(2,'0'),String(p.day).padStart(2,'0')].join('-');endTime=String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0');}}catch{}
+      html += field('عنوان Time Block','title',object.title,'text',null,true,true);
+      html += field('تاریخ شروع','date',startDate,'date',null,false,true);
+      html += field('ساعت شروع','startTime',startTime,'time',null,false,true);
+      html += field('تاریخ پایان','endDate',endDate,'date',null,false,true);
+      html += field('ساعت پایان','endTime',endTime,'time',null,false,true);
+      html += field('منطقه زمانی (IANA)','timeZone',zone,'text',null,true,true);
+      html += field('ابهام ساعت DST','dstDisambiguation',object.dstDisambiguation||'ask','select',[['ask','در صورت ابهام، ثبت را متوقف کن'],['earlier','زمان اول'],['later','زمان دوم']],true);
+      html += field('دسته زمان','category',object.category||'work','select',[['work','کار'],['study','مطالعه'],['health','سلامت'],['project','پروژه'],['personal','شخصی'],['other','سایر']]);
+      html += field('کار مرتبط','taskId',object.taskId||'','select',[['','بدون کار'],...state.tasks.map(item=>[item.id,item.title])],true);
+      html += field('پروژه مرتبط','projectId',object.projectId||'','select',[['','بدون پروژه'],...state.projects.map(item=>[item.id,item.name])],true);
+      html += field('دقیقه واقعی انجام‌شده (اختیاری)','actualMinutes',object.actualMinutesRecorded?String(object.actualMinutes):'','number');
+      html += field('یادداشت','notes',object.notes||'','textarea',null,true);
+      html += '<div class="field full"><small class="setting-hint">زمان برنامه‌ریزی‌شده با زمان واقعی یکی نیست؛ تا وقتی دقیقه واقعی را ثبت نکنی در تحلیل تخصیص زمان محاسبه نمی‌شود.</small></div>';
     } else if (isDomain) {
       html += field('نام حوزه','name',object.name,'text',null,true,true);
-      html += field('جایگاه در هاب','category',object.category || domainCategoryFor(object) || (id ? '' : selectedHubCategory),'select',[['','بدون دسته‌بندی'],...HUB_CATEGORIES.map(category=>[category.id,category.title])],true);
+      html += field('شناسه حوزه مادر','taxonomyId',object.taxonomyId || (Data.DOMAIN_REGISTRY.some(item=>item.id===object.id)?object.id:''),'select',[['','حوزه سفارشی'],...Data.DOMAIN_REGISTRY.map(item=>[item.id,item.name])],true);
+      html += field('جایگاه در هاب','category',object.category || domainCategoryFor(object) || (id ? '' : (template ? domainCategoryFor({id:template.id}) : selectedHubCategory)),'select',[['','بدون دسته‌بندی'],...HUB_CATEGORIES.map(category=>[category.id,category.title])],true);
       html += field('شرح','desc',object.desc,'text',null,true);
       html += field('دامنه مسئولیت','scope',object.scope,'text',null,true);
       html += field('وضعیت فعلی','status',object.status,'text',null,true);
@@ -1550,6 +1673,7 @@
     }
 
     if (id && isEvent) html += `<div class="field full"><button type="button" class="btn danger" data-delete-event="${escapeHTML(id)}">حذف رویداد</button></div>`;
+    if (id && isTimeBlock) html += `<div class="field full"><button type="button" class="btn danger" data-delete-time-block="${escapeHTML(id)}">حذف Time Block</button></div>`;
     if (id && isTask) {
       html += `<div class="field full"><button type="button" class="btn danger" data-delete-task="${escapeHTML(id)}">حذف کار</button></div>`;
       html += '<section class="field full task-history-panel"><b>تاریخچهٔ تغییرات</b>' + taskHistoryMarkup(id) + '</section>';
@@ -1586,6 +1710,32 @@
         toast('تاریخ پایان تکرار نمی‌تواند قبل از شروع رویداد باشد.', 'error'); return;
       }
       if (data.repeat !== 'weekly') data.repeatUntil = '';
+      const zone = String(data.timeZone || Data.normalizeSettings({}).timeZone).trim();
+      if (!window.K18Time?.validTimeZone?.(zone)) { toast('منطقه زمانی معتبر نیست؛ از شناسه IANA مانند Asia/Tehran استفاده کن.', 'error'); return; }
+      const wall = window.K18Time.resolveZonedDateTime(data.date, data.time, zone);
+      if (wall.status === 'nonexistent') { toast('این ساعت به‌دلیل تغییر ساعت فصلی در منطقه زمانی انتخاب‌شده وجود ندارد؛ ساعت دیگری انتخاب کن.', 'error'); return; }
+      if (wall.status === 'ambiguous' && !['earlier','later'].includes(data.dstDisambiguation)) { toast('این ساعت دو بار رخ می‌دهد؛ زمان اول یا دوم را در گزینه مربوط انتخاب کن.', 'error'); return; }
+      data.timeZone = zone;
+      data.dstDisambiguation = ['earlier','later'].includes(data.dstDisambiguation) ? data.dstDisambiguation : 'ask';
+    }
+
+    if (formType === 'timeBlock') {
+      const zone=String(data.timeZone||Data.normalizeSettings({}).timeZone).trim();
+      if(!Time.validTimeZone(zone)){toast('منطقه زمانی معتبر نیست.','error');return;}
+      if(!Core.fromISO(data.date)||!Core.fromISO(data.endDate)){toast('تاریخ شروع و پایان معتبر نیست.','error');return;}
+      const policy=['earlier','later'].includes(data.dstDisambiguation)?data.dstDisambiguation:'ask';
+      const resolve=(date,time,label)=>{const wall=Time.resolveZonedDateTime(date,time,zone);if(wall.status==='nonexistent')throw new Error('ساعت '+label+' به‌دلیل تغییر ساعت فصلی وجود ندارد.');if(wall.status==='ambiguous'&&policy==='ask')throw new Error('ساعت '+label+' مبهم است؛ زمان اول یا دوم را انتخاب کن.');if(!wall.instants.length)throw new Error('زمان '+label+' قابل تبدیل نیست.');return wall.instants[policy==='later'?wall.instants.length-1:0];};
+      let startAt,endAt;try{startAt=resolve(data.date,data.startTime,'شروع');endAt=resolve(data.endDate,data.endTime,'پایان');}catch(error){toast(error.message,'error');return;}
+      const actualRaw=String(data.actualMinutes??'').trim();
+      const actualMinutesRecorded=actualRaw!=='';
+      const actualMinutes=actualMinutesRecorded?Number(actualRaw):null;
+      if(actualMinutesRecorded&&(!Number.isInteger(actualMinutes)||actualMinutes<0||actualMinutes>1440)){toast('دقیقه واقعی باید عدد صحیح بین صفر تا ۱۴۴۰ باشد.','error');return;}
+      if(data.taskId&&!state.tasks.some(item=>item.id===data.taskId)){toast('کار مرتبط دیگر وجود ندارد.','error');return;}
+      if(data.projectId&&!state.projects.some(item=>item.id===data.projectId)){toast('پروژه مرتبط دیگر وجود ندارد.','error');return;}
+      const existing=editId?state.timeBlocks.find(item=>item.id===editId):null;
+      if(editId&&!existing){toast('Time Block موردنظر پیدا نشد.','error');return;}
+      let normalized;try{normalized=Time.normalizeTimeBlock({id:existing?.id||makeId('time-block'),title:data.title,startAt,endAt,timeZone:zone,category:data.category,taskId:data.taskId,projectId:data.projectId,actualMinutesRecorded,actualMinutes,notes:data.notes,createdAt:existing?.createdAt||now,updatedAt:now});}catch(error){toast(error.message,'error');return;}
+      if(existing)Object.assign(existing,normalized);else state.timeBlocks.unshift(normalized);
     }
 
     if (formType === 'task') {
@@ -1665,8 +1815,17 @@
       else state.events.push({id:makeId('event'), ...data, createdAt:now});
     } else if (formType === 'domain') {
       const existing = editId ? state.domains.find(item => item.id === editId) : null;
-      if (existing) Object.assign(existing,data,{updatedAt:now});
-      else { const created={id:makeId('domain'),...data,createdAt:now}; state.domains.unshift(created); selectedDomain=created.id; }
+      if (data.taxonomyId && !Data.DOMAIN_REGISTRY.some(item=>item.id===data.taxonomyId)) { toast('شناسه حوزه مادر معتبر نیست.', 'error'); return; }
+      data.taxonomyId = data.taxonomyId || '';
+      if (existing) {
+        const duplicate=data.taxonomyId && state.domains.find(item=>item.id!==existing.id&&(item.taxonomyId===data.taxonomyId||item.id===data.taxonomyId));
+        if(duplicate){toast('این حوزه مادر قبلاً ثبت شده است؛ همان رکورد را ویرایش کن.','error');return;}
+        const oldIdentity=existing.taxonomyId||existing.id,nextIdentity=data.taxonomyId||existing.id;
+        const oldKeys=new Set([existing.id,existing.taxonomyId].filter(Boolean));
+        const hasHistory=state.reviews.some(item=>oldKeys.has(item.domainId))||state.domainEntries.some(item=>oldKeys.has(item.domainId));
+        if(oldIdentity!==nextIdentity&&hasHistory){toast('شناسهٔ حوزه به سابقهٔ داده و مرور متصل است و قابل تغییر نیست.','error');return;}
+        Object.assign(existing,data,{updatedAt:now});
+      } else { const duplicate=data.taxonomyId && state.domains.find(item=>item.taxonomyId===data.taxonomyId || item.id===data.taxonomyId); if(duplicate){toast('این حوزه مادر قبلاً ثبت شده است؛ همان رکورد را ویرایش کن.','error');return;} const created={id:makeId('domain'),...data,createdAt:now}; state.domains.unshift(created); selectedDomain=created.id; }
     } else if (formType === 'note') {
       const existing = editId ? state.notes.find(item => item.id === editId) : null;
       if (existing) Object.assign(existing, data, {updatedAt:now, updatedLabel:jalaliDate(new Date())});
@@ -1678,16 +1837,45 @@
     toast('ذخیره شد');
   }
 
+  function recordDeletionTombstone(collection, record) {
+    const allowed = new Set(['tasks','projects','events','timeBlocks','notes','domains']);
+    if (!allowed.has(collection) || !record?.id) return false;
+    try {
+      const raw = localStorage.getItem('k18os.deleted-records.v1');
+      const entries = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(entries)) throw new Error('Deletion tombstone store is malformed');
+      const id = collection + ':' + String(record.id);
+      const tombstone = {id,collection,recordId:String(record.id),deletedAt:new Date().toISOString()};
+      const next = entries.filter(item => item?.id !== id);
+      next.push(tombstone);
+      if (next.length > 10000) throw new Error('Deletion tombstone safety limit reached');
+      localStorage.setItem('k18os.deleted-records.v1',JSON.stringify(next));
+      return true;
+    } catch (error) {
+      console.error('K18OS: deletion tombstone could not be persisted.', error);
+      toast('ثبت امن حذف ممکن نشد؛ برای جلوگیری از بازگشت یا از دست‌رفتن داده، حذف انجام نشد.', 'error');
+      return false;
+    }
+  }
+
   function deleteItem(type, id) {
-    const labels = {task:'کار',project:'پروژه',event:'رویداد',note:'یادداشت',domain:'حوزه'};
-    const key = {task:'tasks',project:'projects',event:'events',note:'notes',domain:'domains'}[type];
+    const labels = {task:'کار',project:'پروژه',event:'رویداد',timeBlock:'Time Block',note:'یادداشت',domain:'حوزه'};
+    const key = {task:'tasks',project:'projects',event:'events',timeBlock:'timeBlocks',note:'notes',domain:'domains'}[type];
     const target = state[key]?.find(item => item.id === id);
     if (!target) return;
+    if(type==='domain'){
+      const domainKeys=new Set([target.id,target.taxonomyId].filter(Boolean));
+      const hasHistory=state.reviews.some(item=>domainKeys.has(item.domainId))||state.domainEntries.some(item=>domainKeys.has(item.domainId));
+      if(hasHistory){toast('این حوزه سابقهٔ داده یا مرور دارد؛ برای حفظ تاریخچه حذفش نمی‌کنیم.','error');return;}
+    }
     if (!confirm(`این ${labels[type]} حذف شود؟`)) return;
+    if (!recordDeletionTombstone(key,target)) return;
     if (type === 'task') {
       recordTaskHistory('deleted',target,{title:{from:target.title,to:'حذف‌شده'},lane:{from:target.lane,to:''}});
+      state.timeBlocks.forEach(block=>{if(block.taskId===id)block.taskId='';});
     }
     if (type === 'project') {
+      state.timeBlocks.forEach(block=>{if(block.projectId===id)block.projectId='';});
       for (const task of state.tasks.filter(item => item.projectId === id)) {
         const before = task.projectId;
         task.projectId = '';
@@ -1725,7 +1913,7 @@
   }
 
   function openReview(id) {
-    const review = state.reviews.find(item => item.id === id);
+    const review = state.reviews.find(item => item.id === id && !item.domainId);
     if (!review) return;
     $('#reviewWins').value = review.wins || '';
     $('#reviewBlocks').value = review.blocks || '';
@@ -1750,7 +1938,7 @@
   function handleCalendarKeyDown(event) {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     const dayColumn = event.target.closest('[data-week-date]');
-    if (!dayColumn || event.target.closest('[data-week-event],[data-edit-task]')) return;
+    if (!dayColumn || event.target.closest('[data-week-event],[data-week-time-block],[data-edit-task]')) return;
     event.preventDefault();
     selectedDay = dayColumn.dataset.weekDate;
     eventDraftTime = '09:00';
@@ -1760,6 +1948,8 @@
   function handleCalendarClick(event) {
     const eventButton = event.target.closest('[data-week-event]');
     if (eventButton) { openModal('event', eventButton.dataset.weekEvent); return; }
+    const timeBlockButton=event.target.closest('[data-week-time-block]');
+    if(timeBlockButton){openModal('timeBlock',timeBlockButton.dataset.weekTimeBlock);return;}
     const taskButton = event.target.closest('[data-edit-task]');
     if (taskButton) return; // Let the global task editor handle the click; do not open a new event.
     const dayColumn = event.target.closest('[data-week-date]');
@@ -1829,28 +2019,76 @@
     if (type === 'note') { navigate('review'); openModal('note',id); }
   }
 
-  function exportData() {
-    const payload = Data.createBackup(cloudSnapshot());
+  function exportRecoveryData() {
+    const snapshots = [];
+    try {
+      const quarantined = localStorage.getItem(RECOVERY_KEY);
+      const current = localStore.readRaw();
+      if (quarantined) snapshots.push({source:'quarantine',raw:quarantined});
+      if (current && current !== quarantined && storageRecoveryBlocked) snapshots.push({source:'workspace',raw:current});
+    } catch (error) {
+      console.error('K18OS: recovery export could not read local storage.', error);
+    }
+    if (!snapshots.length) {
+      toast('دادهٔ قرنطینه‌شده‌ای برای خروجی وجود ندارد.', 'info');
+      return;
+    }
+    const payload = {app:'K18OS_RECOVERY',version:1,exportedAt:new Date().toISOString(),snapshots};
     const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json;charset=utf-8'});
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
-    anchor.href = url; anchor.download = `K18OS-backup-${localISO()}.json`;
+    anchor.href = url; anchor.download = `K18OS-recovery-${localISO()}.json`;
     document.body.appendChild(anchor); anchor.click(); anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
-    toast('فایل پشتیبان آماده شد');
+    toast('خروجی بازیابی اضطراری آماده شد');
+  }
+
+  function refreshRecoveryNotice() {
+    const card = $('#recoveryCard');
+    if (!card) return;
+    let available = storageRecoveryAvailable || storageRecoveryBlocked;
+    try { available = available || Boolean(localStorage.getItem(RECOVERY_KEY)); } catch {}
+    card.hidden = !available;
+  }
+
+  function exportData() {
+    try {
+      const payload = Data.createBackup(cloudSnapshot());
+      const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url; anchor.download = `K18OS-backup-${localISO()}.json`;
+      document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      toast('فایل پشتیبان آماده شد');
+    } catch (error) {
+      console.error('K18OS: backup export failed.', error);
+      toast(error?.message || 'ساخت فایل پشتیبان ناموفق بود.', 'error');
+    }
   }
 
   async function importData(file) {
     if (!file) return;
     try {
+      if (Number(file.size) > Data.MAX_BACKUP_BYTES) throw new Error('Backup file exceeds the 5 MiB safety limit');
       const raw = Data.parseBackup(await file.text());
       if (!confirm('اطلاعات فعلی با محتوای فایل پشتیبان جایگزین شود؟')) return;
       const importedLocalData = raw.__k18osLocalData && typeof raw.__k18osLocalData === 'object' ? raw.__k18osLocalData : null;
       delete raw.__k18osLocalData;
-      const nextState = Data.normalizeWorkspace(raw, defaultState);
+      let nextState = Data.normalizeWorkspace(raw, defaultState);
+      try {
+        const tombstones = importedLocalData && typeof importedLocalData['k18os.deleted-records.v1'] === 'string'
+          ? JSON.parse(importedLocalData['k18os.deleted-records.v1']) : [];
+        nextState = Data.applyDeletionTombstones(nextState, tombstones);
+      } catch (tombstoneError) {
+        console.warn('K18OS: backup deletion tombstones could not be applied.', tombstoneError);
+      }
       const previousState = state;
+      const wasRecoveryBlocked = storageRecoveryBlocked;
       state = nextState;
+      storageRecoveryBlocked = false;
       if (!persist(false)) {
+        storageRecoveryBlocked = wasRecoveryBlocked;
         state = previousState;
         throw new Error('K18OS_LOCAL_PERSIST_FAILED');
       }
@@ -1864,6 +2102,8 @@
         window.K18SettingsUI?.reloadFromStorage?.();
         window.K18NotificationsUI?.reloadFromStorage?.();
         if (cloudReady) queueCloudSync();
+      } else {
+        try { localStorage.removeItem('k18os.deleted-records.v1'); } catch (storageError) { console.warn('K18OS: stale deletion tombstones could not be cleared after backup restore.', storageError); }
       }
       visibleTeams = new Set(state.teams.map(team => team.id));
       navigate('home'); toast('پشتیبان بازیابی شد');
@@ -1876,6 +2116,10 @@
   }
 
   function resetWorkspace() {
+    if (storageRecoveryBlocked) {
+      toast('به‌دلیل وجود دادهٔ آسیب‌دیده، بازنشانی تا زمان خروجی گرفتن یا بازیابی پشتیبان معتبر مسدود است.', 'error');
+      return;
+    }
     if (!confirm('همه اطلاعات ذخیره‌شده K18OS روی این مرورگر پاک شود؟ قبل از ادامه خروجی پشتیبان بگیر.')) return;
     try {
       localStore.clear();
@@ -1906,12 +2150,14 @@
     ['newTask','newTask2','quickBtn'].forEach(id => { const element = $('#'+id); if (element) element.addEventListener('click', () => openModal('task')); });
     $('#newProject').addEventListener('click', () => openModal('project'));
     $('#newDomain')?.addEventListener('click', () => openModal('domain'));
+    $('#domainContext')?.addEventListener('click', event => { const button=event.target.closest('[data-domain-template]'); if(!button)return; const id=button.dataset.domainTemplate; const existing=state.domains.find(item=>item.taxonomyId===id||item.id===id); if(existing){selectedDomain=existing.id;selectedHubCategory='';renderDomains();return;} const template=Data.DOMAIN_REGISTRY.find(item=>item.id===id); if(template)openModal('domain',null,template); });
     $('#saveExamConfig').addEventListener('click', saveExamConfig);
     $('#addExamSubject').addEventListener('click', addExamSubject);
     $('#studyLogForm').addEventListener('submit', addStudyLog);
     $('#saveExamNotes').addEventListener('click', () => { state.exam=state.exam||{}; state.exam.notes=$('#examNotes').value; persist(); toast('یادداشت کنکور ذخیره شد'); });
     $('#studyDate').value=localISO();
     $('#calendarAddEvent').addEventListener('click', () => openModal('event'));
+    $('#calendarAddTimeBlock').addEventListener('click', () => openModal('timeBlock'));
     $('#addDeadline').addEventListener('click', () => openModal('event'));
 
     $('#closeModal').addEventListener('click', closeModal);
@@ -2003,7 +2249,9 @@
     $('#noteSearch').addEventListener('input', event => renderNotes(event.target.value));
 
     $('#exportData').addEventListener('click', exportData);
+    $('#exportRecoveryData')?.addEventListener('click', exportRecoveryData);
     $('#importFile').addEventListener('change', event => importData(event.target.files?.[0]));
+    refreshRecoveryNotice();
     $('#resetData').addEventListener('click', resetWorkspace);
     $('#searchBtn').addEventListener('click', openSearch);
     $('#searchClose').addEventListener('click', closeSearch);
@@ -2114,6 +2362,10 @@
       if (editEvent) { openModal('event',editEvent.dataset.editEvent); return; }
       const deleteEvent = event.target.closest('[data-delete-event]');
       if (deleteEvent) { deleteItem('event',deleteEvent.dataset.deleteEvent); return; }
+      const editTimeBlock = event.target.closest('[data-edit-time-block]');
+      if (editTimeBlock) { openModal('timeBlock',editTimeBlock.dataset.editTimeBlock); return; }
+      const deleteTimeBlock = event.target.closest('[data-delete-time-block]');
+      if (deleteTimeBlock) { deleteItem('timeBlock',deleteTimeBlock.dataset.deleteTimeBlock); return; }
       const editNote = event.target.closest('[data-edit-note]');
       if (editNote) { openModal('note',editNote.dataset.editNote); return; }
       const deleteNote = event.target.closest('[data-delete-note]');
@@ -2163,7 +2415,39 @@
   render();
   navigate('home');
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-    navigator.serviceWorker.register('./sw.js').catch(error => console.warn('K18OS offline cache unavailable:', error));
+    const updateNotice = document.createElement('button');
+    updateNotice.type = 'button';
+    updateNotice.className = 'pwa-update-notice';
+    updateNotice.textContent = 'نسخهٔ جدید آماده است · بروزرسانی';
+    updateNotice.hidden = true;
+    updateNotice.setAttribute('aria-label', 'اعمال نسخهٔ جدید K18OS');
+    document.body.appendChild(updateNotice);
+    let waitingWorker = null;
+    let approvedUpdate = false;
+    updateNotice.addEventListener('click', () => {
+      if (!waitingWorker) return;
+      if (!confirm('پیش از بروزرسانی، فرم یا ویرایش ذخیره‌نشده را ذخیره کن. نسخهٔ جدید بارگذاری شود؟')) return;
+      approvedUpdate = true;
+      waitingWorker.postMessage({ type: 'K18OS_SKIP_WAITING' });
+    });
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (approvedUpdate) location.reload();
+    });
+    navigator.serviceWorker.register('./sw.js').then(registration => {
+      const offerUpdate = worker => {
+        if (!worker || !navigator.serviceWorker.controller) return;
+        waitingWorker = worker;
+        updateNotice.hidden = false;
+      };
+      offerUpdate(registration.waiting);
+      registration.addEventListener('updatefound', () => {
+        const installing = registration.installing;
+        installing?.addEventListener('statechange', () => {
+          if (installing.state === 'installed') offerUpdate(registration.waiting || installing);
+        });
+      });
+      window.addEventListener('focus', () => registration.update().catch(() => {}));
+    }).catch(error => console.warn('K18OS offline cache unavailable:', error));
   }
   syncCloudState();
   window.addEventListener('k18os:localdatachange', () => { if (cloudReady) queueCloudSync(); });
