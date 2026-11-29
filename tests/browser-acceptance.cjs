@@ -118,10 +118,15 @@ async function auditKeyboardFlow(page) {
 async function auditThemeContrast(page) {
   const themes = ['turquoise', 'midnight', 'lime', 'crimson', 'light'];
   // Colour transitions must not be mid-flight when axe samples a theme: on a
-  // throttled CI machine a 180ms fade can still be running after the settle
-  // delay and produce half-applied colours (the old palette's text on the new
-  // palette's background) that no user ever sees.
+  // loaded machine a 180ms fade can still be running after a fixed sleep and
+  // produce half-applied colours (the old palette's text on the new palette's
+  // background) that no user ever sees. Wait for the transitions to actually
+  // finish, then for two frames, instead of trusting a wall-clock guess.
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  const settle = async () => {
+    await page.waitForFunction(() => document.getAnimations().every(animation => animation.playState !== 'running'), null, { timeout: 5000 }).catch(() => {});
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  };
   await page.evaluate(() => window.K18OS.navigate('home'));
   await page.evaluate(() => window.K18OS.navigate('settings'));
   for (const theme of themes) {
@@ -130,7 +135,7 @@ async function auditThemeContrast(page) {
         document.documentElement.dataset.theme = name;
         window.K18OS.navigate(target);
       }, [view, theme]);
-      await page.waitForTimeout(400);
+      await settle();
       await page.addScriptTag({ path: AXE_PATH });
       const violations = await page.evaluate(async () => {
         const report = await window.axe.run(document, { runOnly: { type: 'rule', values: ['color-contrast'] } });
