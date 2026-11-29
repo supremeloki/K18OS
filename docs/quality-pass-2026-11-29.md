@@ -80,6 +80,17 @@ axe now runs `color-contrast` on home and settings in all five palettes (`turquo
   `--dim:#607681` overrode the audited `#5e6a6d` and pushed `.hub-version` to 4.43:1. The duplicate
   is gone; a unit test now forbids palette hex values outside `styles.css`.
 
+## Keyboard-only walkthrough
+
+`auditKeyboardFlow` drives the app with the keyboard only, starting from a fresh document
+(Chrome keeps its sequential-focus starting point after a blur, so a reload is the only honest
+measurement of "first Tab stop"):
+
+- the first `Tab` lands on the skip link, not a sidebar control;
+- activating it moves focus into `#mainContent` (a real focus move, not only a scroll);
+- `Enter` on a task's edit button opens the dialog with focus inside it;
+- `Escape` closes the dialog and returns focus to the same edit button.
+
 ## XSS / innerHTML audit
 
 The app builds its views with template strings and `innerHTML`, so it was audited from two sides.

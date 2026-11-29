@@ -69,6 +69,40 @@ async function auditAccessibility(page, view) {
   assert.deepEqual(violations, [], 'WCAG A/AA violations on ' + view + ': ' + JSON.stringify(violations, null, 2));
 }
 
+async function auditKeyboardFlow(page) {
+  // Start from a fresh document: Chrome keeps the sequential focus starting point
+  // after a blur, so only a reload gives a real "first Tab stop" measurement.
+  await waitForReady(page);
+  await page.keyboard.press('Tab');
+  const firstStop = await page.evaluate(() => ({
+    cls: document.activeElement?.className || '',
+    tag: document.activeElement?.tagName || ''
+  }));
+  assert.match(firstStop.cls, /skip-link/, 'the skip link must be the first Tab stop, got ' + JSON.stringify(firstStop));
+
+  // Activating it must move focus (not just scroll) into the main landmark.
+  await page.keyboard.press('Enter');
+  const skipped = await page.evaluate(() => ({
+    id: document.activeElement?.id || '',
+    tag: document.activeElement?.tagName || ''
+  }));
+  assert.equal(skipped.id, 'mainContent', 'the skip link must move focus into #mainContent, got ' + JSON.stringify(skipped));
+
+  // Enter on a task edit button opens the dialog, focuses a field, and Escape returns focus to it.
+  await page.evaluate(() => window.K18OS.navigate('execution'));
+  const trigger = page.locator('#view-execution [data-edit-task]').first();
+  await trigger.focus();
+  const taskId = await trigger.getAttribute('data-edit-task');
+  await page.keyboard.press('Enter');
+  await page.locator('#modal').waitFor({ state: 'visible' });
+  const focusInside = await page.evaluate(() => document.querySelector('#modal').contains(document.activeElement));
+  assert.ok(focusInside, 'opening the dialog from the keyboard must move focus inside it');
+  await page.keyboard.press('Escape');
+  await page.locator('#modal').waitFor({ state: 'hidden' });
+  const restored = await page.evaluate(id => document.activeElement?.getAttribute('data-edit-task') === id, taskId);
+  assert.ok(restored, 'closing the dialog must return focus to the control that opened it');
+}
+
 async function auditThemeContrast(page) {
   const themes = ['turquoise', 'midnight', 'lime', 'crimson', 'light'];
   await page.evaluate(() => window.K18OS.navigate('home'));
@@ -635,6 +669,7 @@ async function auditStoredXss(page) {
       await auditAccessibility(desktop, view);
     }
 
+    await auditKeyboardFlow(desktop);
     await auditThemeContrast(desktop);
     await auditStoredXss(desktop);
 
@@ -642,7 +677,7 @@ async function auditStoredXss(page) {
     console.log(JSON.stringify({
       result: 'PASS',
       viewports: ['1440x960 desktop', '390x844 mobile'],
-      checks: ['app boot/splash exit', 'five-item navigation', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', 'safe-area layout baseline', 'no horizontal overflow', 'zero WCAG 2.1 A/AA violations on every view', 'no contrast violation in any of the five themes', 'stored-XSS payload stays inert in every view, the edit form and search', 'no uncaught runtime errors'],
+      checks: ['app boot/splash exit', 'five-item navigation', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', 'safe-area layout baseline', 'no horizontal overflow', 'zero WCAG 2.1 A/AA violations on every view', 'keyboard-only flow: skip link first, dialog focus moves in and back out', 'no contrast violation in any of the five themes', 'stored-XSS payload stays inert in every view, the edit form and search', 'no uncaught runtime errors'],
       mobileMetrics,
       screenshots: ['artifacts/browser/desktop-1440x960.png', 'artifacts/browser/mobile-390x844.png']
     }, null, 2));
