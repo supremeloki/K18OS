@@ -140,7 +140,7 @@ The authoritative numbers below come from PageSpeed Insights against the live Ve
 | Build | Performance | Accessibility | Best practices | SEO | FCP | LCP | TBT | CLS | Speed Index |
 |---|---|---|---|---|---|---|---|---|---|
 | `99b29ce` (boot path trimmed, before the sync fix) | 97 | 100 | 96 | 100 | 1.4 s | 2.0 s | 10 ms | 0 | 4.0 s |
-| `a2b0287` (mobile, three runs) | 97 / 100 / 100 (median 100) | 100 | 100 | 100 | 1.1–1.5 s | 1.1–2.0 s | 0–20 ms | 0 | 1.1–4.2 s |
+| `a2b0287` / `c5d2301` (mobile, five runs) | 96 / 97 / 100 / 100 / 100 (median 100) | 100 | 100 | 100 | 1.1–1.5 s | 1.1–2.0 s | 0–20 ms | 0 | 1.1–4.3 s |
 | `a2b0287` (desktop) | 100 | 100 | 100 | 100 | 0.3 s | 0.3 s | 0 ms | 0 | 0.8 s |
 
 Best Practices was the last category under 100, and the cause was not the app shell: Chrome logs
@@ -158,7 +158,10 @@ every 4xx response as a console error, and `/api/state` answered 503 on every lo
 
 Verified after deploy: a first load issues exactly one `GET /api/state` and no write; a weak or
 stale `If-Match` answers 409 instead of 503; a write with the real ETag succeeds and leaves the
-workspace unchanged.
+workspace unchanged. A reload keeps the stored workspace, which the browser acceptance suite now
+covers end to end — it caught a temporal-dead-zone ordering bug in the first attempt of this change
+(`localHadStoredState` was declared after `loadState()` ran, so every load silently fell back to the
+seeded defaults) before that build was kept. A unit test now pins the declaration order.
 
 ## Theme contrast sweep
 
