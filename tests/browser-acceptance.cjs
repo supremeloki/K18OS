@@ -45,6 +45,28 @@ async function checkNoHorizontalOverflow(page, label) {
   assert.ok(dimensions.document <= dimensions.viewport + 1, label + ' horizontal overflow: ' + JSON.stringify(dimensions));
 }
 
+const AXE_PATH = path.join(__dirname, '..', 'node_modules', 'axe-core', 'axe.min.js');
+
+async function auditAccessibility(page, view) {
+  if (!fs.existsSync(AXE_PATH)) {
+    throw new Error('axe-core is missing; run npm ci before the browser acceptance suite');
+  }
+  await page.evaluate(target => window.K18OS.navigate(target), view);
+  // Let theme/background transitions settle so contrast is measured on final colors.
+  await page.waitForTimeout(400);
+  await page.addScriptTag({ path: AXE_PATH });
+  const violations = await page.evaluate(async () => {
+    const report = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } });
+    return report.violations.map(violation => ({
+      id: violation.id,
+      impact: violation.impact,
+      help: violation.help,
+      nodes: violation.nodes.slice(0, 3).map(node => ({ target: node.target.join(' '), summary: node.failureSummary }))
+    }));
+  });
+  assert.deepEqual(violations, [], 'WCAG A/AA violations on ' + view + ': ' + JSON.stringify(violations, null, 2));
+}
+
 (async () => {
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
   const browser = await chromium.launch({ headless: true, ...(process.env.K18OS_BROWSER_CHANNEL ? { channel: process.env.K18OS_BROWSER_CHANNEL } : {}) });
@@ -511,11 +533,15 @@ async function checkNoHorizontalOverflow(page, label) {
     await mobile.screenshot({ path: path.join(OUTPUT_DIR, 'mobile-390x844.png'), fullPage: true });
     await mobileContext.close();
 
+    for (const view of ['home', 'execution', 'calendar', 'hub', 'settings', 'domains', 'projects']) {
+      await auditAccessibility(desktop, view);
+    }
+
     assert.deepEqual(runtimeErrors, [], 'no uncaught browser runtime errors');
     console.log(JSON.stringify({
       result: 'PASS',
       viewports: ['1440x960 desktop', '390x844 mobile'],
-      checks: ['app boot/splash exit', 'five-item navigation', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', 'safe-area layout baseline', 'no horizontal overflow', 'no uncaught runtime errors'],
+      checks: ['app boot/splash exit', 'five-item navigation', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', 'safe-area layout baseline', 'no horizontal overflow', 'zero WCAG 2.1 A/AA violations on every view', 'no uncaught runtime errors'],
       mobileMetrics,
       screenshots: ['artifacts/browser/desktop-1440x960.png', 'artifacts/browser/mobile-390x844.png']
     }, null, 2));
