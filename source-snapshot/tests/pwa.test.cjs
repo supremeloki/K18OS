@@ -137,7 +137,7 @@ test('the remaining app sections share solid surfaces, a consistent palette and 
   assert.ok(designSystem.includes('font-size:17px'));
 });
 
-test('initial splash uses the ThinkingOrbs Composing canvas and stays visible for at least ten seconds', () => {
+test('initial splash uses the ThinkingOrbs Composing canvas and clears as soon as boot is ready', () => {
   assert.match(html, /id="appSplash"/);
   assert.match(html, /id="thinkingOrb"/);
   assert.match(html, /PERSONAL OPERATING SYSTEM/);
@@ -153,12 +153,19 @@ test('initial splash uses the ThinkingOrbs Composing canvas and stays visible fo
   assert.ok(buildScript.includes("test -s public/index.html"));
   assert.ok(buildScript.includes("test -s public/orb-loader.js"));
   assert.ok(buildScript.includes("grep -q 'id=") && buildScript.includes("thinkingOrb"), 'production build must assert the orb canvas is shipped');
-  assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 900' public/orb-loader.js"));
+  assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 250' public/orb-loader.js"));
 
   assert.match(sw, /k18os-v6-1-0-release-\d+/, 'shell cache must be versioned so updates purge stale assets');
-  assert.match(orbLoader, /MIN_VISIBLE_MS = 900/);
+  assert.match(orbLoader, /MIN_VISIBLE_MS = 250/);
   assert.match(orbLoader, /BOOT_TIMEOUT_MS = 8000/);
   assert.match(orbLoader, /splashRecovery/);
+  // The orb animation used to build a fresh object and a fresh `rgb(...)` string
+  // for every dot on every frame, at 60 fps, on the same thread that is still
+  // parsing the app. The canvas now reuses one pool and one grey ramp at 30 fps.
+  assert.match(orbLoader, /const GRAY = new Array\(256\)/, 'the dot ramp must be precomputed once');
+  assert.match(orbLoader, /fillStyle=GRAY\[channel\]/, 'drawing must not format a color string per dot');
+  assert.match(orbLoader, /const FRAME_MS = 1000 \/ 30/, 'the splash canvas must run at half rate');
+  assert.equal((orbLoader.match(/rgb\(\$\{channel\}/g) || []).length, 1, 'the grey ramp must be the only place a dot color is formatted');
   assert.match(html, /class="splash-card"/);
   assert.match(html, /rel="preload" href="fonts\/vazirmatn-arabic\.woff2"/, 'the splash and shell share the self-hosted typefaces');
   assert.match(read('styles.css'), /\.splash-card/);
@@ -974,3 +981,29 @@ test('the production build collapses the deferred modules into one ordered kerne
   }
 });
 
+
+test('the boot path renders once and leaves the heavy charts and the cloud read off the first paint', () => {
+  // boot used to call render() and then navigate('home'), which renders again:
+  // every dashboard chart was built twice on a cold load.
+  assert.match(app, /bind\(\);\s*\n[\s\S]{0,400}?navigate\('home'\);/, 'boot must reach the first view through navigate()');
+  assert.ok(!/bind\(\);\s*\n\s*render\(\);/.test(app), 'boot must not render the first view twice');
+
+  // The three home SVGs are scheduled, never built inline in renderHome.
+  assert.ok(app.includes('scheduleHomeVisualizations(today);'), 'renderHome must schedule the charts');
+  const renderHomeBody = app.slice(app.indexOf('function renderHome()'), app.indexOf('function renderHomePeriod'));
+  assert.ok(!renderHomeBody.includes('renderHomeVisualizations('), 'renderHome must not build the charts synchronously');
+  assert.match(app, /requestIdleCallback\(run, \{ timeout: 800 \}\)/);
+
+  // Reading the cloud copy cannot change the first screen, so it waits for idle.
+  assert.match(app, /requestIdleCallback\(syncCloudState, \{ timeout: 3000 \}\)/);
+
+  // Glass panels sit on an opaque fill: the blur sampled a flat colour and cost a
+  // full readback per element. The sticky top bar keeps its blur, where content
+  // really does scroll underneath.
+  const styles = read('styles.css');
+  const panelRule = styles.match(/\.panel,\.stat,[^{]*\{([^}]*)\}/);
+  assert.ok(panelRule, 'the glass panel rule must exist');
+  assert.ok(!/backdrop-filter/.test(panelRule[1]), 'cards must not pay for a backdrop blur over an opaque background');
+  const topbarRule = styles.match(/\n\.topbar\{([^}]*)\}/);
+  assert.ok(topbarRule && /backdrop-filter:blur/.test(topbarRule[1]), 'the top bar keeps its blur over scrolling content');
+});

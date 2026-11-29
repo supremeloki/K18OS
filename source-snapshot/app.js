@@ -702,7 +702,27 @@
     $('#upcomingAnalytics').innerHTML=upcoming.length?upcoming.map(item=>`<button type="button" class="upcoming-row" data-home-drill="${item.source==='task'?'task':'event'}" data-value="${escapeHTML(item.id)}"><span class="upcoming-date">${escapeHTML(jalaliDate(Core.fromISO(item.date)||new Date()))}</span><span class="upcoming-title">${escapeHTML(item.title)}</span><small>${escapeHTML(item.kind)}</small></button>`).join(''):empty('تعهد زمان‌دار ثبت نشده','موعدها پس از ثبت کار یا رویداد نمایش داده می‌شوند.');
     const configured = metrics.configuredDomains;
     $('#domainAnalytics').innerHTML=configured.length?configured.slice(0,6).map(domain=>`<button type="button" class="domain-priority-row" data-home-drill="domain" data-value="${escapeHTML(domain.id)}"><span>${escapeHTML(domain.name)}</span><i class="priority-dot ${domain.priority==='بالا'?'high':domain.priority==='متوسط'?'medium':'low'}"></i><small>${escapeHTML(domain.priority||domain.status||'بدون اولویت')}</small></button>`).join(''):empty('حوزه‌ای پیکربندی نشده','حوزه‌ها فقط بعد از ثبت خودت وارد تحلیل می‌شوند.');
-    renderHomeVisualizations(today);
+    scheduleHomeVisualizations(today);
+  }
+
+  // The Sankey, the heatmap and the matrix are the most expensive part of the
+  // home render, and the first screen does not wait for them: the hero text, the
+  // counters and the task list are already final when this is called. Building
+  // them synchronously delayed the splash reveal (and therefore LCP) by the whole
+  // cost of three SVG builds on every boot. They now run in the first idle slot,
+  // and their containers reserve their height in CSS, so nothing shifts.
+  let homeVisualsPending = false;
+  let homeVisualsDate = '';
+  function scheduleHomeVisualizations(today) {
+    homeVisualsDate = today;
+    if (homeVisualsPending) return;
+    homeVisualsPending = true;
+    const run = () => {
+      homeVisualsPending = false;
+      if (activeView === 'home') renderHomeVisualizations(homeVisualsDate);
+    };
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(run, { timeout: 800 });
+    else window.setTimeout(run, 80);
   }
 
   function openHomeDrill(type,value) {
@@ -2759,7 +2779,9 @@
   }
 
   bind();
-  render();
+  // render() used to run here and navigate('home') rendered the same view a
+  // second time: every dashboard chart, the heatmap and the Sankey were built
+  // twice on every cold boot. navigate() already sets the view and renders.
   navigate('home');
   // Offline support is started after the first paint is done. Registering the
   // worker inside boot made it download the whole precache list (fonts, icons,
@@ -2805,7 +2827,11 @@
   };
   if (typeof requestIdleCallback === 'function') requestIdleCallback(startOfflineSupport, { timeout: 2500 });
   else setTimeout(startOfflineSupport, 1200);
-  syncCloudState();
+  // Reading the cloud copy is a network round trip plus a merge of both states;
+  // none of it can change what the first screen shows, so it waits for an idle
+  // slot instead of competing with the boot scripts and the first paint.
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(syncCloudState, { timeout: 3000 });
+  else setTimeout(syncCloudState, 1200);
   window.addEventListener('k18os:localdatachange', () => { if (cloudReady) queueCloudSync(); });
   window.addEventListener('online', syncCloudState);
   window.addEventListener('focus', syncCloudState);

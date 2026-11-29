@@ -349,18 +349,24 @@ body{font-family:"Vazirmatn",Tahoma,Arial,sans-serif;letter-spacing:0}
 /* K18OS V4.6 — restrained glass controls, module hierarchy and data-first analytics */
 :root{--glass-border:color-mix(in srgb,var(--text) 14%,transparent);--glass-shine:color-mix(in srgb,var(--text) 8%,transparent)}
 .btn,.icon-btn,.filter,.hub-card,.nav-btn,.area-select{-webkit-tap-highlight-color:transparent;transition:background .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease,color .18s ease}
-.btn{border:1px solid var(--glass-border);border-radius:12px;background:linear-gradient(145deg,color-mix(in srgb,var(--surface2) 78%,transparent),color-mix(in srgb,var(--surface) 92%,transparent));color:var(--text);box-shadow:inset 0 1px 0 var(--glass-shine),0 5px 16px #00000018;backdrop-filter:blur(12px) saturate(135%);-webkit-backdrop-filter:blur(12px) saturate(135%);font-weight:600}
+/* No backdrop-filter on controls, cards or panels: everything they sit on is an
+   opaque fill, so the blur sampled the colour underneath and changed nothing on
+   screen while costing a full-screen readback and blur pass per element. On a
+   throttled phone that was the largest single paint cost on the dashboard. The
+   top bar and the mobile nav keep theirs because content really does scroll
+   under them. */
+.btn{border:1px solid var(--glass-border);border-radius:12px;background:linear-gradient(145deg,color-mix(in srgb,var(--surface2) 78%,transparent),color-mix(in srgb,var(--surface) 92%,transparent));color:var(--text);box-shadow:inset 0 1px 0 var(--glass-shine),0 5px 16px #00000018;font-weight:600}
 .btn:hover{border-color:color-mix(in srgb,var(--accent) 42%,var(--line));background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 12%,var(--surface2)),var(--surface));transform:translateY(-1px);box-shadow:inset 0 1px 0 var(--glass-shine),0 8px 22px #00000022}
 .btn:active,.icon-btn:active,.filter:active,.hub-card:active{transform:scale(.98)}
 .btn.primary{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 54%,var(--glass-border));background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 23%,var(--surface)),color-mix(in srgb,var(--accent) 8%,var(--surface2)));box-shadow:inset 0 1px 0 #ffffff20,0 6px 20px var(--accent-glow)}
 .btn.primary:hover{color:var(--text);border-color:var(--accent);background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 30%,var(--surface)),color-mix(in srgb,var(--accent) 12%,var(--surface2)))}
 .btn.danger{color:var(--red);border-color:color-mix(in srgb,var(--red) 32%,var(--line))}
 .btn.ghost{background:color-mix(in srgb,var(--surface) 48%,transparent)}
-.icon-btn{border:1px solid var(--glass-border);background:linear-gradient(145deg,color-mix(in srgb,var(--surface2) 82%,transparent),color-mix(in srgb,var(--surface) 94%,transparent));box-shadow:inset 0 1px 0 var(--glass-shine),0 4px 14px #00000018;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.icon-btn{border:1px solid var(--glass-border);background:linear-gradient(145deg,color-mix(in srgb,var(--surface2) 82%,transparent),color-mix(in srgb,var(--surface) 94%,transparent));box-shadow:inset 0 1px 0 var(--glass-shine),0 4px 14px #00000018}
 .icon-btn:hover{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 44%,var(--line));box-shadow:0 6px 18px var(--accent-glow)}
-.filter{border:1px solid var(--glass-border);border-radius:10px;background:color-mix(in srgb,var(--surface2) 70%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.filter{border:1px solid var(--glass-border);border-radius:10px;background:color-mix(in srgb,var(--surface2) 70%,transparent)}
 .filter.active{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 48%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 16%,var(--surface)),color-mix(in srgb,var(--accent) 7%,var(--surface2)));box-shadow:inset 0 1px 0 #ffffff16,0 4px 14px var(--accent-glow)}
-.panel,.stat,.setting-card,.review-box,.area-detail,.project-card,.calendar,.calendar-side{background:linear-gradient(145deg,color-mix(in srgb,var(--surface) 94%,transparent),color-mix(in srgb,var(--surface2) 82%,transparent));border-color:var(--glass-border);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--text) 4%,transparent),0 10px 28px #00000012;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+.panel,.stat,.setting-card,.review-box,.area-detail,.project-card,.calendar,.calendar-side{background:linear-gradient(145deg,color-mix(in srgb,var(--surface) 94%,transparent),color-mix(in srgb,var(--surface2) 82%,transparent));border-color:var(--glass-border);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--text) 4%,transparent),0 10px 28px #00000012}
 .heading-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 
 /* Central Hub: clear sections, one route per module, live counters and no icon clutter. */

@@ -75,7 +75,7 @@ test ! -e public/data-layer.js
 test ! -e public/time-engine.js
 test ! -e public/life-domain-engine.js
 grep -q "\./kernel\.js" public/sw.js
-grep -q 'MIN_VISIBLE_MS = 900' public/orb-loader.js
+grep -q 'MIN_VISIBLE_MS = 250' public/orb-loader.js
 test -s public/fonts/vazirmatn-arabic.woff2
 test -s public/fonts/sora-latin.woff2
 grep -q "url(fonts/vazirmatn-arabic.woff2)" public/styles.css
