@@ -21,6 +21,7 @@
 | Keyboard access | Skip link is the first Tab stop; `<main tabindex="-1">` receives focus | `index.html`, `design-system.css` |
 | Layout stability | CLS 0.2789 → 0.0002 on a throttled mobile profile | `source-snapshot/orb-loader.js`, `styles.css` |
 | Third-party requests | 0 — fonts are self-hosted and precached by the service worker | `source-snapshot/fonts/`, `sw.js` |
+| Stored XSS | 0 executions: payload stays inert in 7 views, the edit dialog and search | `auditStoredXss` in `tests/browser-acceptance.cjs` |
 
 ## Changes made in the accessibility batch
 
@@ -65,6 +66,28 @@ The LCP number moved up because the largest paint is now the revealed app instea
 it is bounded by the 900 ms minimum splash plus app boot. Shrinking it further requires
 code-splitting `app.js` (185 KB), which is the largest single remaining cost.
 
+## XSS / innerHTML audit
+
+The app builds its views with template strings and `innerHTML`, so it was audited from two sides.
+
+**Static.** `source-snapshot/tests/pwa.test.cjs` walks every template literal that is assigned to
+`innerHTML` or passed to `insertAdjacentHTML`, including templates nested inside `.map()` callbacks.
+Any interpolation that references a user-owned field (`title`, `name`, `desc`, `notes`, `summary`,
+`url`, tags, …) must also call `escapeHTML`, `externalAnchor` or another escaping helper. The audit
+fails if it finds fewer than 20 sinks, so a broken scanner cannot pass vacuously.
+
+**Runtime.** `auditStoredXss` in the browser suite writes a real payload
+(`<img src=x onerror=…>K18XSS`) into the free-text fields of tasks, projects, domains, domain
+entries, reviews, teams and notes, validates the poisoned workspace with the app's own
+`validateWorkspace`, reloads, and then walks every view. It fails if the payload ever becomes an
+element, survives as an inline `onerror`/`onload` attribute, sets the probe flag, or if the records
+are silently dropped (so the probe cannot pass by doing nothing). The same check runs for the edit
+dialog, which writes stored text back into `value=""`, and for the search box, which echoes raw
+query text.
+
+Result: 0 executions. The only non-helper interpolation is `externalAnchor(domain.url…)`, which
+funnels the URL through `safeExternalHref` (http/https only) and then escapes it.
+
 ## Still open
 
 - **CI execution is blocked by the GitHub Actions minute quota**, not by the code. The `supremeloki` account used 2,092 Linux minutes in November 2026 against a 2,000-minute free allowance; `supremeloki/K18OS` is private. Jobs fail before a runner is allocated. The quota resets on 2026-12-01 UTC. Options: wait for the reset, make the repository public, or raise the Actions spending limit.
@@ -72,7 +95,8 @@ code-splitting `app.js` (185 KB), which is the largest single remaining cost.
 - **Lighthouse scoring and real-user Web Vitals** are still missing; the lab baseline above covers
   CLS, FCP, LCP, long tasks, heap, request count and transfer size, but no Lighthouse audit or CrUX
   field data was collected.
-- **Complete `innerHTML`/taint audit** is still pending; current evidence covers known sinks, URL validation and escaping tests, not a full data-flow proof.
+- **Complete `innerHTML`/taint data-flow proof** is still missing; the current evidence is a sink
+  audit plus a runtime probe, not a formal taint analysis of every code path.
 - Browser acceptance was run locally with Microsoft Edge because the Playwright Chromium CDN download is blocked on this network.
 
 ## Reproduce locally
