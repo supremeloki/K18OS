@@ -799,3 +799,48 @@ test('keyboard users can skip the sidebar and the CI job is bounded and cached',
   assert.doesNotMatch(workflow, /npm install --prefix \/tmp\/k18os-browser[^\n]*\n[^\n]*install --with-deps/, 'system deps must be installed separately from the cached browsers');
 });
 
+test('the production build minifies shipped JavaScript and CSS without rewriting source semantics', () => {
+  const vm = require('node:vm');
+  const { minifyJS, minifyCSS } = require('../../tools/minify.cjs');
+
+  const minifyStep = buildScript.indexOf('node tools/minify.cjs public');
+  assert.ok(minifyStep >= 0, 'the build must run the dependency-free minifier over public/');
+  assert.ok(minifyStep < buildScript.indexOf('test -s public/index.html'),
+    'minification must finish before the artifact assertions run');
+  assert.match(buildScript, /node --check public\/app\.js/, 'the shipped bundle must be syntax-checked after minification');
+
+  const js = [
+    '// a comment that must not survive',
+    "const label = 'two  spaces';",
+    'const pattern = /a b+c/gi;',
+    'const template = `x  y ${label}`;',
+    'function add(a, b) {',
+    '  return a + b;',
+    '}',
+    'console.log(add(2, 3), label, pattern.source, template);'
+  ].join('\n');
+  const jsOut = minifyJS(js);
+  assert.ok(jsOut.length < js.length, 'minified JavaScript must be smaller than its source');
+  assert.ok(!jsOut.includes('must not survive'), 'comments must be dropped');
+  assert.ok(jsOut.includes("'two  spaces'"), 'string bodies must survive byte for byte');
+  assert.match(jsOut, /\/a b\+c\/gi/, 'regex literals must survive byte for byte');
+  assert.ok(jsOut.includes('`x  y ${label}`'), 'template literal bodies must survive byte for byte');
+  assert.doesNotThrow(() => new vm.Script(jsOut), 'minified JavaScript must still parse');
+  const evaluate = code => vm.runInNewContext(code + '\nJSON.stringify([add(2,3), label, pattern.source, template]);');
+  assert.equal(evaluate(jsOut), evaluate(js), 'minified JavaScript must behave like its source');
+
+  const css = '.card { color : red ; margin: 0  10px ; }\n/* removable */\n@media (max-width: 600px) { .card { display : none ; } }';
+  const cssOut = minifyCSS(css);
+  assert.ok(cssOut.length < css.length, 'minified CSS must be smaller than its source');
+  assert.ok(!cssOut.includes('/*'), 'CSS comments must be dropped');
+  assert.ok(cssOut.includes('.card{'), 'selectors lose the whitespace before a block');
+  assert.ok(cssOut.includes('margin:0 10px'), 'whitespace that carries meaning inside a value must stay');
+  assert.ok(cssOut.includes('@media (max-width:600px)'), 'media queries stay readable and valid');
+  assert.ok(minifyCSS('.a{width:calc(100% - 2px);background:url(fonts/x.woff2)}')
+    .includes('calc(100% - 2px)'), 'calc() arithmetic keeps its required spaces');
+  assert.ok(minifyCSS('a{background:url(fonts/x.woff2)}')
+    .includes('url(fonts/x.woff2)'), 'url() values are copied verbatim');
+  assert.ok(minifyCSS('.a :hover{color:red}').startsWith('.a :hover'),
+    'a descendant selector must not collapse into a pseudo-class');
+});
+

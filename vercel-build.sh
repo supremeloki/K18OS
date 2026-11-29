@@ -40,6 +40,13 @@ cp source-snapshot/index.html \
 mkdir -p public/fonts
 cp source-snapshot/fonts/*.woff2 source-snapshot/fonts/OFL-*.txt public/fonts/
 
+# Shrink the bytes the browser downloads. Only the artifact is minified: the
+# canonical sources stay readable for review and for the test suite, and the
+# output keeps its original filenames because sw.js precaches the shell by name.
+node tools/minify.cjs public
+node --check public/app.js
+node --check public/sw.js
+
 # Verify the exact production artifact, not only the canonical source tree.
 test -s public/index.html
 test -s public/design-system.css
