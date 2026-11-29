@@ -9,7 +9,7 @@
 
 | Area | Result | Evidence |
 |---|---|---|
-| Unit/static suite | 167/167 pass | `npm test` via `vercel-build.sh` |
+| Unit/static suite | 171/171 pass | `npm test` via `vercel-build.sh` |
 | Dependency audit | 0 vulnerabilities | `npm audit --omit=dev` in the build gate |
 | Browser acceptance | PASS, desktop 1440×960 + mobile 390×844 | `tests/browser-acceptance.cjs` |
 | WCAG 2.1 A/AA | 0 violations on 7 views | axe-core 4.14.1 run on `home`, `execution`, `calendar`, `hub`, `settings`, `domains`, `projects` |
@@ -63,6 +63,18 @@ Two changes drove this:
    are precached by the service worker (they previously fell back to Tahoma offline) and are
    allowed by a tightened CSP (`font-src 'self'`).
 
+### Lighthouse 12 (mobile, simulated throttling)
+
+| Server | Performance | Accessibility | Best practices | SEO | LCP | TBT | CLS |
+|---|---|---|---|---|---|---|---|
+| `python -m http.server` (no compression) | 75 | 100 | 93 | 100 | 4.9 s | 540 ms | 0 |
+| brotli, Vercel-like headers | 64 | 100 | 93 | 100 | 5.0 s | 540 ms | 0 |
+
+Accessibility, best practices and SEO are at their ceiling. Performance is held back by main-thread
+work, not transfer: the LCP element is static text that only paints after every `defer` script has
+executed, and the splash canvas accounts for roughly 350 ms of it. The remaining lever is reducing
+boot-time JavaScript execution (and the DOM size, 1,437 nodes), not adding caching headers.
+
 The LCP number moved up because the largest paint is now the revealed app instead of splash text;
 it is bounded by the 900 ms minimum splash plus app boot. Shrinking it further requires
 code-splitting `app.js` (185 KB), which is the largest single remaining cost.
@@ -113,13 +125,41 @@ query text.
 Result: 0 executions. The only non-helper interpolation is `externalAnchor(domain.url…)`, which
 funnels the URL through `safeExternalHref` (http/https only) and then escapes it.
 
+## Entity dialog input system
+
+The task/project/event/time-block/domain/note dialog was the weakest screen in the app: fifteen fields
+in one flat grid, native `<select>` popups drawn by the operating system (unthemeable, LTR chevrons in an
+RTL form), unrelated fields paired side by side, and a submit button that fell below the fold on a phone.
+
+- **One option picker.** Every option field is a select-only combobox: a trigger button
+  (`role="combobox"`, `aria-haspopup="listbox"`, `aria-expanded`) plus a `role="listbox"` of
+  `role="option"` rows and a named hidden input. `new FormData(form)` therefore keeps working unchanged,
+  while the list itself is themed, RTL-aware, arrow/Home/End/Enter/Space/Escape operable, and returns focus
+  to its trigger on close. The list is a manual popover, so it lives in the browser's top layer: the
+  dialog's scroll container, the sticky footer and the backdrop blur can no longer clip or paint over it.
+- **Grouped layout with sticky chrome.** Fields are grouped into sections (`ماهیت کار`, `جایگاه و ارتباط`,
+  `زمان و تکرار`, `پیوند`, …) inside a scrollable body, with a sticky header (title, help text, icon close)
+  and a sticky footer (ذخیره / انصراف) that is always reachable.
+- **Dependent fields that behave.** The life area filters the project list without dropping a still-valid
+  project; a project loads only its own phases and disables the phase field when it has none; a finished
+  task locks the lane; a non-recurring item disables the repeat end date; every dependency has an inline
+  hint explaining why a field is empty or disabled.
+- **Escape has one meaning at a time.** Escape closes an open option list and keeps the dialog (and the
+  user's unsaved work) open; a second Escape closes the dialog and restores focus to the opener.
+- **Mobile fit.** The dialog is capped at the padded backdrop area (`100dvh - 96px - safe-area`), so its
+  header and footer stay on screen at 390x844 instead of overflowing the top edge.
+
+Evidence: 11 native `selectOption` calls in `tests/browser-acceptance.cjs` were replaced with a
+`chooseOption()` helper that drives the real UI and asserts the hidden input that will be submitted;
+two unit tests now forbid a regression to native selects and pin the dependency rules.
+
 ## Still open
 
 - **CI execution is blocked by the GitHub Actions minute quota**, not by the code. The `supremeloki` account used 2,092 Linux minutes in November 2026 against a 2,000-minute free allowance; `supremeloki/K18OS` is private. Jobs fail before a runner is allocated. The quota resets on 2026-12-01 UTC. Options: wait for the reset, make the repository public, or raise the Actions spending limit.
 - **Physical Android PWA validation** (install, home-screen launch, airplane mode, reconnect, update UX) has not been performed.
-- **Lighthouse scoring and real-user Web Vitals** are still missing; the lab baseline above covers
-  CLS, FCP, LCP, long tasks, heap, request count and transfer size, but no Lighthouse audit or CrUX
-  field data was collected.
+- **Lighthouse scoring and real-user Web Vitals.** Lighthouse 12 has now been run locally (numbers in
+  the performance section), but no CrUX field data exists and the run is not reproducible in CI until
+  the Actions quota returns.
 - **Complete `innerHTML`/taint data-flow proof** is still missing; the current evidence is a sink
   audit plus a runtime probe, not a formal taint analysis of every code path.
 - Browser acceptance was run locally with Microsoft Edge because the Playwright Chromium CDN download is blocked on this network.
