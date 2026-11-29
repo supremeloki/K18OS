@@ -141,9 +141,10 @@
     }
   }
 
+  // Must be in scope before loadState() runs: loadState() marks it during boot.
+  let localHadStoredState = false;
   let state = loadState();
   let localRevision = 0, cloudEtag = null, cloudReady = false, cloudSyncTimer = null, cloudSyncBusy = false;
-  let localHadStoredState = false;
   let activeView = 'home';
   let taskFilter = 'all';
   let taskStatusFilter = 'all';

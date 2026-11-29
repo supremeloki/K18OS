@@ -107,6 +107,9 @@ async function auditKeyboardFlow(page) {
   const taskId = await trigger.getAttribute('data-edit-task');
   await page.keyboard.press('Enter');
   await page.locator('#modal').waitFor({ state: 'visible' });
+  // Opening defers default focus by ~40ms so a fast typist keeps their caret; assert the
+  // end state, not the instant the class flips, or a loaded machine fails on that timer.
+  await page.waitForFunction(() => document.querySelector('#modal')?.contains(document.activeElement), null, { timeout: 5000 });
   const focusInside = await page.evaluate(() => document.querySelector('#modal').contains(document.activeElement));
   assert.ok(focusInside, 'opening the dialog from the keyboard must move focus inside it');
   await page.keyboard.press('Escape');
