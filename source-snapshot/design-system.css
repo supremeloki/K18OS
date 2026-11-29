@@ -539,5 +539,56 @@ input[type="checkbox"]:focus-visible,input[type="radio"]:focus-visible{outline:2
 .countdown-value.is-unset{font-size:20px;letter-spacing:0;color:var(--muted)}
 .notification-timing-grid .weekly-review-setting{display:grid;gap:7px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--surface2);font-size:11px;color:var(--text)}
 .notification-timing-grid .weekly-review-setting select{min-height:38px;width:100%}
-.field-hint{display:block;margin-top:5px;color:var(--muted);font-size:10px;min-height:15px}
+.field-hint{display:block;margin-top:5px;color:var(--muted);font-size:11px;line-height:1.7;min-height:16px}
 .exam-countdown .btn{margin-top:10px}
+
+/* --- Entity dialog: sticky chrome, grouped sections and theme-aware option pickers --- */
+.modal{width:min(680px,100%);max-height:min(92dvh,860px);padding:0;display:flex;flex-direction:column;overflow:hidden}
+.modal-head{margin:0;padding:18px 22px 14px;border-bottom:1px solid var(--line);align-items:flex-start;gap:14px}
+.modal-head h2{font-size:17px;line-height:1.5}
+.modal-head .modal-help{margin:4px 0 0;font-size:11px;line-height:1.7}
+#closeModal{flex:none;min-inline-size:auto}
+#entityForm{display:flex;flex-direction:column;flex:1;min-height:0}
+#formFields.form-grid{display:block;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 22px 4px;gap:0}
+.modal-actions{position:sticky;bottom:0;z-index:2;margin:0;padding:14px 22px;border-top:1px solid var(--line);background:var(--surface);justify-content:flex-start}
+.form-section{margin:0;padding:0 0 18px;min-inline-size:0}
+.form-section+.form-section{border-top:1px solid var(--line);padding-top:18px;margin-top:4px}
+.form-section-title{margin:0 0 12px;font-size:12px;font-weight:700;letter-spacing:.2px;color:var(--text)}
+.form-section-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.form-section .field{min-inline-size:0}
+.form-danger-zone{display:flex;justify-content:flex-start;margin:2px 0 18px;padding-top:16px;border-top:1px solid var(--line)}
+.field-required{color:var(--red);font-weight:700}
+.field.is-disabled{opacity:.62}
+.field.is-invalid .select-trigger,.field.is-invalid input,.field.is-invalid textarea{border-color:var(--red)}
+.field input[type="date"],.field input[type="time"]{direction:ltr;text-align:start;font-variant-numeric:tabular-nums}
+.select-field .select-shell{position:relative;display:flex;flex-direction:column}
+.select-trigger{display:flex;align-items:center;justify-content:space-between;gap:10px;inline-size:100%;min-block-size:44px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);color:var(--text);font-size:14px;line-height:1.5;text-align:start;cursor:pointer;transition:border-color .18s ease,box-shadow .18s ease}
+.select-trigger:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.select-trigger[aria-expanded="true"]{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
+.select-trigger:disabled{cursor:not-allowed;color:var(--muted)}
+.select-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.select-chevron{inline-size:16px;block-size:16px;flex:none;color:var(--muted);transition:transform .18s ease}
+.select-trigger[aria-expanded="true"] .select-chevron{transform:rotate(180deg)}
+.select-menu{position:fixed;z-index:30;max-block-size:min(280px,50dvh);overflow-y:auto;overscroll-behavior:contain;margin:0;padding:6px;list-style:none;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 48px #00000066;display:grid;gap:2px}
+/* Popover in the top layer: neutralise the UA's inset/margin so the anchored
+   coordinates computed in JS are the only placement. */
+.select-menu[popover]{inset:auto;margin:0;border:1px solid var(--line);background:var(--surface);color:var(--text)}
+.select-menu[hidden]{display:none}
+.select-menu [role="option"]{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border-radius:8px;font-size:13px;line-height:1.6;color:var(--text);cursor:pointer}
+.select-menu [role="option"]:hover{background:var(--surface2)}
+.select-menu [role="option"][aria-selected="true"]{background:var(--accent-soft);font-weight:600}
+.select-menu [role="option"]:focus-visible{outline:2px solid var(--focus-ring);outline-offset:-2px}
+.select-check{inline-size:14px;block-size:14px;flex:none;color:var(--accent);opacity:0}
+.select-menu [aria-selected="true"] .select-check{opacity:1}
+@media(max-width:760px){
+  /* The dialog owns the whole padded backdrop area, so it must never be taller
+     than that area: centring a 94dvh panel inside 88px of padding clipped the
+     header off the top of the screen. */
+  .modal{max-height:calc(100dvh - 96px - env(safe-area-inset-bottom))}
+}
+@media(max-width:560px){
+  .modal{max-height:calc(100dvh - 96px - env(safe-area-inset-bottom))}
+  .modal-head,#formFields.form-grid,.modal-actions{padding-inline:16px}
+  .form-section-grid{grid-template-columns:1fr}
+  .select-menu{max-block-size:min(240px,45dvh)}
+}

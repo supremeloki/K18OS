@@ -30,6 +30,18 @@ async function waitForReady(page, diagnostics) {
   }
 }
 
+// The entity form uses a select-only combobox (button + listbox) instead of a native
+// <select>, so drive the real UI: open the picker, click the option, check what will submit.
+async function chooseOption(page, name, value) {
+  const trigger = page.locator('#formFields [data-select-trigger="' + name + '"]');
+  await trigger.scrollIntoViewIfNeeded();
+  await trigger.click();
+  const menu = page.locator('#formFields .select-menu:not([hidden])');
+  await menu.locator('[data-value="' + value + '"]').click();
+  const submitted = await page.locator('#formFields input[type="hidden"][name="' + name + '"]').inputValue();
+  assert.equal(submitted, value, 'option picker "' + name + '" must submit ' + value);
+}
+
 async function assertNavigationSynced(page, view) {
   const current = page.locator('[data-view][aria-current="page"]');
   assert.equal(await current.count(), 2, 'both navigation surfaces must expose one current destination');
@@ -105,6 +117,11 @@ async function auditKeyboardFlow(page) {
 
 async function auditThemeContrast(page) {
   const themes = ['turquoise', 'midnight', 'lime', 'crimson', 'light'];
+  // Colour transitions must not be mid-flight when axe samples a theme: on a
+  // throttled CI machine a 180ms fade can still be running after the settle
+  // delay and produce half-applied colours (the old palette's text on the new
+  // palette's background) that no user ever sees.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.evaluate(() => window.K18OS.navigate('home'));
   await page.evaluate(() => window.K18OS.navigate('settings'));
   for (const theme of themes) {
@@ -127,6 +144,7 @@ async function auditThemeContrast(page) {
   }
   await page.evaluate(() => { document.documentElement.dataset.theme = 'turquoise'; });
   await page.waitForTimeout(400);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
 }
 
 // A stored-XSS probe: the payload is inert when escaped and fires when it is not.
@@ -225,7 +243,7 @@ async function auditStoredXss(page) {
     await desktop.locator('#view-home [data-go="domains"]').click();
     await desktop.locator('#newDomain').click();
     await desktop.locator('#formFields [name="name"]').fill('حوزه E2E');
-    await desktop.locator('#formFields [name="category"]').selectOption('technology');
+    await chooseOption(desktop, 'category', 'technology');
     await desktop.locator('#formFields [name="status"]').fill('در حال اجرا');
     await desktop.locator('#entityForm button[type="submit"]').click();
     await desktop.locator('#modal').waitFor({ state: 'hidden' });
@@ -274,7 +292,7 @@ async function auditStoredXss(page) {
     await desktop.locator('#view-home [data-go="projects"]').click();
     await desktop.locator('#newProject').click();
     await desktop.locator('#formFields [name="name"]').fill('پروژه E2E');
-    await desktop.locator('#formFields [name="area"]').selectOption(domainId);
+    await chooseOption(desktop, 'area', domainId);
     await desktop.locator('#entityForm button[type="submit"]').click();
     await desktop.locator('#modal').waitFor({ state: 'hidden' });
     const projectId = await desktop.evaluate(() => window.K18OS.getState().projects.find(item => item.name === 'پروژه E2E')?.id);
@@ -285,13 +303,13 @@ async function auditStoredXss(page) {
       await desktop.locator('#newTask').click();
       const form = desktop.locator('#formFields');
       await form.locator('[name="title"]').fill(title);
-      await form.locator('[name="area"]').selectOption(options.area || domainId);
-      await form.locator('[name="projectId"]').selectOption(options.projectId || projectId);
-      await form.locator('[name="lane"]').selectOption(options.lane || 'now');
-      await form.locator('[name="status"]').selectOption(options.status || 'todo');
-      await form.locator('[name="priority"]').selectOption(options.priority || 'بالا');
+      await chooseOption(desktop, 'area', options.area || domainId);
+      await chooseOption(desktop, 'projectId', options.projectId || projectId);
+      await chooseOption(desktop, 'lane', options.lane || 'now');
+      await chooseOption(desktop, 'status', options.status || 'todo');
+      await chooseOption(desktop, 'priority', options.priority || 'بالا');
       if (options.due) await form.locator('[name="due"]').fill(options.due);
-      if (options.repeat) await form.locator('[name="repeat"]').selectOption(options.repeat);
+      if (options.repeat) await chooseOption(desktop, 'repeat', options.repeat);
       if (options.tags) await form.locator('[name="tags"]').fill(options.tags);
       if (options.description) await form.locator('[name="description"]').fill(options.description);
       await desktop.locator('#entityForm button[type="submit"]').click();
@@ -374,8 +392,8 @@ async function auditStoredXss(page) {
     await desktop.evaluate(() => window.K18OS.navigate('home'));
     await desktop.locator('#newTask').click();
     await desktop.locator('#formFields [name="title"]').fill('کار NOW چهارم E2E');
-    await desktop.locator('#formFields [name="lane"]').selectOption('now');
-    await desktop.locator('#formFields [name="status"]').selectOption('todo');
+    await chooseOption(desktop, 'lane', 'now');
+    await chooseOption(desktop, 'status', 'todo');
     await desktop.locator('#entityForm button[type="submit"]').click();
     await desktop.waitForFunction(() => document.querySelector('#toast').textContent.includes('ظرفیت NOW پر است'));
     const nowCount = await desktop.evaluate(() => window.K18OS.getState().tasks.filter(item=>!item.done&&item.lane==='now').length);
@@ -558,7 +576,7 @@ async function auditStoredXss(page) {
     await desktop.locator('#formFields [name="endDate"]').fill(timeBlockDate);
     await desktop.locator('#formFields [name="endTime"]').fill('10:30');
     await desktop.locator('#formFields [name="timeZone"]').fill('UTC');
-    await desktop.locator('#formFields [name="category"]').selectOption('study');
+    await chooseOption(desktop, 'category', 'study');
     await desktop.locator('#formFields [name="actualMinutes"]').fill('45');
     await desktop.locator('#formFields [name="notes"]').fill('Phase 8 browser acceptance');
     await desktop.locator('#entityForm button[type="submit"]').click();
@@ -636,7 +654,7 @@ async function auditStoredXss(page) {
     await mobile.evaluate(() => window.K18OS.navigate('domains'));
     await mobile.locator('#newDomain').click();
     await mobile.locator('#formFields [name="name"]').fill('حوزه موبایل E2E');
-    await mobile.locator('#formFields [name="category"]').selectOption('life');
+    await chooseOption(mobile, 'category', 'life');
     await mobile.locator('#formFields [name="status"]').fill('در حال اجرا');
     await mobile.locator('#entityForm button[type="submit"]').click();
     await mobile.locator('#modal').waitFor({ state: 'hidden' });
