@@ -52,7 +52,7 @@ compress, so transfer sizes below are uncompressed; Vercel serves brotli, which 
 | Requests / transfer | 17 / 452 KB (fonts invisible: no `Timing-Allow-Origin`) | 19 / 566 KB (fonts counted honestly) |
 | Third-party origins | 2 (`fonts.googleapis.com`, `fonts.gstatic.com`) | 0 |
 
-Two changes drove this:
+Four changes drove this:
 
 1. **The shell is not painted during boot.** `body.app-booting` keeps `.app` and the mobile nav
    `visibility:hidden` until the first render settles, then the splash reveals in one frame. All
@@ -62,6 +62,17 @@ Two changes drove this:
    with their OFL licenses, are declared in `styles.css` with the original `unicode-range` values,
    are precached by the service worker (they previously fell back to Tahoma offline) and are
    allowed by a tightened CSP (`font-src 'self'`).
+3. **The artifact is minified, the sources are not.** `tools/minify.cjs` (no dependencies) runs over
+   `public/` at the end of the build and keeps the filenames, so `sw.js` precaching is untouched.
+   Raw shipped JavaScript/CSS drops from 483 KB to 434 KB (−10%); `app.js` alone loses 27 KB.
+   A unit test pins the minifier's contract: string, template and regex bodies survive byte for byte,
+   `calc()`/descendant-selector spacing survives, and the output still parses and behaves the same.
+4. **The wordmark font is preloaded.** The splash wordmark is set in Sora, and the browser only
+   discovered that font after parsing the stylesheet. Preloading `fonts/sora-latin.woff2` alongside
+   Vazirmatn arabic moves the first paint forward by roughly 800 ms on a slow link.
+
+Re-measured under the same profile after those two changes (same machine, cold cache):
+FCP 4132 → 3340 ms, DOMContentLoaded 6151 → 4821 ms, LCP 7464 → 5940 ms, CLS still 0.
 
 ### Lighthouse 12 (mobile, simulated throttling)
 

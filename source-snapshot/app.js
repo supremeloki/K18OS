@@ -2761,6 +2761,12 @@
   bind();
   render();
   navigate('home');
+  // Offline support is started after the first paint is done. Registering the
+  // worker inside boot made it download the whole precache list (fonts, icons,
+  // every script) while the boot scripts were still arriving and the shell was
+  // still painting, on the slowest link the app supports. The cache is not an
+  // emergency service, so it can wait for an idle slot.
+  const startOfflineSupport = () => {
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     const updateNotice = document.createElement('button');
     updateNotice.type = 'button';
@@ -2796,6 +2802,9 @@
       window.addEventListener('focus', () => registration.update().catch(() => {}));
     }).catch(error => console.warn('K18OS offline cache unavailable:', error));
   }
+  };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(startOfflineSupport, { timeout: 2500 });
+  else setTimeout(startOfflineSupport, 1200);
   syncCloudState();
   window.addEventListener('k18os:localdatachange', () => { if (cloudReady) queueCloudSync(); });
   window.addEventListener('online', syncCloudState);
