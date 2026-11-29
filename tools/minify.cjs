@@ -495,4 +495,6 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { minifyJS, minifyCSS };
+// tokenizeJS is exported for tools/bundle.cjs, which shares this lexer to prove
+// that every concatenated module ends on a statement terminator.
+module.exports = { minifyJS, minifyCSS, tokenizeJS };
