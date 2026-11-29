@@ -18,7 +18,7 @@
   const LANES = 12, SEGS = 44, GHOSTS = 38, MID = (LANES - 1) / 2;
   const BASE_RADIUS = 1.1 * 0.85, DEPTH_RADIUS = 1.7 * 0.85;
   const REDUCED = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const MIN_VISIBLE_MS = 900;
+  const MIN_VISIBLE_MS = 250;
   const BOOT_TIMEOUT_MS = 8000;
   const splashStartedAt = performance.now();
   let raf = 0, startedAt = 0, finished = false, finishing = false, finishTimer = 0, bootTimer = 0;
@@ -32,12 +32,28 @@
     const y1 = y * ct - z * st, z2 = y * st + z * ct;
     return [SIZE / 2 + x, SIZE / 2 - y1, z2];
   };
+  // One grey ramp, built once. The old loop formatted a `rgb(...)` string for
+  // every dot on every frame: 566 throwaway strings at 60 fps, which is GC
+  // pressure on exactly the thread that is still parsing the app's scripts.
+  const GRAY = new Array(256);
+  for (let channel = 0; channel < 256; channel++) GRAY[channel] = `rgb(${channel} ${channel} ${channel})`;
+  // Dot objects are pooled for the same reason: mutate and sort in place instead
+  // of allocating a fresh object per dot per frame.
+  const DOTS = new Array(GHOSTS + LANES * SEGS);
+  for (let i = 0; i < DOTS.length; i++) DOTS[i] = { x: 0, y: 0, z: 0, r: 0, white: 0, a: 0, order: 0 };
+  const LIVE = [];
   function frame(t) {
-    const dots = [];
+    LIVE.length = 0;
+    let next = 0;
+    const put = (x, y, z, r, white, a, order) => {
+      const d = DOTS[next++];
+      d.x = x; d.y = y; d.z = z; d.r = r; d.white = white; d.a = a; d.order = order;
+      if (a >= 0.02) LIVE.push(d);
+    };
     for (let i = 0; i < GHOSTS; i++) {
       const d = fibonacci(i, GHOSTS), [x, y, z] = project(d[0] * R, d[1] * R, d[2] * R);
       const depth = (z / R + 1) / 2;
-      dots.push({x,y,z,r:.8,white:.78,a:.1+.22*depth,order:i});
+      put(x, y, z, 0.8, 0.78, 0.1 + 0.22 * depth, i);
     }
     const vy = Math.cos(BAND_TILT), vz = Math.sin(BAND_TILT);
     const ny = -Math.sin(BAND_TILT), nz = Math.cos(BAND_TILT);
@@ -51,24 +67,31 @@
         const length = Math.sqrt(x*x+y*y+z*z);
         const [px,py,pz] = project(x/length*R,y/length*R,z/length*R);
         const depth = (pz/R+1)/2;
-        dots.push({x:px,y:py,z:pz,r:Math.max(.3,(BASE_RADIUS+DEPTH_RADIUS*depth)*(1-.25*edge)),white:.52-.44*depth+.18*edge,a:.4+.6*depth,order:GHOSTS+w*SEGS+k});
+        put(px, py, pz, Math.max(.3,(BASE_RADIUS+DEPTH_RADIUS*depth)*(1-.25*edge)), .52-.44*depth+.18*edge, .4+.6*depth, GHOSTS+w*SEGS+k);
       }
     }
-    return dots.filter(d=>d.a>=.02).sort((a,b)=>a.z-b.z||a.order-b.order);
+    return LIVE.sort((a,b)=>a.z-b.z||a.order-b.order);
   }
   function draw(t) {
     ctx.clearRect(0,0,SIZE,SIZE);
     for (const d of frame(t)) {
       const channel = Math.round(Math.max(0,Math.min(1,1-d.white))*255);
-      ctx.globalAlpha=d.a; ctx.fillStyle=`rgb(${channel} ${channel} ${channel})`;
+      ctx.globalAlpha=d.a; ctx.fillStyle=GRAY[channel];
       ctx.beginPath(); ctx.arc(d.x,d.y,d.r,0,TAU); ctx.fill();
     }
     ctx.globalAlpha=1;
   }
+  // Half rate. The orb is a slow cloud of dots, so 30 fps is indistinguishable
+  // from 60 in motion, and it halves the canvas work the boot path competes with.
+  const FRAME_MS = 1000 / 30;
+  let lastDrawnAt = -FRAME_MS;
   function tick(now) {
     if (finished||document.hidden) return;
     if (!startedAt) startedAt=now;
-    draw((now-startedAt)/1000*2.34);
+    if (now - lastDrawnAt >= FRAME_MS) {
+      lastDrawnAt = now;
+      draw((now-startedAt)/1000*2.34);
+    }
     raf=window.requestAnimationFrame(tick);
   }
   function start() {
