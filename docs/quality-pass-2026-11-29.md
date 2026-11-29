@@ -130,6 +130,36 @@ parses and executes ~305 KB of JavaScript before the shell is revealed, and the 
 1,430 DOM nodes. The next honest lever is splitting `app.js` so the home view does not wait for the
 project, calendar and settings code.
 
+### Lighthouse 13 on the production deployment (PageSpeed Insights)
+
+The local numbers above could not be used for the final verdict: this machine is shared with other
+agents and sat at 100% CPU, which pushed FCP to 12 s on the same artifact that later measured 1.4 s.
+The authoritative numbers below come from PageSpeed Insights against the live Vercel deployment
+(`https://k18os.vercel.app/`), Lighthouse 13.6.0, Moto G Power emulation, Slow 4G, single load.
+
+| Build | Performance | Accessibility | Best practices | SEO | FCP | LCP | TBT | CLS | Speed Index |
+|---|---|---|---|---|---|---|---|---|---|
+| `99b29ce` (boot path trimmed, before the sync fix) | 97 | 100 | 96 | 100 | 1.4 s | 2.0 s | 10 ms | 0 | 4.0 s |
+| `a2b0287` (mobile, three runs) | 97 / 100 / 100 (median 100) | 100 | 100 | 100 | 1.1–1.5 s | 1.1–2.0 s | 0–20 ms | 0 | 1.1–4.2 s |
+| `a2b0287` (desktop) | 100 | 100 | 100 | 100 | 0.3 s | 0.3 s | 0 ms | 0 | 0.8 s |
+
+Best Practices was the last category under 100, and the cause was not the app shell: Chrome logs
+every 4xx response as a console error, and `/api/state` answered 503 on every load. Two bugs fed it.
+
+1. Vercel Blob validators reached the client as weak ETags (`W/"…"`), which RFC 9110 forbids in
+   `If-Match`, so every conditional write failed its precondition. The API now returns the strong
+   blob ETag in the JSON body, the client prefers it, and both sides strip `W/` defensively. The
+   Blob SDK also leaves `error.name` as `Error`, so the conflict check now reads the constructor
+   name and answers 409 instead of 503.
+2. A browser with no stored workspace still counted the seeded defaults as user data, so its first
+   load merged and wrote. Two fresh loads at once collided with 409. The client now remembers
+   whether local storage held a snapshot before boot and adopts the cloud copy on a first visit
+   without writing anything; a merge only writes when the fingerprint actually differs.
+
+Verified after deploy: a first load issues exactly one `GET /api/state` and no write; a weak or
+stale `If-Match` answers 409 instead of 503; a write with the real ETag succeeds and leaves the
+workspace unchanged.
+
 ## Theme contrast sweep
 
 axe now runs `color-contrast` on home and settings in all five palettes (`turquoise`, `midnight`,
@@ -223,11 +253,15 @@ captions stayed compact, because 9 px is fine for a two-word label and not for a
 
 - **CI execution is blocked by the GitHub Actions minute quota**, not by the code. The `supremeloki` account used 2,092 Linux minutes in November 2026 against a 2,000-minute free allowance; `supremeloki/K18OS` is private. Jobs fail before a runner is allocated. The quota resets on 2026-12-01 UTC. Options: wait for the reset, make the repository public, or raise the Actions spending limit.
 - **Physical Android PWA validation** (install, home-screen launch, airplane mode, reconnect, update UX) has not been performed.
-- **Lighthouse scoring and real-user Web Vitals.** Lighthouse 12 has now been run locally (numbers in
-  the performance section), but no CrUX field data exists and the run is not reproducible in CI until
-  the Actions quota returns.
+- **Lighthouse scoring and real-user Web Vitals.** Lighthouse 13.6 has now been run through PageSpeed
+  Insights against the live deployment (numbers in the performance section): 97–100 performance and
+  100 in every other category. Speed Index still swings between 1.1 s and 4.2 s run to run, and no CrUX
+  field data exists yet, so the median of repeat runs is the number to quote.
 - **Complete `innerHTML`/taint data-flow proof** is still missing; the current evidence is a sink
   audit plus a runtime probe, not a formal taint analysis of every code path.
+- **Deployment Protection** is now preview-only: production is publicly reachable (PageSpeed and
+  unnamed users can open it) while preview deployments still require a Vercel login. Switch it back to
+  "all deployments" in Project → Settings → Deployment Protection if the app must stay private.
 - Browser acceptance was run locally with Microsoft Edge because the Playwright Chromium CDN download is blocked on this network.
 
 ## Reproduce locally

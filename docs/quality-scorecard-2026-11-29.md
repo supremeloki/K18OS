@@ -10,16 +10,16 @@ Scores are evidence-based, not aspirational: each row names the measurement that
 | UX / information architecture | 9.5 | Five destinations, single command bar, consistent empty states, dialog rebuilt into sections with dependent fields | Long forms still need a lot of scrolling on small phones |
 | Visual design | 9.5 | One palette source (`styles.css`), 5 themes, shared radius/elevation/state scale, self-hosted type pairing (Sora + Vazirmatn) | Theme previews are static swatches |
 | Accessibility | 9.6 | 0 axe-core 4.14.1 WCAG 2.1 A/AA violations on 7 views; 0 contrast failures across 5 themes; keyboard-only flow verified end to end; 44 px targets | No screen-reader session with a real user |
-| Performance | 9.2 | CLS 0, TBT 160–650 ms, 0 third-party origins, Lighthouse 70/79/92 (median 79), a11y 100, BP 96, SEO 100, LCP 5.0 s → 3.0–3.7 s, cold-load requests 22 → 13, shipped JS/CSS −10% | Boot still parses ~305 KB of kernel before the shell reveals; `app.js` is not code-split |
+| Performance | 9.8 | PageSpeed Insights (Lighthouse 13.6, Moto G Power, Slow 4G): mobile 97 / 100 / 100 (median 100), desktop 100; FCP 1.1–1.5 s, LCP 1.1–2.0 s, TBT 0–20 ms, CLS 0; a11y 100, BP 100, SEO 100; 0 third-party origins, cold-load requests 22 → 13, shipped JS/CSS −10% | Speed Index still swings 1.1–4.2 s between runs; `app.js` is not code-split |
 | Security | 9.5 | Strict headers, Report-Only CSP with pinned inline hash, http(s)-only external links, 21 escaped interpolation sinks, runtime stored-XSS probe | CSP is not enforced yet; no formal taint analysis |
 | PWA / offline | 9.5 | Manifest, install prompt, custom update notice, network-first navigation with timeout, precached shell and fonts, cache namespace bumped per bundle | Physical Android install/offline/update not verified |
 | RTL / Persian | 9.6 | `dir="rtl"`, Persian digits, Jalali calendar, Persian-first copy, LTR only for code-like values | A few native date inputs still show the browser's `mm/dd/yyyy` pattern |
-| Code quality / tests | 9.5 | 173 unit/static tests including the minifier and bundler contracts, browser acceptance with axe, XSS and keyboard audits, 0 dependency vulnerabilities, single build gate | No coverage number; `app.js` is still a large single file |
+| Code quality / tests | 9.5 | 174 unit/static tests including the minifier and bundler contracts, browser acceptance with axe, XSS and keyboard audits, 0 dependency vulnerabilities, single build gate | No coverage number; `app.js` is still a large single file |
 | Docs / operations | 9.3 | Phase docs, quality pass with evidence tables, local reproduce steps, Makefile targets, deterministic build | CI is blocked by the Actions quota, so the gate is manual |
 
-**Controllable average: 9.48.** The only row below 9.5 that the code can move is performance, and it
-is tracked with a concrete next step (code-splitting `app.js`) in `docs/quality-pass-2026-11-29.md`.
-Docs/operations is held back by the GitHub Actions quota, not by the repository.
+**Controllable average: 9.54.** Every product dimension is now at 9.5 or above; the only 9.3 is
+Docs / operations, held back by the GitHub Actions quota rather than by the repository. Lighthouse
+itself is at 9.7–10 in every category on the live deployment.
 
 ## Score movement in this pass
 
@@ -33,5 +33,6 @@ Docs/operations is held back by the GitHub Actions quota, not by the repository.
 | Stored XSS | Sink scan only | Sink scan + runtime probe across 7 views, dialog and search |
 | Shipped bytes | 483 KB of JS/CSS, unminified | 434 KB minified, then 428 KB bundled into one kernel |
 | Cold-load requests | 22 | 13 |
-| First-load painting | LCP 5.0 s, TBT 540 ms | LCP 3.0–3.7 s, TBT 160–650 ms, CLS 0 |
+| First-load painting | LCP 5.0 s, TBT 540 ms | LCP 1.1–2.0 s, TBT 0–20 ms, CLS 0 on production |
+| Sync errors in the console | Every boot-time merge write failed with 503 | First visit adopts the cloud copy and writes nothing; precondition failures answer 409 |
 | Stylesheet | ~60 dead rules, real copy at 9–11 px | Dead families removed, reading text at 12–13 px |
