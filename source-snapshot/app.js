@@ -417,12 +417,27 @@
     if (response.status === 404) return { state: null, etag: null };
     if (!response.ok) throw new Error('Cloud read failed: HTTP ' + response.status);
     const payload = await response.json();
-    return { state: payload.state, etag: response.headers.get('ETag') || payload.etag || null };
+    return { state: payload.state, etag: strongEtag(payload.etag || response.headers.get('ETag')) };
+  }
+
+  function strongEtag(value) {
+    if (typeof value !== 'string') return null;
+    const trimmed = value.trim();
+    const strong = trimmed.startsWith('W/') ? trimmed.slice(2) : trimmed;
+    return strong || null;
+  }
+
+  // A merge that only bumps updatedAt must not turn every page load into a cloud write.
+  function snapshotFingerprint(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object') return '';
+    const { updatedAt, ...rest } = snapshot;
+    return JSON.stringify(rest);
   }
 
   async function writeCloudState(snapshot, etag, attempt = 0) {
     const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
-    if (etag) headers['If-Match'] = etag;
+    const validator = strongEtag(etag);
+    if (validator) headers['If-Match'] = validator;
     else headers['If-None-Match'] = '*';
     const response = await fetch('/api/state', {
       method: 'PUT', cache: 'no-store', credentials: 'same-origin',
@@ -441,7 +456,7 @@
     }
     if (!response.ok) throw new Error('Cloud write failed: HTTP ' + response.status);
     const result = await response.json();
-    cloudEtag = response.headers.get('ETag') || result.etag || cloudEtag;
+    cloudEtag = strongEtag(response.headers.get('ETag') || result.etag) || cloudEtag;
     return true;
   }
 
@@ -471,8 +486,12 @@
         const merged = Data.mergeWorkspaceStates(localSnapshot, remote.state);
         applyCloudState(merged);
         cloudReady = true;
-        await writeCloudState(cloudSnapshot(), cloudEtag);
-        setCloudStatus('همگام‌سازی فعال', 'اطلاعات دو دستگاه بدون حذف رکوردهای مستقل ادغام شد.');
+        if (snapshotFingerprint(cloudSnapshot()) !== snapshotFingerprint(remote.state)) {
+          await writeCloudState(cloudSnapshot(), cloudEtag);
+          setCloudStatus('همگام‌سازی فعال', 'اطلاعات دو دستگاه بدون حذف رکوردهای مستقل ادغام شد.');
+        } else {
+          setCloudStatus('همگام‌سازی فعال', 'همهٔ اطلاعات از قبل با فضای ابری همگام بود.');
+        }
       }
     } catch (error) {
       console.warn('K18OS: cloud sync unavailable; local data remains safe.', error);
