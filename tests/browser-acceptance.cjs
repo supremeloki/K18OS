@@ -69,6 +69,32 @@ async function auditAccessibility(page, view) {
   assert.deepEqual(violations, [], 'WCAG A/AA violations on ' + view + ': ' + JSON.stringify(violations, null, 2));
 }
 
+async function auditThemeContrast(page) {
+  const themes = ['turquoise', 'midnight', 'lime', 'crimson', 'light'];
+  await page.evaluate(() => window.K18OS.navigate('home'));
+  await page.evaluate(() => window.K18OS.navigate('settings'));
+  for (const theme of themes) {
+    for (const view of ['home', 'settings']) {
+      await page.evaluate(([target, name]) => {
+        document.documentElement.dataset.theme = name;
+        window.K18OS.navigate(target);
+      }, [view, theme]);
+      await page.waitForTimeout(400);
+      await page.addScriptTag({ path: AXE_PATH });
+      const violations = await page.evaluate(async () => {
+        const report = await window.axe.run(document, { runOnly: { type: 'rule', values: ['color-contrast'] } });
+        return report.violations.map(violation => ({
+          id: violation.id,
+          nodes: violation.nodes.slice(0, 3).map(node => ({ target: node.target.join(' '), summary: node.failureSummary }))
+        }));
+      });
+      assert.deepEqual(violations, [], 'contrast violations in the ' + theme + ' theme on ' + view + ': ' + JSON.stringify(violations, null, 2));
+    }
+  }
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'turquoise'; });
+  await page.waitForTimeout(400);
+}
+
 // A stored-XSS probe: the payload is inert when escaped and fires when it is not.
 const XSS_PAYLOAD = '<img src=x onerror="window.__k18osXss=(window.__k18osXss||0)+1">K18XSS';
 
@@ -609,13 +635,14 @@ async function auditStoredXss(page) {
       await auditAccessibility(desktop, view);
     }
 
+    await auditThemeContrast(desktop);
     await auditStoredXss(desktop);
 
     assert.deepEqual(runtimeErrors, [], 'no uncaught browser runtime errors');
     console.log(JSON.stringify({
       result: 'PASS',
       viewports: ['1440x960 desktop', '390x844 mobile'],
-      checks: ['app boot/splash exit', 'five-item navigation', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', 'safe-area layout baseline', 'no horizontal overflow', 'zero WCAG 2.1 A/AA violations on every view', 'stored-XSS payload stays inert in every view, the edit form and search', 'no uncaught runtime errors'],
+      checks: ['app boot/splash exit', 'five-item navigation', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', 'safe-area layout baseline', 'no horizontal overflow', 'zero WCAG 2.1 A/AA violations on every view', 'no contrast violation in any of the five themes', 'stored-XSS payload stays inert in every view, the edit form and search', 'no uncaught runtime errors'],
       mobileMetrics,
       screenshots: ['artifacts/browser/desktop-1440x960.png', 'artifacts/browser/mobile-390x844.png']
     }, null, 2));

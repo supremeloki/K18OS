@@ -14,6 +14,7 @@
 | Browser acceptance | PASS, desktop 1440×960 + mobile 390×844 | `tests/browser-acceptance.cjs` |
 | WCAG 2.1 A/AA | 0 violations on 7 views | axe-core 4.14.1 run on `home`, `execution`, `calendar`, `hub`, `settings`, `domains`, `projects` |
 | Muted-text contrast | ≥ 4.6:1 on every surface in all 5 palettes | unit test over every `:root` theme block |
+| Theme contrast sweep | 0 violations in 5 themes × home/settings | `auditThemeContrast` in the acceptance suite |
 | Modal focus race | 0 corrupted edits in 12/12 stress runs | deferred focus no longer overrides an active field |
 | Offline shell | Navigation network-first with 4 s timeout, static assets stale-while-revalidate | `source-snapshot/sw.js` |
 | Security headers | CSP in Report-Only with a pinned inline-script hash, `frame-ancestors 'none'`, `object-src 'none'`, no `unsafe-inline` in `script-src` | `vercel.json` |
@@ -65,6 +66,19 @@ Two changes drove this:
 The LCP number moved up because the largest paint is now the revealed app instead of splash text;
 it is bounded by the 900 ms minimum splash plus app boot. Shrinking it further requires
 code-splitting `app.js` (185 KB), which is the largest single remaining cost.
+
+## Theme contrast sweep
+
+axe now runs `color-contrast` on home and settings in all five palettes (`turquoise`, `midnight`,
+`lime`, `crimson`, `light`). The first sweep found real bugs that the single-theme run could not see:
+
+- `.eyebrow` labels used `--accent2`, which is 2.6:1 on the crimson surface. They now use `--muted`.
+- `.empty strong` was a hardcoded `#c6cdd1`, i.e. 1.45–1.6:1 on the light palette. It now uses `--text`.
+- `.btn.danger` inherited the dark-theme `--red`, i.e. 2.34:1 on the light surface. The light palette now
+  defines `--red:#c0233c` (≥ 4.92:1 on every light surface).
+- The light palette was declared in both `styles.css` and `design-system.css`, and the duplicate
+  `--dim:#607681` overrode the audited `#5e6a6d` and pushed `.hub-version` to 4.43:1. The duplicate
+  is gone; a unit test now forbids palette hex values outside `styles.css`.
 
 ## XSS / innerHTML audit
 

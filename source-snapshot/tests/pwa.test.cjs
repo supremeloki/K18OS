@@ -688,17 +688,28 @@ test('muted text tokens keep WCAG AA contrast on every surface in every theme', 
     return (lighter + 0.05) / (darker + 0.05);
   };
   let audited = 0;
+  let redAudited = 0;
   for (const [, theme = 'base', body] of styles.matchAll(/:root(?:\[data-theme="([a-z]+)"\])?\{([^}]*)\}/g)) {
     const token = key => (body.match(new RegExp('--' + key + ':(#[0-9a-fA-F]{6})')) || [])[1];
     const dim = token('dim');
     if (!dim) continue;
-    for (const surface of ['bg', 'surface', 'surface2', 'surface3'].map(token).filter(Boolean)) {
-      const value = ratio(dim, surface);
-      assert.ok(value >= 4.5, `${theme} --dim ${dim} on ${surface} is ${value.toFixed(2)}:1, below the 4.5:1 AA floor`);
+    const surfaces = ['bg', 'surface', 'surface2', 'surface3'].map(token).filter(Boolean);
+    for (const [key, colour] of [['dim', dim], ['red', token('red')]]) {
+      if (!colour) continue;
+      if (key === 'red') redAudited++;
+      for (const surface of surfaces) {
+        const value = ratio(colour, surface);
+        assert.ok(value >= 4.5, `${theme} --${key} ${colour} on ${surface} is ${value.toFixed(2)}:1, below the 4.5:1 AA floor`);
+      }
     }
     audited++;
   }
   assert.ok(audited >= 6, 'all six palettes must define an audited muted text token');
+  assert.ok(redAudited >= 3, 'every palette that renders danger text must ship an AA red');
+  // The light palette used to be split across two files, so a stale token silently
+  // overrode the audited one. Palette colours now live in styles.css only.
+  assert.doesNotMatch(read('design-system.css'), /--(?:bg|surface|surface2|surface3|text|muted|dim|red|accent2?):#[0-9a-fA-F]{3,8}/,
+    'palette colours must be declared once, in styles.css');
 });
 
 test('calendar and chart controls expose ARIA relationships screen readers can follow', () => {
