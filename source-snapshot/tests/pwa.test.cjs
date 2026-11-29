@@ -617,6 +617,64 @@ test('deployment headers harden the shell and pin the CSP hash to the real inlin
   assert.equal(swRule.headers.find(header => header.key === 'Cache-Control').value, 'public, max-age=0, must-revalidate');
 });
 
+test('user-supplied text inside generated markup always goes through an escaping helper', () => {
+  // Static half of the taint audit; the runtime half is auditStoredXss in
+  // tests/browser-acceptance.cjs, which poisons real records and asserts the
+  // payload never becomes an element or an inline handler.
+  const readTemplate = (src, index, exprs) => {
+    let body = '';
+    while (index < src.length) {
+      const char = src[index];
+      if (char === '\\') { body += char + src[index + 1]; index += 2; continue; }
+      if (char === '`') return index + 1;
+      if (char === '$' && src[index + 1] === '{') {
+        const end = readExpr(src, index + 2, exprs);
+        index = end;
+        continue;
+      }
+      body += char; index++;
+    }
+    return index;
+  };
+  const readExpr = (src, index, exprs) => {
+    let depth = 0, body = '';
+    const start = index - 2;
+    while (index < src.length) {
+      const char = src[index];
+      if (char === '\\') { body += char + src[index + 1]; index += 2; continue; }
+      if (char === '{') depth++;
+      if (char === '}') { if (depth === 0) { exprs.push({ body, at: start }); return index + 1; } depth--; }
+      if (char === '`') { body += '`'; index = readTemplate(src, index + 1, exprs); continue; }
+      body += char; index++;
+    }
+    return index;
+  };
+
+  const sink = new RegExp('(?:innerHTML\\s*\\+?=\\s*[^;`]{0,240}?`|insertAdjacentHTML\\([^,]*,\\s*`)', 'g');
+  const owners = 'task|project|domain|note|event|review|entry|subject|team|item|row|phase|log|cell|t|p|d|s';
+  const fields = 'title|name|desc|description|notes|note|body|content|summary|label|scope|url|authors|tags|next';
+  const userField = new RegExp('\\b(?:' + owners + ')\\s*\\.\\s*(?:' + fields + ')\\b');
+  const safeHelper = /escapeHTML\s*\(|escapeAttr\s*\(|externalAnchor\s*\(|empty\s*\(/;
+
+  let sinks = 0;
+  const offenders = [];
+  let match;
+  while ((match = sink.exec(app))) {
+    sinks++;
+    const exprs = [];
+    readTemplate(app, sink.lastIndex, exprs);
+    for (const expr of exprs) {
+      if (!userField.test(expr.body) || safeHelper.test(expr.body)) continue;
+      const line = app.slice(0, expr.at).split(/\r?\n/).length;
+      offenders.push(line + ': ${' + expr.body.trim().replace(/\s+/g, ' ').slice(0, 90) + '}');
+    }
+  }
+  assert.ok(sinks >= 20, 'the audit must actually walk the HTML sinks, found ' + sinks);
+  assert.deepEqual(offenders, [], 'user text reaches markup without escaping: ' + offenders.join(' | '));
+  assert.match(app, /\[&<>"'\]/, 'escaping must cover quotes as well as angle brackets');
+  assert.match(app, /parsed\.protocol === 'https:' \|\| parsed\.protocol === 'http:'/, 'only http(s) links may be rendered');
+});
+
 test('muted text tokens keep WCAG AA contrast on every surface in every theme', () => {
   const styles = read('styles.css');
   const luminance = hex => {

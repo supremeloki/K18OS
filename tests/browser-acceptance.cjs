@@ -13,7 +13,9 @@ async function waitForReady(page, diagnostics) {
   await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: PAGE_TIMEOUT_MS });
   try {
     await page.waitForFunction(() => Boolean(window.K18OS), null, { timeout: PAGE_TIMEOUT_MS });
-    await page.locator('#appSplash').waitFor({ state: 'detached', timeout: PAGE_TIMEOUT_MS });
+    // Hidden is enough: the splash sets visibility:hidden before it removes itself,
+    // so the app is already uncovered and interactive at that point.
+    await page.locator('#appSplash').waitFor({ state: 'hidden', timeout: PAGE_TIMEOUT_MS });
   } catch (error) {
     const state = await page.evaluate(() => ({
       title: document.title,
@@ -65,6 +67,76 @@ async function auditAccessibility(page, view) {
     }));
   });
   assert.deepEqual(violations, [], 'WCAG A/AA violations on ' + view + ': ' + JSON.stringify(violations, null, 2));
+}
+
+// A stored-XSS probe: the payload is inert when escaped and fires when it is not.
+const XSS_PAYLOAD = '<img src=x onerror="window.__k18osXss=(window.__k18osXss||0)+1">K18XSS';
+
+async function assertNoXssInView(page, label) {
+  const verdict = await page.evaluate(() => ({
+    fired: window.__k18osXss || 0,
+    images: document.querySelectorAll('img[src="x"]').length,
+    handlers: Array.from(document.querySelectorAll('*'))
+      .filter(node => node.hasAttribute('onerror') || node.hasAttribute('onload')).length
+  }));
+  assert.equal(verdict.fired, 0, 'stored payload executed in ' + label + ': ' + JSON.stringify(verdict));
+  assert.equal(verdict.images, 0, 'stored payload created an element in ' + label + ': ' + JSON.stringify(verdict));
+  assert.equal(verdict.handlers, 0, 'stored payload survived as an inline handler in ' + label + ': ' + JSON.stringify(verdict));
+}
+
+async function auditStoredXss(page) {
+  await page.evaluate(payload => {
+    const state = window.K18OS.getState();
+    const today = new Date().toISOString().slice(0, 10);
+    const now = new Date().toISOString();
+    for (const task of state.tasks) { task.title = payload; task.notes = payload; }
+    for (const project of state.projects) { project.name = payload; project.desc = payload; project.next = payload; }
+    for (const domain of state.domains) { domain.name = payload; domain.desc = payload; domain.notes = payload; }
+    for (const entry of state.domainEntries) entry.note = payload;
+    for (const review of state.reviews) { review.notes = payload; review.summary = payload; }
+    for (const team of state.teams || []) team.name = payload;
+    if (!state.events.length) state.events.push({ id: 'xss-event', title: payload, date: today, time: '09:00', duration: 30, repeat: 'none', createdAt: now });
+    state.exam = state.exam || { subjects: [], studyLogs: [] };
+    state.exam.subjects = state.exam.subjects || [];
+    if (!state.exam.subjects.length) state.exam.subjects.push({ id: 'xss-subject', name: payload, coefficient: 1 });
+    if (!state.notes.length) state.notes.push({ id: 'xss-note', title: payload, body: payload, createdAt: now });
+    for (const note of state.notes) { note.title = payload; note.body = payload; }
+    // Only free-text fields are poisoned, so the workspace must still pass validation
+    // and survive a reload. Validate first so a bad probe fails with the exact rule.
+    const validation = window.K18Data.validateWorkspace(state);
+    if (!validation.valid) throw new Error('poisoned workspace is invalid: ' + validation.errors.join('; '));
+    localStorage.setItem('k18os.v4', JSON.stringify(state));
+  }, XSS_PAYLOAD);
+
+  await waitForReady(page);
+  await page.waitForTimeout(500);
+
+  for (const view of ['home', 'execution', 'calendar', 'hub', 'settings', 'domains', 'projects']) {
+    await page.evaluate(target => window.K18OS.navigate(target), view);
+    await page.waitForTimeout(200);
+    await assertNoXssInView(page, view);
+  }
+
+  // The payload must survive as text; otherwise the probe proves nothing.
+  await page.evaluate(() => window.K18OS.navigate('execution'));
+  const markerVisible = await page.evaluate(() => document.body.innerText.includes('K18XSS'));
+  assert.ok(markerVisible, 'poisoned records must survive normalization and render as text, not be silently dropped');
+
+  // Attribute context: the edit form writes the title back into value="".
+  await page.locator('#view-execution [data-edit-task]').first().click();
+  await page.locator('#modal').waitFor({ state: 'visible' });
+  await assertNoXssInView(page, 'edit dialog');
+  const roundTrip = await page.locator('#formFields [name="title"]').inputValue();
+  assert.equal(roundTrip, XSS_PAYLOAD, 'the edit form must read the stored title verbatim');
+  await page.keyboard.press('Escape');
+  await page.locator('#modal').waitFor({ state: 'hidden' });
+
+  // Search echoes the query, which is the other string a user controls directly.
+  await page.evaluate(() => { document.querySelector('#searchOverlay').hidden = false; });
+  await page.locator('#searchInput').fill(XSS_PAYLOAD);
+  await page.waitForTimeout(300);
+  await assertNoXssInView(page, 'search results');
+  await page.evaluate(() => { document.querySelector('#searchOverlay').hidden = true; });
 }
 
 (async () => {
@@ -537,11 +609,13 @@ async function auditAccessibility(page, view) {
       await auditAccessibility(desktop, view);
     }
 
+    await auditStoredXss(desktop);
+
     assert.deepEqual(runtimeErrors, [], 'no uncaught browser runtime errors');
     console.log(JSON.stringify({
       result: 'PASS',
       viewports: ['1440x960 desktop', '390x844 mobile'],
-      checks: ['app boot/splash exit', 'five-item navigation', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', 'safe-area layout baseline', 'no horizontal overflow', 'zero WCAG 2.1 A/AA violations on every view', 'no uncaught runtime errors'],
+      checks: ['app boot/splash exit', 'five-item navigation', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', 'safe-area layout baseline', 'no horizontal overflow', 'zero WCAG 2.1 A/AA violations on every view', 'stored-XSS payload stays inert in every view, the edit form and search', 'no uncaught runtime errors'],
       mobileMetrics,
       screenshots: ['artifacts/browser/desktop-1440x960.png', 'artifacts/browser/mobile-390x844.png']
     }, null, 2));
