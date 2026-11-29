@@ -40,22 +40,23 @@ cp source-snapshot/index.html \
 mkdir -p public/fonts
 cp source-snapshot/fonts/*.woff2 source-snapshot/fonts/OFL-*.txt public/fonts/
 
+# Collapse the deferred application modules into one kernel.js so first load
+# stops paying a request (and a connection round trip) per module. Only the
+# artifact is rewritten: the canonical sources keep their individual files and
+# their document order. orb-loader.js stays separate so the splash paints first.
+node tools/bundle.cjs public
+
 # Shrink the bytes the browser downloads. Only the artifact is minified: the
-# canonical sources stay readable for review and for the test suite, and the
-# output keeps its original filenames because sw.js precaches the shell by name.
+# canonical sources stay readable for review and for the test suite.
 node tools/minify.cjs public
-node --check public/app.js
+node --check public/kernel.js
 node --check public/sw.js
 
 # Verify the exact production artifact, not only the canonical source tree.
 test -s public/index.html
 test -s public/design-system.css
 test -s public/orb-loader.js
-test -s public/execution-engine.js
-test -s public/project-engine.js
-test -s public/data-layer.js
-test -s public/time-engine.js
-test -s public/life-domain-engine.js
+test -s public/kernel.js
 test -s api/state.js
 test -s package.json
 node --check api/state.js
@@ -65,6 +66,15 @@ grep -q 'K18OS V6.1.0' public/index.html
 grep -q 'id="appSplash"' public/index.html
 grep -q 'id="thinkingOrb"' public/index.html
 grep -q 'orb-loader.js' public/index.html
+grep -q 'src="kernel.js" defer></script>' public/index.html
+test "$(grep -o 'src="kernel.js"' public/index.html | wc -l | tr -d ' ')" = 1
+test ! -e public/app.js
+test ! -e public/execution-engine.js
+test ! -e public/project-engine.js
+test ! -e public/data-layer.js
+test ! -e public/time-engine.js
+test ! -e public/life-domain-engine.js
+grep -q "\./kernel\.js" public/sw.js
 grep -q 'MIN_VISIBLE_MS = 900' public/orb-loader.js
 test -s public/fonts/vazirmatn-arabic.woff2
 test -s public/fonts/sora-latin.woff2

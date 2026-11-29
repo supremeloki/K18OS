@@ -807,7 +807,7 @@ test('the production build minifies shipped JavaScript and CSS without rewriting
   assert.ok(minifyStep >= 0, 'the build must run the dependency-free minifier over public/');
   assert.ok(minifyStep < buildScript.indexOf('test -s public/index.html'),
     'minification must finish before the artifact assertions run');
-  assert.match(buildScript, /node --check public\/app\.js/, 'the shipped bundle must be syntax-checked after minification');
+  assert.match(buildScript, /node --check public\/kernel\.js/, 'the shipped kernel must be syntax-checked after minification');
 
   const js = [
     '// a comment that must not survive',
@@ -842,5 +842,135 @@ test('the production build minifies shipped JavaScript and CSS without rewriting
     .includes('url(fonts/x.woff2)'), 'url() values are copied verbatim');
   assert.ok(minifyCSS('.a :hover{color:red}').startsWith('.a :hover'),
     'a descendant selector must not collapse into a pseudo-class');
+});
+
+test('the production build collapses the deferred modules into one ordered kernel script', () => {
+  const os = require('node:os');
+  const vm = require('node:vm');
+  const bundler = require('../../tools/bundle.cjs');
+
+  const copyStep = buildScript.indexOf('source-snapshot/app.js');
+  const bundleStep = buildScript.indexOf('node tools/bundle.cjs public');
+  const minifyStep = buildScript.indexOf('node tools/minify.cjs public');
+  assert.ok(copyStep >= 0, 'the build must copy the canonical modules before bundling');
+  assert.ok(bundleStep > copyStep, 'the bundler must run after the copy');
+  assert.ok(minifyStep > bundleStep, 'kernel.js must exist before the minifier runs');
+  assert.ok(buildScript.includes('node --check public/kernel.js'),
+    'the artifact gate must syntax-check kernel.js');
+  assert.ok(buildScript.includes('test -s public/kernel.js'),
+    'the artifact gate must assert the kernel exists');
+  for (const removed of ['app.js', 'time-engine.js', 'core.js', 'execution-engine.js', 'project-engine.js',
+    'data-layer.js', 'life-domain-engine.js', 'charts.js', 'notifications.js', 'settings.js']) {
+    assert.ok(!buildScript.includes('test -s public/' + removed),
+      'the artifact gate must not assert a file the bundler deletes: ' + removed);
+  }
+
+  // Document order is the load-order contract: engines and the data layer must
+  // sit before app.js, exactly as index.html wrote them.
+  const sourceTags = bundler.deferredScripts(html);
+  const sources = sourceTags.map(tag => tag.src).filter(src => src !== 'orb-loader.js');
+  assert.deepEqual(sources, ['time-engine.js', 'core.js', 'execution-engine.js', 'project-engine.js',
+    'data-layer.js', 'life-domain-engine.js', 'charts.js', 'app.js', 'notifications.js', 'settings.js'],
+    'the kernel must keep the document order of index.html');
+  assert.equal(sourceTags[0].src, 'orb-loader.js', 'the splash orb keeps its own leading tag');
+
+  // The separator contract: every module ends on a statement terminator, so the
+  // "\n;\n" between modules can only ever be an empty statement.
+  assert.equal(bundler.isStatementTerminated('const value = 1'), false);
+  assert.equal(bundler.isStatementTerminated('const value = 1;'), true);
+  assert.equal(bundler.isStatementTerminated('function boot() {}'), true);
+  for (const source of sources) {
+    assert.ok(bundler.isStatementTerminated(read(source)), source + ' must end on a statement terminator');
+  }
+
+  // Exercise the artifact rewrite on a throwaway copy: public/ is gitignored and
+  // the canonical sources must stay untouched by the test run.
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'k18os-bundle-'));
+  try {
+    fs.cpSync(root, directory, { recursive: true });
+    const report = bundler.bundle(directory);
+    assert.deepEqual(report.sources, sources, 'the bundler must bundle every script and preserve order');
+    assert.deepEqual(report.removed, sources, 'every bundled module must leave the artifact');
+
+    const artifactHtml = fs.readFileSync(path.join(directory, 'index.html'), 'utf8');
+    assert.deepEqual(bundler.deferredScripts(artifactHtml).map(tag => tag.src), ['orb-loader.js', 'kernel.js'],
+      'the artifact must load the shell through exactly two deferred scripts');
+
+    const kernel = fs.readFileSync(path.join(directory, 'kernel.js'), 'utf8');
+    assert.doesNotThrow(() => new vm.Script(kernel, { filename: 'kernel.js' }),
+      'the concatenated kernel must parse as one script');
+
+    // app.js and settings.js open with a script-level 'use strict'. In the middle
+    // of the kernel that directive would be inert, so each keeps strict mode
+    // through an arrow wrapper: exactly two wrappers, both before their module.
+    const strictSource = source => /^['"]use strict['"];\r?\n/.test(read(source));
+    const expectedText = source => {
+      const code = read(source);
+      return strictSource(source) ? code.replace(/^['"]use strict['"];\r?\n/, '').trim() : code.replace(/\s+$/, '');
+    };
+    const strictModules = sources.filter(strictSource);
+    assert.deepEqual(strictModules, ['app.js', 'settings.js'], 'the strict modules must be known to the test');
+    assert.equal(kernel.split(bundler.STRICT_WRAPPER_PREFIX).length - 1, strictModules.length,
+      'every strict module keeps exactly one directive-prologue wrapper');
+    for (const source of strictModules) {
+      assert.ok(kernel.includes(bundler.STRICT_WRAPPER_PREFIX + expectedText(source)),
+        source + ' must keep its "use strict" as a function-body directive');
+    }
+
+    let cursor = -1;
+    for (const source of sources) {
+      const body = expectedText(source);
+      const emitted = strictSource(source)
+        ? bundler.STRICT_WRAPPER_PREFIX + body + bundler.STRICT_WRAPPER_SUFFIX
+        : body;
+      const at = kernel.indexOf(emitted, cursor + 1);
+      assert.ok(at > cursor, source + ' must appear intact and after the previous module');
+      cursor = at + emitted.length;
+      if (source !== sources[sources.length - 1]) {
+        assert.equal(kernel.slice(cursor, cursor + bundler.MODULE_SEPARATOR.length), bundler.MODULE_SEPARATOR,
+          'modules must be joined by the ASI-safe separator');
+      }
+    }
+    assert.equal(report.kernelBytes, Buffer.byteLength(kernel, 'utf8'));
+    assert.ok(!fs.existsSync(path.join(directory, 'app.js')), 'the bundled app.js must not ship twice');
+    assert.ok(fs.existsSync(path.join(directory, 'orb-loader.js')), 'the splash orb ships on its own');
+
+    const artifactSw = fs.readFileSync(path.join(directory, 'sw.js'), 'utf8');
+    assert.ok(artifactSw.includes("'./kernel.js'"), 'the precache list must gain kernel.js');
+    assert.ok(artifactSw.includes("'./orb-loader.js'"), 'the splash orb stays precached');
+    for (const source of sources) {
+      assert.ok(!artifactSw.includes("'./" + source + "'"), 'the precache list must drop ' + source);
+    }
+    const release = Number(sw.match(/k18os-v6-1-0-release-(\d+)/)[1]);
+    assert.ok(artifactSw.includes('k18os-v6-1-0-release-' + (release + 1)),
+      'a new bundle needs a fresh cache namespace so stale modules cannot be reused');
+    const precached = [...artifactSw.matchAll(/'(\.\/[^']+)'/g)].map(match => match[1]);
+    assert.ok(precached.length >= 15, 'the precache list must stay complete');
+    for (const entry of precached) {
+      assert.ok(fs.existsSync(path.join(directory, entry.replace(/^\.\//, ''))), 'missing precache entry: ' + entry);
+    }
+
+    assert.equal(bundler.bundle(directory).sources.length, 0, 'a second pass must be a no-op');
+
+    // Behavioural proof of the separator and directive contract: a strict module
+    // must stay strict next to a sloppy one, and neither may be swallowed by the
+    // other's last statement.
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'k18os-strict-'));
+    try {
+      fs.writeFileSync(path.join(scratch, 'strict.js'),
+        "'use strict';\n(function () { globalThis.__strict = (function () { return this; })() === undefined; })();\n");
+      fs.writeFileSync(path.join(scratch, 'sloppy.js'),
+        '(function () { globalThis.__sloppy = (function () { return this; })() === globalThis; })();\n');
+      const mixed = bundler.buildKernel(scratch, ['strict.js', 'sloppy.js']).kernel;
+      const sandbox = {};
+      vm.runInNewContext(mixed, sandbox);
+      assert.equal(sandbox.__strict, true, 'a strict module must keep strict mode inside the kernel');
+      assert.equal(sandbox.__sloppy, true, 'a sloppy module must not inherit its neighbour strict mode');
+    } finally {
+      fs.rmSync(scratch, { recursive: true, force: true });
+    }
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 });
 
