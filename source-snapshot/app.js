@@ -101,6 +101,7 @@
         }
       }
       if (!raw) return safeClone(defaultState);
+      localHadStoredState = true;
       const parsed = JSON.parse(raw);
       let result = Data.normalizeWorkspace(parsed, defaultState);
       try {
@@ -142,6 +143,7 @@
 
   let state = loadState();
   let localRevision = 0, cloudEtag = null, cloudReady = false, cloudSyncTimer = null, cloudSyncBusy = false;
+  let localHadStoredState = false;
   let activeView = 'home';
   let taskFilter = 'all';
   let taskStatusFilter = 'all';
@@ -401,7 +403,7 @@
     selectedDomain = state.domains[0]?.id || '';
     visibleTeams = new Set(state.teams.map(team => team.id));
     if (!storageRecoveryBlocked) {
-      try { localStore.write(state); }
+      try { localStore.write(state); localHadStoredState = true; }
       catch (error) { console.warn('K18OS: cloud data loaded but local cache failed.', error); }
     } else {
       console.warn('K18OS: cloud state is available, but damaged local source remains untouched until recovery.');
@@ -478,7 +480,7 @@
         cloudReady = true;
         if (hasUserData(localSnapshot)) await writeCloudState(localSnapshot, cloudEtag);
         setCloudStatus('همگام‌سازی فعال', 'فضای ابری خصوصی آماده است؛ اطلاعات این دستگاه بارگذاری شد.');
-      } else if (!hasUserData(localSnapshot)) {
+      } else if (!hasUserData(localSnapshot) || !localHadStoredState) {
         applyCloudState(remote.state);
         setCloudStatus('همگام‌سازی فعال', 'آخرین اطلاعات مشترک از فضای ابری دریافت شد.');
         cloudReady = true;

@@ -209,6 +209,9 @@ test('workspace sync uses private cloud storage and preserves local-first writes
   assert.match(app, /function strongEtag/);
   assert.match(app, /const validator = strongEtag\(etag\)/);
   assert.match(app, /function snapshotFingerprint/);
+  assert.match(app, /let localHadStoredState = false;/);
+  assert.match(app, /localHadStoredState = true;/);
+  assert.match(app, /else if \(!hasUserData\(localSnapshot\) \|\| !localHadStoredState\)/);
   assert.match(html, /فضای ابری خصوصی K18OS/);
 });
 
