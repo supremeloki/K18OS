@@ -607,6 +607,54 @@ test('deployment headers harden the shell and pin the CSP hash to the real inlin
   assert.equal(swRule.headers.find(header => header.key === 'Cache-Control').value, 'public, max-age=0, must-revalidate');
 });
 
+test('muted text tokens keep WCAG AA contrast on every surface in every theme', () => {
+  const styles = read('styles.css');
+  const luminance = hex => {
+    const channels = hex.replace('#', '').match(/.{2}/g)
+      .map(part => parseInt(part, 16) / 255)
+      .map(channel => channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  };
+  const ratio = (a, b) => {
+    const [lighter, darker] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (lighter + 0.05) / (darker + 0.05);
+  };
+  let audited = 0;
+  for (const [, theme = 'base', body] of styles.matchAll(/:root(?:\[data-theme="([a-z]+)"\])?\{([^}]*)\}/g)) {
+    const token = key => (body.match(new RegExp('--' + key + ':(#[0-9a-fA-F]{6})')) || [])[1];
+    const dim = token('dim');
+    if (!dim) continue;
+    for (const surface of ['bg', 'surface', 'surface2', 'surface3'].map(token).filter(Boolean)) {
+      const value = ratio(dim, surface);
+      assert.ok(value >= 4.5, `${theme} --dim ${dim} on ${surface} is ${value.toFixed(2)}:1, below the 4.5:1 AA floor`);
+    }
+    audited++;
+  }
+  assert.ok(audited >= 6, 'all six palettes must define an audited muted text token');
+});
+
+test('calendar and chart controls expose ARIA relationships screen readers can follow', () => {
+  assert.doesNotMatch(html, /calendar-mode-switch" role="tablist"/, 'a tablist without tabpanels is not navigable');
+  assert.match(html, /id="showWeekView"[^>]*aria-pressed="true"/, 'calendar view switch must expose pressed state');
+  assert.match(app, /setAttribute\('aria-pressed', String\(isWeek\)\)/);
+  assert.match(html, /id="weekGrid" role="group"/, 'week grid must be a labelled group');
+  assert.match(html, /id="heatmapLegend"[^>]*role="group"/, 'aria-label requires a valid role');
+  assert.match(app, /data-week-date="\$\{date\}" role="group"/);
+  assert.doesNotMatch(app, /setAttribute\('aria-rowcount'/);
+  assert.match(app, /role="img"[^>]*aria-describedby="heatmapStatus"/, 'the heatmap is one labelled image backed by a data table');
+  assert.doesNotMatch(app, /data-heat-date="\$\{cell\.iso\}"[^>]*role="gridcell"/, 'grid cells without rows break screen-reader navigation');
+  const notifications = read('notifications.js');
+  assert.match(notifications, /function renderBellCount\(unread\)/);
+  assert.match(notifications, /aria-label',unread\?/, 'the bell accessible name must include its visible badge count');
+  assert.doesNotMatch(notifications, /\$\('notificationCount'\)\.textContent=unread\?/,
+    'badge text must be written through the shared helper so the label stays in sync');
+  assert.doesNotMatch(html, /class="theme-choice" data-theme-choice="[^"]+"[^>]*aria-label=/,
+    'theme cards must use their visible Persian and English labels as the accessible name');
+  assert.match(html, /class="hub-directory-grid" role="group"/, 'hub directory needs a valid group role for its label');
+  assert.doesNotMatch(html, /data-hub-category="[^"]+"[^>]*aria-label=/,
+    'hub cards must not replace their visible title and description with a shorter label');
+});
+
 test('keyboard users can skip the sidebar and the CI job is bounded and cached', () => {
   const design = read('design-system.css');
   assert.match(html, /<a class="skip-link" href="#mainContent">/, 'shell must expose a skip link as the first focusable element');

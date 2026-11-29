@@ -806,11 +806,11 @@
       const title = cell.inRange ? `${fullJalaliDate(cell.date)} · ${fa(cell.value)} واحد فعالیت${holiday ? ` · ${holiday}` : ''}` : '';
       const stroke = holiday ? 'var(--destructive, var(--red))' : (active ? 'var(--text)' : 'var(--line)');
       const strokeWidth = holiday || active ? 1.5 : 0.5;
-      return `<rect class="heat-cell${holiday ? ' is-holiday' : ''}${active ? ' is-active' : ''}${!cell.inRange ? ' is-outside' : ''}" data-heat-date="${cell.iso}" data-level="${level}" role="gridcell" tabindex="-1" aria-label="${escapeHTML(title)}" x="${x}" y="${y}" width="${cellSize}" height="${cellSize}" rx="2.5" fill="${fill}" fill-opacity="${opacity[level]}" stroke="${stroke}" stroke-width="${strokeWidth}"><title>${escapeHTML(title)}</title></rect>`;
+      return `<rect class="heat-cell${holiday ? ' is-holiday' : ''}${active ? ' is-active' : ''}${!cell.inRange ? ' is-outside' : ''}" data-heat-date="${cell.iso}" data-level="${level}" aria-hidden="true" x="${x}" y="${y}" width="${cellSize}" height="${cellSize}" rx="2.5" fill="${fill}" fill-opacity="${opacity[level]}" stroke="${stroke}" stroke-width="${strokeWidth}"><title>${escapeHTML(title)}</title></rect>`;
     }).join('');
     const cells = model.cells.filter(cell => cell.inRange);
     const table = `<table class="sr-only"><caption>جدول تقویم فعالیت روزانه</caption><thead><tr><th scope="col">تاریخ شمسی</th><th scope="col">تعداد فعالیت</th><th scope="col">مناسبت</th></tr></thead><tbody>${cells.map(cell => `<tr><th scope="row">${escapeHTML(fullJalaliDate(cell.date))}</th><td>${fa(cell.value)}</td><td>${escapeHTML(knownHoliday(cell.date) || '—')}</td></tr>`).join('')}</tbody></table>`;
-    container.innerHTML = `<svg id="activityHeatmapSvg" xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" style="width:${width}px;height:${height}px;max-width:100%" role="grid" aria-label="تقویم حرارتی فعالیت در ${fa(model.days)} روز اخیر" tabindex="0" aria-describedby="heatmapStatus">${monthMarkup}${cellsMarkup}</svg>${table}`;
+    container.innerHTML = `<svg id="activityHeatmapSvg" xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" style="width:${width}px;height:${height}px;max-width:100%" role="img" aria-label="تقویم حرارتی فعالیت در ${fa(model.days)} روز اخیر" tabindex="0" aria-describedby="heatmapStatus">${monthMarkup}${cellsMarkup}</svg>${table}`;
     const selected = cells.find(cell => cell.iso === heatmapActiveDate);
     if (selected) $('#heatmapStatus').textContent = `${fullJalaliDate(selected.date)} · ${fa(selected.value)} واحد فعالیت${knownHoliday(selected.date) ? ` · ${knownHoliday(selected.date)}` : ''}`;
     else $('#heatmapStatus').textContent = 'انتخاب روز پاک شد؛ برای مرور روزها از کلیدهای جهت‌نما استفاده کن.';
@@ -1433,7 +1433,7 @@
       visibleEvents = visibleEvents.concat(events);
       visibleTasks = visibleTasks.concat(tasks);
       const laidOut = Core.layoutOverlappingEvents(events);
-      let dayMarkup = `<div class="week-day-column ${date === localISO() ? 'today' : ''}" data-week-date="${date}" role="gridcell" tabindex="0" aria-label="${jalaliDate(day)}؛ برای افزودن رویداد، Enter را بزن">`;
+      let dayMarkup = `<div class="week-day-column ${date === localISO() ? 'today' : ''}" data-week-date="${date}" role="group" tabindex="0" aria-label="${jalaliDate(day)}؛ برای افزودن رویداد، Enter را بزن">`;
       for (const event of laidOut) {
         const pos = eventPosition(event);
         if (!pos) continue;
@@ -1455,7 +1455,7 @@
       markup += dayMarkup;
     });
     $('#weekGrid').innerHTML = markup;
-    $('#weekGrid').setAttribute('aria-rowcount', String(WEEK_HOURS + 1));
+    $('#weekGrid').setAttribute('aria-label', 'شبکه هفته');
     $('#teamFilters').innerHTML = state.teams.map(team => `<label class="team-filter"><input type="checkbox" data-team-check="${escapeHTML(team.id)}" ${visibleTeams.has(team.id) ? 'checked' : ''}><i class="team-dot ${escapeHTML(team.color)}"></i><span>${escapeHTML(team.name)}</span></label>`).join('');
     $('#teamFilterCount').textContent = `${fa(visibleTeams.size)} فعال`;
     $('#weekEventCount').textContent = fa(visibleEvents.length);
@@ -1488,8 +1488,8 @@
     $('#monthCalendarView').hidden = isWeek;
     $('#showWeekView').classList.toggle('active', isWeek);
     $('#showMonthView').classList.toggle('active', !isWeek);
-    $('#showWeekView').setAttribute('aria-selected', String(isWeek));
-    $('#showMonthView').setAttribute('aria-selected', String(!isWeek));
+    $('#showWeekView').setAttribute('aria-pressed', String(isWeek));
+    $('#showMonthView').setAttribute('aria-pressed', String(!isWeek));
   }
 
   function renderReviews() {
