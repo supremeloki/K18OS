@@ -52,7 +52,7 @@ test('hub categories filter user-created domains without seeding sample records'
   assert.match(app, /data-hub-category/);
   assert.match(app, /data-domain-all/);
   assert.match(html, /id="domainContext"/);
-  assert.ok(app.includes("field('جایگاه در هاب','category'"));
+  assert.ok(app.includes("'category',object.category || domainCategoryFor(object)"), 'domain dialog keeps a hub category picker');
   assert.ok(app.includes("const domainsSeed = []"));
 });
 
@@ -577,6 +577,37 @@ test('the modal never steals focus after the user starts typing', () => {
   assert.match(app, /formFields\.contains\(active\)/, 'default focus must not override an active form control');
   assert.doesNotMatch(app, /setTimeout\(\(\) => \$\('#formFields input:not\(\[type=radio\]\)/,
     'the unguarded 40ms focus jump merged typed text into the title field');
+});
+
+test('the entity dialog uses one themed option picker instead of native selects', () => {
+  assert.match(app, /function selectMarkup\(label, name, value, options, full, required, hint\)/,
+    'every entity form select must render through the shared picker');
+  assert.match(app, /role="combobox"/);
+  assert.match(app, /aria-haspopup="listbox"/);
+  assert.match(app, /role="listbox"/);
+  assert.match(app, /role="option" tabindex="-1"/);
+  assert.match(app, /<input type="hidden" name="\$\{escapeHTML\(name\)\}"/,
+    'the picker must submit through a named hidden input so FormData keeps working');
+  assert.match(app, /function commitSelectOption/, 'choosing an option needs a single commit path');
+  assert.match(app, /function positionSelectMenu/, 'the popup must stay attached to its trigger');
+  assert.match(app, /syncFormDependencies\(name\)/, 'dependent fields must react to a committed option');
+});
+
+test('dependent fields react to each other without losing valid values', () => {
+  for (const fn of ['refreshProjectOptions', 'refreshPhaseOptions', 'refreshRepeatFields', 'refreshLaneField']) {
+    assert.match(app, new RegExp('function ' + fn + '\\('), fn + ' must exist');
+  }
+  assert.match(app, /refreshProjectOptions\(\{ dropMismatch: true \}\)/,
+    'changing the life area must clear a project from another area');
+  assert.match(app, /!projects\.some\(project => project\.id === keepId\)/,
+    'the current project must be kept while it is still valid');
+  assert.match(app, /setFieldDisabled\('repeatUntil', !recurring\)/,
+    'the repeat end date is only editable for recurring items');
+  assert.match(app, /setFieldDisabled\('lane', done\)/,
+    'a finished task belongs to the done lane and must not pick another');
+  assert.match(app, /\$\('#formFields \.select-field\.is-open'\)\) return;/,
+    'Escape closes the open option list before it closes the dialog');
+  assert.match(html, /id="closeModal" aria-label="/, 'the dialog close control needs an accessible name');
 });
 
 test('deployment headers harden the shell and pin the CSP hash to the real inline script', () => {
