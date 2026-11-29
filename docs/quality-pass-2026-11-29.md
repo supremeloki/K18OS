@@ -9,7 +9,7 @@
 
 | Area | Result | Evidence |
 |---|---|---|
-| Unit/static suite | 171/171 pass | `npm test` via `vercel-build.sh` |
+| Unit/static suite | 173/173 pass | `npm test` via `vercel-build.sh` |
 | Dependency audit | 0 vulnerabilities | `npm audit --omit=dev` in the build gate |
 | Browser acceptance | PASS, desktop 1440×960 + mobile 390×844 | `tests/browser-acceptance.cjs` |
 | WCAG 2.1 A/AA | 0 violations on 7 views | axe-core 4.14.1 run on `home`, `execution`, `calendar`, `hub`, `settings`, `domains`, `projects` |
@@ -74,6 +74,37 @@ Four changes drove this:
 Re-measured under the same profile after those two changes (same machine, cold cache):
 FCP 4132 → 3340 ms, DOMContentLoaded 6151 → 4821 ms, LCP 7464 → 5940 ms, CLS still 0.
 
+### Module bundling
+
+Ten deferred application modules each cost their own request and connection round trip, and the
+shell could not render until every one of them had executed. `tools/bundle.cjs` (no dependencies)
+now concatenates them, in the document order `index.html` declares, into one `kernel.js`;
+`orb-loader.js` keeps its own leading tag so the splash still paints before the kernel is parsed.
+
+| Artifact | Before | After |
+|---|---|---|
+| Deferred scripts | 10 files | `kernel.js` + `orb-loader.js` |
+| Kernel bytes (raw) | 346,991 B across 10 files | 346,991 B in one file |
+| Kernel bytes (minified) | per-file minification | 304,839 B (−12.1%) |
+| Total artifact (minified) | 477,555 B | 428,304 B (−10.3%) |
+| Requests on a cold load | 19 | 13 |
+
+The bundler is defensive because a silent mistake here breaks boot in production only:
+
+- a module that does not end on a statement terminator is a build error, and parts are joined with
+  `\n;\n` so a trailing `// comment` or a missing semicolon can never merge two modules;
+- the concatenated result is parsed again before it is written;
+- a module that opens with `'use strict'` is wrapped in an arrow IIFE, because a mid-script
+  directive is inert — `app.js` and `settings.js` would otherwise silently run in sloppy mode;
+- the bundled files are deleted from the artifact, `sw.js` precaches `./kernel.js` instead, and the
+  cache namespace is bumped so a browser holding the old shell cannot mix old modules with the new
+  bundle;
+- a second pass is a no-op, and a Playwright-free unit test debugs the whole rewrite on a throwaway
+  copy of `public/`.
+
+Evidence: browser acceptance still passes on the bundled artifact (desktop 1440×960 and mobile
+390×844, 57 checks), including offline navigation and the notification flow.
+
 Caveat: this machine is not a benchmark rig. Repeated runs of the *same* artifact under the
 same profile spread FCP over 2.8–4.9 s and LCP over 4.3–8.6 s, so single-run deltas below
 about a second are noise. The numbers above are the direction of travel, not a reproducible
@@ -91,6 +122,11 @@ Accessibility, best practices and SEO are at their ceiling. Performance is held 
 work, not transfer: the LCP element is static text that only paints after every `defer` script has
 executed, and the splash canvas accounts for roughly 350 ms of it. The remaining lever is reducing
 boot-time JavaScript execution (and the DOM size, 1,437 nodes), not adding caching headers.
+
+Post-bundle runs are not comparable on this machine: the deterministic request count fell from 19 to
+13, but the CPU was at 100% from parallel local work, so the same artifact scored 58 and 80 in
+different runs. The bundling change removes a request per module; it does not shrink the work the
+kernel does at boot, which is still the dominant cost.
 
 The LCP number moved up because the largest paint is now the revealed app instead of splash text;
 it is bounded by the 900 ms minimum splash plus app boot. Shrinking it further requires
