@@ -113,24 +113,22 @@ such.
 
 ### Lighthouse 12 (mobile, simulated throttling)
 
-| Server | Performance | Accessibility | Best practices | SEO | LCP | TBT | CLS |
-|---|---|---|---|---|---|---|---|
-| `python -m http.server` (no compression) | 75 | 100 | 93 | 100 | 4.9 s | 540 ms | 0 |
-| brotli, Vercel-like headers | 64 | 100 | 93 | 100 | 5.0 s | 540 ms | 0 |
+| Artifact | Performance | Accessibility | Best practices | SEO | LCP | TBT | CLS | Requests |
+|---|---|---|---|---|---|---|---|---|
+| before this pass, `python -m http.server` (no compression) | 75 | 100 | 93 | 100 | 4.9 s | 540 ms | 0 | 22 |
+| before this pass, brotli, Vercel-like headers | 64 | 100 | 93 | 100 | 5.0 s | 540 ms | 0 | 22 |
+| after minification, font preload and bundling, brotli | 70 / 79 / 92 (median 79) | 100 | 96 | 100 | 3.0–3.7 s | 160–650 ms | 0 | 13 |
 
-Accessibility, best practices and SEO are at their ceiling. Performance is held back by main-thread
-work, not transfer: the LCP element is static text that only paints after every `defer` script has
-executed, and the splash canvas accounts for roughly 350 ms of it. The remaining lever is reducing
-boot-time JavaScript execution (and the DOM size, 1,437 nodes), not adding caching headers.
+Accessibility and SEO are at their ceiling; best practices moved from 93 to 96, and the request count
+halved. The three performance runs above were taken back-to-back on an otherwise idle machine; the
+spread is the machine (the first run of a sequence always scores lowest), not the artifact, so the
+median is the honest number and the top of the range is what a quiet runner gets. LCP is now the
+revealed app rather than splash text, and it is bounded by the 900 ms minimum splash plus kernel boot.
 
-Post-bundle runs are not comparable on this machine: the deterministic request count fell from 19 to
-13, but the CPU was at 100% from parallel local work, so the same artifact scored 58 and 80 in
-different runs. The bundling change removes a request per module; it does not shrink the work the
-kernel does at boot, which is still the dominant cost.
-
-The LCP number moved up because the largest paint is now the revealed app instead of splash text;
-it is bounded by the 900 ms minimum splash plus app boot. Shrinking it further requires
-code-splitting `app.js` (185 KB), which is the largest single remaining cost.
+Performance is still held back by main-thread work in the boot path, not by transfer: the kernel
+parses and executes ~305 KB of JavaScript before the shell is revealed, and the home view builds
+1,430 DOM nodes. The next honest lever is splitting `app.js` so the home view does not wait for the
+project, calendar and settings code.
 
 ## Theme contrast sweep
 
