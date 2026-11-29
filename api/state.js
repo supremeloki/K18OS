@@ -3,6 +3,29 @@ import { get, put } from '@vercel/blob';
 const STATE_PATH = 'k18os/workspace-state.json';
 const MAX_BYTES = 2 * 1024 * 1024;
 
+// A CDN or proxy may downgrade our validator to a weak ETag (W/"..."), and RFC 9110
+// forbids weak validators in If-Match. Always compare with the strong form.
+function strongValidator(value) {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  return trimmed.startsWith('W/') ? trimmed.slice(2) : trimmed;
+}
+
+function isPreconditionConflict(error) {
+  const name = error?.constructor?.name || error?.name;
+  const status = error?.status ?? error?.statusCode;
+  return (
+    name === 'BlobPreconditionFailedError' ||
+    name === 'BlobAlreadyExistsError' ||
+    status === 409 ||
+    status === 412
+  );
+}
+
+function preconditionConflict() {
+  return json({ error: 'Workspace changed on another device; reload before writing' }, 409);
+}
+
 function json(body, status = 200, headers = {}) {
   return new Response(JSON.stringify(body), {
     status,
@@ -57,7 +80,8 @@ async function handler(request) {
         return json({ error: 'Stored workspace data is invalid' }, 500);
       }
       if (!validState(state)) return json({ error: 'Stored workspace schema is invalid' }, 500);
-      return json({ state }, 200, { ETag: blob.blob.etag });
+      const etag = strongValidator(blob.blob.etag);
+      return json({ state, etag }, 200, { ETag: etag });
     }
 
     stage = 'request-body';
@@ -77,8 +101,8 @@ async function handler(request) {
     }
     if (!validState(payload?.state)) return json({ error: 'Invalid workspace schema' }, 400);
 
-    const ifMatch = request.headers.get('if-match');
-    const ifNoneMatch = request.headers.get('if-none-match');
+    const ifMatch = strongValidator(request.headers.get('if-match'));
+    const ifNoneMatch = strongValidator(request.headers.get('if-none-match'));
     if (ifMatch && ifNoneMatch) return json({ error: 'Conflicting write preconditions' }, 400);
     if (!ifMatch && ifNoneMatch !== '*') {
       return json({ error: 'A write precondition is required' }, 428);
@@ -94,24 +118,17 @@ async function handler(request) {
 
     try {
       const blob = await put(STATE_PATH, JSON.stringify(payload.state), options);
-      return json({ ok: true, etag: blob.etag }, 200, { ETag: blob.etag });
+      const etag = strongValidator(blob.etag);
+      return json({ ok: true, etag }, 200, { ETag: etag });
     } catch (error) {
-      if (
-        error?.name === 'BlobPreconditionFailedError' ||
-        error?.name === 'BlobAlreadyExistsError' ||
-        error?.status === 409 ||
-        error?.statusCode === 409 ||
-        error?.status === 412 ||
-        error?.statusCode === 412
-      ) {
-        return json({ error: 'Workspace changed on another device; reload before writing' }, 409);
-      }
+      if (isPreconditionConflict(error)) return preconditionConflict();
       throw error;
     }
   } catch (error) {
-    if (error?.name === 'BlobNotFoundError' || error?.status === 404) {
+    if ((error?.constructor?.name || error?.name) === 'BlobNotFoundError' || error?.status === 404) {
       return json({ state: null }, 404);
     }
+    if (isPreconditionConflict(error)) return preconditionConflict();
     console.error('K18OS cloud state API error at ' + stage + ':', error);
     return json({ error: 'Cloud storage is temporarily unavailable' }, 503);
   }
