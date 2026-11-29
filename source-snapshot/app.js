@@ -256,6 +256,7 @@
         if (input) {
           input.setAttribute('aria-invalid','true');
           input.setAttribute('aria-describedby',errorId);
+          field?.classList.add('is-invalid');
           if (field && !field.querySelector('.field-error')) {
             const error = document.createElement('small');
             error.className = 'field-error';
@@ -270,6 +271,7 @@
       }
       input?.removeAttribute('aria-invalid');
       if (input?.getAttribute('aria-describedby') === errorId) input.removeAttribute('aria-describedby');
+      field?.classList.remove('is-invalid');
       field?.querySelector('.field-error')?.remove();
       data[key] = raw ? safeExternalHref(raw) : '';
     }
@@ -1563,16 +1565,310 @@
     if (activeView === 'review') renderReviews();
   }
 
-  function field(label, name, value = '', type = 'text', options = null, full = false, required = false) {
+  // --- Form controls -------------------------------------------------------
+  // Native <select> popups are drawn by the operating system, ignore the theme and
+  // look different on every browser. Forms use a select-only combobox
+  // (button + listbox + hidden input) instead: one look everywhere, fully
+  // keyboard operable, and still submitted through FormData.
+  function selectMarkup(label, name, value, options, full, required, hint) {
+    const list = Array.isArray(options) && options.length ? options : [['', '—']];
+    const selected = list.find(option => String(option[0]) === String(value)) || list[0];
+    const items = list.map(([optionValue, optionLabel]) => `<li role="option" tabindex="-1" data-value="${escapeHTML(optionValue)}" data-label="${escapeHTML(optionLabel)}" aria-selected="${String(optionValue) === String(selected[0])}"><span>${escapeHTML(optionLabel)}</span><svg class="select-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4 10-10"/></svg></li>`).join('');
+    return `<div class="field select-field${full ? ' full' : ''}" data-field="${escapeHTML(name)}">
+      <label id="label-${name}" for="trigger-${name}">${label}${required ? ' <span class="field-required" aria-hidden="true">*</span>' : ''}</label>
+      <div class="select-shell">
+        <button type="button" class="select-trigger" id="trigger-${name}" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="list-${name}" aria-labelledby="label-${name}" data-select-trigger="${escapeHTML(name)}">
+          <span class="select-value">${escapeHTML(selected[1])}</span>
+          <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <ul class="select-menu" id="list-${name}" role="listbox" aria-labelledby="label-${name}" popover="manual" hidden>${items}</ul>
+        <input type="hidden" name="${escapeHTML(name)}" value="${escapeHTML(selected[0])}"${required ? ' data-required="true"' : ''}>
+      </div>
+      ${hint ? `<small class="field-hint" data-hint="${escapeHTML(name)}">${hint}</small>` : ''}
+    </div>`;
+  }
+
+  function formSection(title, body) {
+    return `<section class="form-section"><h3 class="form-section-title">${title}</h3><div class="form-section-grid">${body}</div></section>`;
+  }
+
+  function field(label, name, value = '', type = 'text', options = null, full = false, required = false, hint = '') {
+    if (type === 'select') return selectMarkup(label, name, value, options, full, required, hint);
     let control;
     if (type === 'textarea') {
       control = `<textarea id="${name}" name="${name}" ${required ? 'required' : ''}>${escapeHTML(value || '')}</textarea>`;
-    } else if (type === 'select') {
-      control = `<select id="${name}" name="${name}" ${required ? 'required' : ''}>${options.map(option => `<option value="${escapeHTML(option[0])}" ${String(value) === String(option[0]) ? 'selected' : ''}>${escapeHTML(option[1])}</option>`).join('')}</select>`;
     } else {
       control = `<input id="${name}" name="${name}" type="${type}" value="${escapeHTML(value || '')}" ${required ? 'required' : ''} ${type === 'text' ? 'maxlength="180"' : ''}>`;
     }
-    return `<div class="field ${full ? 'full' : ''}"><label for="${name}">${label}</label>${control}</div>`;
+    return `<div class="field${full ? ' full' : ''}" data-field="${escapeHTML(name)}"><label for="${name}">${label}${required ? ' <span class="field-required" aria-hidden="true">*</span>' : ''}</label>${control}${hint ? `<small class="field-hint" data-hint="${escapeHTML(name)}">${hint}</small>` : ''}</div>`;
+  }
+
+  const formField = name => $('#formFields .field[data-field="' + name + '"]');
+  const selectField = name => $('#formFields .select-field[data-field="' + name + '"]');
+  const selectNodes = fieldEl => [...fieldEl.querySelectorAll('.select-menu [role="option"]')];
+  const selectValueOf = name => selectField(name)?.querySelector('input[type="hidden"]')?.value ?? '';
+
+  function setFieldDisabled(name, disabled) {
+    const fieldEl = formField(name);
+    if (!fieldEl) return;
+    fieldEl.classList.toggle('is-disabled', Boolean(disabled));
+    // Hidden inputs keep their value on purpose: they are the submitted value, and the
+    // dependent option was already cleared when it stopped being valid.
+    for (const control of fieldEl.querySelectorAll('input:not([type="hidden"]), textarea, button.select-trigger')) {
+      control.disabled = Boolean(disabled);
+    }
+  }
+
+  function setFieldHint(name, text) {
+    const hint = $('#formFields [data-hint="' + name + '"]');
+    if (hint) hint.textContent = text;
+  }
+
+  function setSelectValue(name, value, options = {}) {
+    const fieldEl = selectField(name);
+    if (!fieldEl) return;
+    const nodes = selectNodes(fieldEl);
+    const match = nodes.find(node => node.dataset.value === String(value));
+    if (!match) return;
+    const input = fieldEl.querySelector('input[type="hidden"]');
+    const changed = input.value !== match.dataset.value;
+    input.value = match.dataset.value;
+    fieldEl.querySelector('.select-value').textContent = match.dataset.label;
+    for (const node of nodes) node.setAttribute('aria-selected', String(node === match));
+    if (changed && !options.silent) input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function setSelectOptions(name, options, preferred) {
+    const fieldEl = selectField(name);
+    if (!fieldEl) return;
+    const list = Array.isArray(options) && options.length ? options : [['', '—']];
+    const current = preferred === undefined ? selectValueOf(name) : String(preferred ?? '');
+    fieldEl.querySelector('.select-menu').innerHTML = list.map(([optionValue, optionLabel]) => `<li role="option" tabindex="-1" data-value="${escapeHTML(optionValue)}" data-label="${escapeHTML(optionLabel)}"><span>${escapeHTML(optionLabel)}</span><svg class="select-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4 10-10"/></svg></li>`).join('');
+    const target = list.some(([optionValue]) => String(optionValue) === current) ? current : list[0][0];
+    setSelectValue(name, target, { silent: true });
+  }
+
+  function closeSelect(fieldEl, restoreFocus = false) {
+    fieldEl.classList.remove('is-open');
+    fieldEl.querySelector('.select-trigger').setAttribute('aria-expanded', 'false');
+    const menu = fieldEl.querySelector('.select-menu');
+    // The list is a manual popover: it lives in the browser's top layer so no
+    // scrolling parent or backdrop filter can clip it, and is taken out of the
+    // top layer before the field hides it again.
+    if (menu.matches?.(':popover-open')) menu.hidePopover();
+    menu.hidden = true;
+    if (restoreFocus) fieldEl.querySelector('.select-trigger').focus();
+  }
+
+  function closeAllSelects(except) {
+    for (const fieldEl of $$('#formFields .select-field.is-open')) {
+      if (fieldEl !== except) closeSelect(fieldEl);
+    }
+  }
+
+  function positionSelectMenu(fieldEl) {
+    const trigger = fieldEl.querySelector('.select-trigger');
+    const menu = fieldEl.querySelector('.select-menu');
+    const rect = trigger.getBoundingClientRect();
+    const width = Math.min(rect.width, window.innerWidth - 16);
+    menu.style.width = width + 'px';
+    menu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) + 'px';
+    menu.style.right = 'auto';
+    const below = window.innerHeight - rect.bottom;
+    const openUp = below < 240 && rect.top > below;
+    menu.style.top = openUp ? 'auto' : (rect.bottom + 6) + 'px';
+    menu.style.bottom = openUp ? (window.innerHeight - rect.top + 6) + 'px' : 'auto';
+  }
+
+  function openSelect(fieldEl, position = 'selected') {
+    closeAllSelects(fieldEl);
+    fieldEl.classList.add('is-open');
+    fieldEl.querySelector('.select-trigger').setAttribute('aria-expanded', 'true');
+    const menu = fieldEl.querySelector('.select-menu');
+    menu.hidden = false;
+    // showPopover() puts the list in the top layer: it cannot be clipped by the
+    // dialog's scroll container and always paints above the sticky footer.
+    if (typeof menu.showPopover === 'function' && !menu.matches(':popover-open')) {
+      try { menu.showPopover(); } catch { /* fall back to plain fixed positioning */ }
+    }
+    positionSelectMenu(fieldEl);
+    const nodes = selectNodes(fieldEl);
+    const target = position === 'last'
+      ? nodes[nodes.length - 1]
+      : (nodes.find(node => node.getAttribute('aria-selected') === 'true') || nodes[0]);
+    target?.focus();
+    target?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function moveSelectFocus(fieldEl, delta) {
+    const nodes = selectNodes(fieldEl);
+    if (!nodes.length) return;
+    const index = nodes.indexOf(document.activeElement);
+    const next = index === -1 ? (delta > 0 ? 0 : nodes.length - 1) : (index + delta + nodes.length) % nodes.length;
+    nodes[next].focus();
+    nodes[next].scrollIntoView({ block: 'nearest' });
+  }
+
+  function commitSelectOption(option) {
+    const fieldEl = option.closest('.select-field');
+    const name = fieldEl.dataset.field;
+    closeSelect(fieldEl);
+    setSelectValue(name, option.dataset.value);
+    fieldEl.querySelector('.select-trigger').focus();
+  }
+
+  let formSyncing = false;
+
+  function projectOptions(area, keepId = '') {
+    const projects = state.projects.filter(project => !area || project.area === area);
+    const keep = keepId && !projects.some(project => project.id === keepId)
+      ? state.projects.find(project => project.id === keepId)
+      : null;
+    return [['', 'بدون پروژه'], ...(keep ? [keep, ...projects] : projects).map(project => [project.id, project.name])];
+  }
+
+  function refreshProjectOptions({ dropMismatch = false } = {}) {
+    if (!selectField('projectId')) return;
+    const area = selectValueOf('area');
+    const current = selectValueOf('projectId');
+    const project = state.projects.find(item => item.id === current);
+    const mismatch = Boolean(project && area && project.area !== area);
+    const keep = dropMismatch && mismatch ? '' : current;
+    setSelectOptions('projectId', projectOptions(area, keep), keep);
+    setFieldHint('projectId', !state.projects.length
+      ? 'هنوز پروژه‌ای نساخته‌ای؛ اول از صفحهٔ پروژه‌ها یکی بساز.'
+      : area && !state.projects.some(item => item.area === area)
+        ? 'برای این حوزه پروژه‌ای ثبت نشده؛ می‌توانی بدون پروژه ذخیره کنی.'
+        : 'فقط پروژه‌های همین حوزه فهرست می‌شوند.');
+    return mismatch && dropMismatch;
+  }
+
+  function refreshPhaseOptions() {
+    const projectId = selectValueOf('projectId');
+    const project = state.projects.find(item => item.id === projectId);
+    const phases = project?.phases || [];
+    const current = selectValueOf('phaseId');
+    setSelectOptions('phaseId',
+      [['', 'بدون فاز'], ...phases.map(phase => [phase.id, phase.title])],
+      phases.some(phase => phase.id === current) ? current : '');
+    setFieldDisabled('phaseId', !phases.length);
+    setFieldHint('phaseId', phases.length
+      ? 'فازهای همین پروژه.'
+      : project
+        ? 'این پروژه هنوز فازی ندارد؛ از صفحهٔ پروژه‌ها اضافه کن.'
+        : 'اول پروژه را انتخاب کن تا فازهایش بیاید.');
+  }
+
+  function refreshRepeatFields() {
+    if (!selectField('repeat')) return;
+    const recurring = selectValueOf('repeat') !== 'none';
+    setFieldDisabled('repeatUntil', !recurring);
+    setFieldHint('repeatUntil', recurring
+      ? 'تاریخ پایان تکرار؛ خالی بگذار تا بی‌پایان تکرار شود.'
+      : 'برای تعیین پایان، اول تکرار را روشن کن.');
+  }
+
+  function refreshLaneField() {
+    if (!selectField('lane')) return;
+    const done = selectValueOf('status') === 'done';
+    setFieldDisabled('lane', done);
+    setFieldHint('lane', done
+      ? 'کار انجام‌شده در ستون «انجام‌شده» می‌ماند.'
+      : 'NOW حداکثر سه کار و NEXT حداکثر ده کار می‌پذیرد.');
+  }
+
+  function syncFormDependencies(changed) {
+    if (formSyncing) return;
+    formSyncing = true;
+    try {
+      if (changed === 'area' && formType === 'task') {
+        refreshProjectOptions({ dropMismatch: true });
+        refreshPhaseOptions();
+      } else if (changed === 'projectId' && formType === 'task') {
+        refreshPhaseOptions();
+      } else if (changed === 'repeat') {
+        refreshRepeatFields();
+      } else if (changed === 'status' && formType === 'task') {
+        refreshLaneField();
+      }
+    } finally {
+      formSyncing = false;
+    }
+  }
+
+  function syncInitialFormState() {
+    if (formType === 'task') {
+      refreshProjectOptions();
+      refreshPhaseOptions();
+      refreshLaneField();
+    }
+    refreshRepeatFields();
+  }
+
+  function bindFormControls() {
+    document.addEventListener('click', event => {
+      const trigger = event.target.closest('[data-select-trigger]');
+      if (trigger) {
+        const fieldEl = trigger.closest('.select-field');
+        if (fieldEl.classList.contains('is-open')) closeSelect(fieldEl, true);
+        else openSelect(fieldEl);
+        return;
+      }
+      const option = event.target.closest('.select-menu [role="option"]');
+      if (option) {
+        commitSelectOption(option);
+        return;
+      }
+      if (!event.target.closest('.select-field')) closeAllSelects();
+    });
+
+    document.addEventListener('keydown', event => {
+      const fieldEl = event.target.closest?.('.select-field');
+      if (!fieldEl) return;
+      const trigger = fieldEl.querySelector('.select-trigger');
+      const open = fieldEl.classList.contains('is-open');
+      if (event.target === trigger) {
+        if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) {
+          event.preventDefault();
+          if (open) moveSelectFocus(fieldEl, event.key === 'ArrowUp' ? -1 : 1);
+          else openSelect(fieldEl, event.key === 'ArrowUp' ? 'last' : 'selected');
+        } else if (event.key === 'Escape' && open) {
+          event.preventDefault();
+          closeSelect(fieldEl, true);
+        } else if (event.key === 'Tab' && open) {
+          closeSelect(fieldEl);
+        }
+        return;
+      }
+      if (!open) return;
+      if (event.key === 'ArrowDown') { event.preventDefault(); moveSelectFocus(fieldEl, 1); }
+      else if (event.key === 'ArrowUp') { event.preventDefault(); moveSelectFocus(fieldEl, -1); }
+      else if (event.key === 'Home') { event.preventDefault(); selectNodes(fieldEl)[0]?.focus(); }
+      else if (event.key === 'End') { event.preventDefault(); const nodes = selectNodes(fieldEl); nodes[nodes.length - 1]?.focus(); }
+      else if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        if (document.activeElement?.getAttribute('role') === 'option') commitSelectOption(document.activeElement);
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        closeSelect(fieldEl, true);
+      } else if (event.key === 'Tab') {
+        closeSelect(fieldEl);
+      }
+    });
+
+    document.addEventListener('change', event => {
+      const name = event.target?.getAttribute?.('name');
+      if (event.target?.type === 'hidden' && selectField(name)) syncFormDependencies(name);
+    }, true);
+
+    // Keep the popup attached to its trigger when the dialog scrolls or the
+    // viewport changes, instead of letting it drift away from the field.
+    const repositionOpenSelect = () => {
+      const fieldEl = $('#formFields .select-field.is-open');
+      if (fieldEl) positionSelectMenu(fieldEl);
+    };
+    window.addEventListener('scroll', repositionOpenSelect, true);
+    window.addEventListener('resize', repositionOpenSelect);
   }
 
   function openModal(type, id = null, template = null) {
@@ -1581,115 +1877,144 @@
     modalReturnFocus = document.activeElement;
     const list = type === 'task' ? state.tasks : type === 'project' ? state.projects : type === 'event' ? state.events : type === 'timeBlock' ? state.timeBlocks : type === 'domain' ? state.domains : state.notes;
     const object = template || (id ? list.find(item => item.id === id) : {});
-    if (id && !object) { toast('مورد موردنظر پیدا نشد.', 'error'); return; }
+    if (id && !object) { toast('آیتم انتخابی پیدا نشد.', 'error'); return; }
     const isTask = type === 'task';
     const isProject = type === 'project';
     const isEvent = type === 'event';
     const isTimeBlock = type === 'timeBlock';
     const isNote = type === 'note';
     const isDomain = type === 'domain';
-    const headings = {task:id?'ویرایش کار':'ثبت کار یا ورودی',project:id?'ویرایش پروژه':'پروژه جدید',event:id?'ویرایش رویداد':'ثبت رویداد',timeBlock:id?'ویرایش Time Block':'ثبت Time Block',note:id?'ویرایش یادداشت':'یادداشت جدید',domain:id?'ویرایش حوزه':'حوزه جدید'};
-    $('#modalTitle').textContent = headings[type] || 'ثبت مورد جدید';
+    const headings = {task:id?'ویرایش کار':'کار تازه',project:id?'ویرایش پروژه':'پروژهٔ تازه',event:id?'ویرایش رویداد':'رویداد تازه',timeBlock:id?'ویرایش Time Block':'Time Block تازه',note:id?'ویرایش منبع':'منبع تازه',domain:id?'ویرایش حوزه':'حوزهٔ تازه'};
+    const helpTexts = {
+      task: 'فقط عنوان لازم است؛ بقیه را هر وقت خواستی کامل کن.',
+      project: 'نام و حوزه را مشخص کن؛ بقیه در طول کار جا می‌افتد.',
+      event: 'زمان‌ها به وقت محلی همین دستگاه ثبت می‌شوند.',
+      timeBlock: 'بازهٔ زمانی واقعی را ثبت کن تا گزارش‌ها دقیق شوند.',
+      note: 'منبع یا یادداشتت را با دسته‌بندی روشن ذخیره کن.',
+      domain: 'حوزهای که می‌خواهی در آن رشد کنی را تعریف کن.'
+    };
+    $('#modalTitle').textContent = headings[type] || 'آیتم تازه';
+    $('#modalHelp').textContent = helpTexts[type] || 'فیلدهای موردنیاز را کامل کن و ذخیره را بزن.';
     let html = '';
 
     if (isTask) {
-      html += field('عنوان کار','title',object.title,'text',null,true,true);
-      html += field('حوزهٔ زندگی','area',object.area || '','select',[['','بدون حوزه'],...state.domains.map(domain => [domain.id,domain.name])]);
-      html += field('پروژهٔ مرتبط','projectId',object.projectId || '','select',[['','بدون پروژه'],...state.projects.map(project => [project.id,project.name])]);
-      html += field('فاز مرتبط','phaseId',object.phaseId || '','select',[['','بدون فاز'],...state.projects.flatMap(project=>(project.phases||[]).map(phase=>[phase.id,project.name+' › '+phase.title]))]);
-      html += field('جایگاه در صف','lane',object.done ? (object.previousLane || 'inbox') : (object.lane || 'inbox'),'select',[['inbox','ورودی'],['now','NOW'],['next','NEXT'],['someday','SOMEDAY']]);
-      html += field('وضعیت اجرا','status',object.status || (object.done?'done':'todo'),'select',[['todo','برای انجام'],['in_progress','در حال انجام'],['blocked','مسدود'],['done','انجام‌شده']]);
-      html += field('اولویت','priority',object.priority || 'متوسط','select',[['بالا','بالا'],['متوسط','متوسط'],['پایین','پایین']]);
-      html += field('موعد','due',object.due || '','date');
-      html += field('ساعت موعد','time',object.time || '','time');
-      html += field('تکرار','repeat',object.repeat || 'none','select',[['none','بدون تکرار'],['daily','روزانه'],['weekly','هفتگی'],['monthly','ماهانه']]);
-      html += field('تکرار تا تاریخ (اختیاری)','repeatUntil',object.repeatUntil || '','date');
-      html += field('برچسب‌ها','tags',Array.isArray(object.tags)?object.tags.join('، '):object.tags || '','text',null,true);
-      html += field('لینک مرتبط','url',object.url,'url',null,true);
-      html += field('توضیح','description',object.description,'textarea',null,true);
-      html += '<div class="field full"><small id="taskCapacityHint" class="setting-hint">NOW حداکثر ۳ کار و NEXT حداکثر ۵ کار؛ محدودیت هنگام ذخیره دوباره بررسی می‌شود.</small></div>';
+      html += formSection('ماهیت کار',
+        field('عنوان کار','title',object.title,'text',null,true,true) +
+        field('توضیح','description',object.description,'textarea',null,true));
+      html += formSection('جایگاه و ارتباط',
+        field('حوزهٔ زندگی','area',object.area || '','select',[['','بدون حوزه'],...state.domains.map(domain => [domain.id,domain.name])],false,false,'کار را به یکی از حوزه‌های زندگی وصل کن.') +
+        field('پروژهٔ مرتبط','projectId',object.projectId || '','select',[['','بدون پروژه'],...state.projects.map(project => [project.id,project.name])],false,false,'با انتخاب حوزه، فهرست پروژه‌ها فیلتر می‌شود.') +
+        field('فاز','phaseId',object.phaseId || '','select',[['','بدون فاز']],false,false,'اول پروژه را انتخاب کن تا فازهایش بیاید.') +
+        field('اولویت','priority',object.priority || 'متوسط','select',[['بالا','بالا'],['متوسط','متوسط'],['پایین','پایین']],false,false,'اولویت اجرا در صفحهٔ امروز.') +
+        field('برچسب‌ها','tags',Array.isArray(object.tags)?object.tags.join('، '):object.tags || '','text',null,true,false,'با ویرگول جدا کن: تیم، مشتری، پیگیری'));
+      html += formSection('زمان و تکرار',
+        field('جایگاه در صف','lane',object.done ? (object.previousLane || 'inbox') : (object.lane || 'inbox'),'select',[['inbox','ورودی'],['now','NOW'],['next','NEXT'],['someday','SOMEDAY']],false,false,'ستون صف؛ با وضعیت «انجام‌شده» هماهنگ می‌شود.') +
+        field('وضعیت اجرا','status',object.status || (object.done?'done':'todo'),'select',[['todo','برای انجام'],['in_progress','در حال انجام'],['blocked','مسدود'],['done','انجام‌شده']],false,false,'با انتخاب «انجام‌شده» کار از صف فعال خارج می‌شود.') +
+        field('موعد (میلادی)','due',object.due || '','date',null,false,false,'برای کار تکرارشونده، این تاریخ شروع تکرار است.') +
+        field('ساعت','time',object.time || '','time',null,false,false,'اختیاری؛ فقط اگر ساعت مشخصی مدنظر داری.') +
+        field('تکرار','repeat',object.repeat || 'none','select',[['none','بدون تکرار'],['daily','روزانه'],['weekly','هفتگی'],['monthly','ماهانه']],false,false,'کار تکرارشونده بعد از اتمام دوباره ساخته می‌شود.') +
+        field('تکرار تا تاریخ (میلادی)','repeatUntil',object.repeatUntil || '','date',null,false,false,'تاریخ پایان تکرار؛ خالی بگذار تا بی‌پایان تکرار شود.') +
+        '<div class="field full"><small id="taskCapacityHint" class="field-hint">NOW حداکثر سه کار و NEXT حداکثر ده کار را نگه می‌دارد.</small></div>');
+      html += formSection('پیوند',
+        field('لینک مرتبط','url',object.url,'url',null,true,false,'فقط نشانی http یا https پذیرفته می‌شود.'));
     } else if (isProject) {
-      html += field('نام پروژه','name',object.name,'text',null,true,true);
-      html += field('نوع','kind',object.kind || 'محصول','text');
-      html += field('وضعیت','status',object.status || 'idea','select',[['active','فعال'],['paused','متوقف'],['idea','ایده'],['done','تمام‌شده']]);
-      html += field('حوزه','area',object.area || 'products','select',state.domains.map(domain => [domain.id,domain.name]));
-      html += field('شرح','desc',object.desc,'textarea',null,true);
-      html += field('فناوری‌ها / برچسب‌ها','stack',object.stack,'text',null,true);
-      html += field('مخزن کد / GitHub','repositoryUrl',object.repositoryUrl,'url',null,true);
-      html += field('دمو / نسخهٔ آنلاین','demoUrl',object.demoUrl,'url',null,true);
-      html += field('وب‌سایت پروژه','url',object.url,'url',null,true);
-      html += field('اقدام بعدی','next',object.next,'text',null,true);
-      html += field('هدف و نتیجهٔ مورد انتظار','goal',object.goal,'textarea',null,true);
-      html += field('اولویت پروژه','priority',object.priority || 'normal','select',[['critical','بحرانی'],['high','بالا'],['normal','معمولی'],['low','پایین']]);
-      html += field('مانع فعلی','blocker',object.blocker,'textarea',null,true);
-      html += field('ریسک اصلی','risk',object.risk,'textarea',null,true);
-      html += field('تصمیم ثبت‌شده','decision',object.decision,'textarea',null,true);
-      html += field('تغییر دامنه / Scope Change','scopeChange',object.scopeChange,'textarea',null,true);
+      html += formSection('شناسنامهٔ پروژه',
+        field('نام پروژه','name',object.name,'text',null,true,true) +
+        field('نوع','kind',object.kind || 'محصول','text') +
+        field('وضعیت','status',object.status || 'idea','select',[['active','فعال'],['paused','متوقف'],['idea','ایده'],['done','تمام‌شده']]) +
+        field('حوزه','area',object.area || 'products','select',state.domains.map(domain => [domain.id,domain.name])) +
+        field('توضیح','desc',object.desc,'textarea',null,true));
+      html += formSection('اجرا و اولویت',
+        field('اولویت','priority',object.priority || 'normal','select',[['critical','بحرانی'],['high','بالا'],['normal','معمولی'],['low','پایین']]) +
+        field('قدم بعدی','next',object.next,'text',null,true) +
+        field('هدف این فصل','goal',object.goal,'textarea',null,true) +
+        field('مانع فعلی','blocker',object.blocker,'textarea',null,true) +
+        field('ریسک','risk',object.risk,'textarea',null,true));
+      html += formSection('تصمیم‌ها',
+        field('آخرین تصمیم','decision',object.decision,'textarea',null,true) +
+        field('تغییر محدوده / Scope Change','scopeChange',object.scopeChange,'textarea',null,true));
+      html += formSection('پیوندها',
+        field('تکنولوژی‌ها / استک','stack',object.stack,'text',null,true) +
+        field('مخزن / GitHub','repositoryUrl',object.repositoryUrl,'url',null,true) +
+        field('دمو / نسخهٔ زنده','demoUrl',object.demoUrl,'url',null,true) +
+        field('مستندات پروژه','url',object.url,'url',null,true));
     } else if (isEvent) {
       const teamId = object.teamId || 'work';
       const pills = state.teams.map(team => `<label class="team-pill"><input type="radio" name="teamId" value="${escapeHTML(team.id)}" ${teamId === team.id ? 'checked' : ''} required><span><i class="team-dot ${escapeHTML(team.color)}"></i>${escapeHTML(team.name)}</span></label>`).join('');
-      html += field('عنوان رویداد','title',object.title,'text',null,true,true);
-      html += field('تاریخ','date',object.date || selectedDay,'date',null,false,true);
-      html += field('ساعت شروع','time',object.time || eventDraftTime || '09:00','time',null,false,true);
-      html += field('منطقه زمانی (IANA)','timeZone',object.timeZone || Data.normalizeSettings({}).timeZone,'text',null,true,true);
-      html += field('ساعت تکراری در تغییر ساعت فصلی','dstDisambiguation',object.dstDisambiguation || 'ask','select',[['ask','در صورت ابهام، ثبت را متوقف کن'],['earlier','انتخاب زمان اول'],['later','انتخاب زمان دوم']],true);
-      html += `<div class="field full"><span class="field-label">تیم / حوزه</span><div class="team-pills">${pills}</div></div>`;
-      html += '<div class="field"><label for="duration">مدت (دقیقه)</label><input id="duration" name="duration" type="number" min="15" max="720" step="15" value="' + escapeHTML(String(object.duration || 60)) + '" required></div>';
-      html += field('مکان / محل','location',object.location,'text');
-      html += field('تکرار','repeat',object.repeat || 'none','select',[['none','بدون تکرار'],['weekly','هر هفته']]);
-      html += field('تکرار تا تاریخ (اختیاری)','repeatUntil',object.repeatUntil || '','date');
-      html += field('لینک جلسه / منبع','url',object.url,'url',null,true);
-      html += field('توضیح و جزئیات','description',object.description,'textarea',null,true);
+      html += formSection('جزئیات رویداد',
+        field('عنوان رویداد','title',object.title,'text',null,true,true) +
+        field('تاریخ (میلادی)','date',object.date || selectedDay,'date',null,false,true) +
+        field('ساعت شروع','time',object.time || eventDraftTime || '09:00','time',null,false,true) +
+        field('مدت (دقیقه)','duration',String(object.duration || 60),'number',null,false,true) +
+        field('مکان / لینک جلسه','location',object.location,'text',null,true) +
+        field('توضیح','description',object.description,'textarea',null,true));
+      html += formSection('تکرار',
+        field('تکرار','repeat',object.repeat || 'none','select',[['none','بدون تکرار'],['weekly','هر هفته']],false,false,'رویداد تکرارشونده در تقویم هفتگی تکرار می‌شود.') +
+        field('تکرار تا تاریخ (میلادی)','repeatUntil',object.repeatUntil || '','date',null,false,false,'تاریخ پایان تکرار؛ خالی بگذار تا بی‌پایان تکرار شود.'));
+      html += formSection('حضور و تنظیمات زمانی',
+        `<div class="field full"><span class="field-label" id="teamLabel">تیم / افراد</span><div class="team-pills" role="radiogroup" aria-labelledby="teamLabel">${pills}</div></div>` +
+        field('منطقهٔ زمانی (IANA)','timeZone',object.timeZone || Data.normalizeSettings({}).timeZone,'text',null,true,true,'مثال: Asia/Tehran') +
+        field('رفتار ساعت تابستانی','dstDisambiguation',object.dstDisambiguation || 'ask','select',[['ask','از من بپرس اگر مبهم بود'],['earlier','وقوع زودتر'],['later','وقوع دیرتر']],true) +
+        field('پیوند رویداد','url',object.url,'url',null,true));
     } else if (isTimeBlock) {
       const zone=object.timeZone||Data.normalizeSettings({}).timeZone;
       let startDate=selectedDay||localISO(),startTime='09:00',endDate=selectedDay||localISO(),endTime='10:00';
       try{if(object.startAt){const p=Time.getZonedParts(object.startAt,zone);startDate=[p.year,String(p.month).padStart(2,'0'),String(p.day).padStart(2,'0')].join('-');startTime=String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0');}if(object.endAt){const p=Time.getZonedParts(object.endAt,zone);endDate=[p.year,String(p.month).padStart(2,'0'),String(p.day).padStart(2,'0')].join('-');endTime=String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0');}}catch{}
-      html += field('عنوان Time Block','title',object.title,'text',null,true,true);
-      html += field('تاریخ شروع','date',startDate,'date',null,false,true);
-      html += field('ساعت شروع','startTime',startTime,'time',null,false,true);
-      html += field('تاریخ پایان','endDate',endDate,'date',null,false,true);
-      html += field('ساعت پایان','endTime',endTime,'time',null,false,true);
-      html += field('منطقه زمانی (IANA)','timeZone',zone,'text',null,true,true);
-      html += field('ابهام ساعت DST','dstDisambiguation',object.dstDisambiguation||'ask','select',[['ask','در صورت ابهام، ثبت را متوقف کن'],['earlier','زمان اول'],['later','زمان دوم']],true);
-      html += field('دسته زمان','category',object.category||'work','select',[['work','کار'],['study','مطالعه'],['health','سلامت'],['project','پروژه'],['personal','شخصی'],['other','سایر']]);
-      html += field('کار مرتبط','taskId',object.taskId||'','select',[['','بدون کار'],...state.tasks.map(item=>[item.id,item.title])],true);
-      html += field('پروژه مرتبط','projectId',object.projectId||'','select',[['','بدون پروژه'],...state.projects.map(item=>[item.id,item.name])],true);
-      html += field('دقیقه واقعی انجام‌شده (اختیاری)','actualMinutes',object.actualMinutesRecorded?String(object.actualMinutes):'','number');
-      html += field('یادداشت','notes',object.notes||'','textarea',null,true);
-      html += '<div class="field full"><small class="setting-hint">زمان برنامه‌ریزی‌شده با زمان واقعی یکی نیست؛ تا وقتی دقیقه واقعی را ثبت نکنی در تحلیل تخصیص زمان محاسبه نمی‌شود.</small></div>';
+      html += formSection('بازهٔ زمانی',
+        field('عنوان Time Block','title',object.title,'text',null,true,true) +
+        field('تاریخ شروع (میلادی)','date',startDate,'date',null,false,true) +
+        field('ساعت شروع','startTime',startTime,'time',null,false,true) +
+        field('تاریخ پایان (میلادی)','endDate',endDate,'date',null,false,true) +
+        field('ساعت پایان','endTime',endTime,'time',null,false,true) +
+        field('دقیقهٔ واقعی','actualMinutes',object.actualMinutesRecorded?String(object.actualMinutes):'','number',null,false,false,'اگر خالی بماند، از بازهٔ برنامه‌ریزی‌شده محاسبه می‌شود.'));
+      html += formSection('ارتباط',
+        field('دسته','category',object.category||'work','select',[['work','کار'],['study','مطالعه'],['health','سلامت'],['project','پروژه'],['personal','شخصی'],['other','دیگر']]) +
+        field('کار مرتبط','taskId',object.taskId||'','select',[['','بدون کار'],...state.tasks.map(item=>[item.id,item.title])],true) +
+        field('پروژهٔ مرتبط','projectId',object.projectId||'','select',[['','بدون پروژه'],...state.projects.map(item=>[item.id,item.name])],true));
+      html += formSection('تنظیمات زمانی',
+        field('منطقهٔ زمانی (IANA)','timeZone',zone,'text',null,true,true) +
+        field('رفتار ساعت تابستانی','dstDisambiguation',object.dstDisambiguation||'ask','select',[['ask','از من بپرس اگر مبهم بود'],['earlier','وقوع زودتر'],['later','وقوع دیرتر']],true));
+      html += formSection('یادداشت',
+        field('یادداشت','notes',object.notes||'','textarea',null,true));
     } else if (isDomain) {
-      html += field('نام حوزه','name',object.name,'text',null,true,true);
-      html += field('شناسه حوزه مادر','taxonomyId',object.taxonomyId || (Data.DOMAIN_REGISTRY.some(item=>item.id===object.id)?object.id:''),'select',[['','حوزه سفارشی'],...Data.DOMAIN_REGISTRY.map(item=>[item.id,item.name])],true);
-      html += field('جایگاه در هاب','category',object.category || domainCategoryFor(object) || (id ? '' : (template ? domainCategoryFor({id:template.id}) : selectedHubCategory)),'select',[['','بدون دسته‌بندی'],...HUB_CATEGORIES.map(category=>[category.id,category.title])],true);
-      html += field('شرح','desc',object.desc,'text',null,true);
-      html += field('دامنه مسئولیت','scope',object.scope,'text',null,true);
-      html += field('وضعیت فعلی','status',object.status,'text',null,true);
-      html += field('اولویت','priority',object.priority || '','select',[['','تعیین نشده'],['بالا','بالا'],['متوسط','متوسط'],['پایین','پایین']]);
-      html += field('لینک مرجع حوزه','url',object.url,'url',null,true);
-      html += field('یادداشت','notes',object.notes,'textarea',null,true);
+      html += formSection('شناسنامهٔ حوزه',
+        field('نام حوزه','name',object.name,'text',null,true,true) +
+        field('حوزهٔ مرجع','taxonomyId',object.taxonomyId || (Data.DOMAIN_REGISTRY.some(item=>item.id===object.id)?object.id:''),'select',[['','بدون مرجع'],...Data.DOMAIN_REGISTRY.map(item=>[item.id,item.name])],true) +
+        field('دستهٔ هاب','category',object.category || domainCategoryFor(object) || (id ? '' : (template ? domainCategoryFor({id:template.id}) : selectedHubCategory)),'select',[['','بدون دسته'],...HUB_CATEGORIES.map(category=>[category.id,category.title])]) +
+        field('اولویت','priority',object.priority || '','select',[['','بدون اولویت'],['بالا','بالا'],['متوسط','متوسط'],['پایین','پایین']]) +
+        field('توضیح کوتاه','desc',object.desc,'text',null,true) +
+        field('محدودهٔ کار','scope',object.scope,'text',null,true) +
+        field('وضعیت','status',object.status,'text',null,true));
+      html += formSection('پیوند و یادداشت',
+        field('پیوند مرتبط','url',object.url,'url',null,true) +
+        field('یادداشت','notes',object.notes,'textarea',null,true));
     } else if (isNote) {
-      html += field('عنوان منبع / مقاله','title',object.title,'text',null,true,true);
-      html += field('نوع منبع','resourceType',object.resourceType || 'note','select',[['note','یادداشت'],['article','مقاله'],['paper','مقالهٔ علمی'],['book','کتاب'],['course','دوره'],['document','سند']]);
-      html += field('لینک اصلی / DOI','url',object.url,'url',null,true);
-      html += field('نویسنده / پدیدآور','authors',object.authors,'text',null,true);
-      html += field('سال انتشار','year',object.year,'number');
-      html += field('حوزه مرتبط','area',object.area || '','select',[['','بدون حوزه'],...state.domains.map(domain => [domain.id,domain.name])]);
-      html += field('برچسب‌ها','tags',object.tags,'text',null,true);
-      html += field('متن، چکیده یا یادداشت','content',object.content,'textarea',null,true,true);
+      html += formSection('منبع',
+        field('عنوان منبع / یادداشت','title',object.title,'text',null,true,true) +
+        field('نوع منبع','resourceType',object.resourceType || 'note','select',[['note','یادداشت'],['article','مقاله'],['paper','مقالهٔ علمی'],['book','کتاب'],['course','دوره'],['document','سند']]) +
+        field('سال','year',object.year,'number') +
+        field('نویسنده / منبع','authors',object.authors,'text',null,true) +
+        field('لینک / DOI','url',object.url,'url',null,true));
+      html += formSection('دسته‌بندی',
+        field('حوزهٔ زندگی','area',object.area || '','select',[['','بدون حوزه'],...state.domains.map(domain => [domain.id,domain.name])]) +
+        field('برچسب‌ها','tags',object.tags,'text',null,true,false,'با ویرگول جدا کن.'));
+      html += formSection('متن',
+        field('خلاصه / یادداشت','content',object.content,'textarea',null,true,true));
     }
 
-    if (id && isEvent) html += `<div class="field full"><button type="button" class="btn danger" data-delete-event="${escapeHTML(id)}">حذف رویداد</button></div>`;
-    if (id && isTimeBlock) html += `<div class="field full"><button type="button" class="btn danger" data-delete-time-block="${escapeHTML(id)}">حذف Time Block</button></div>`;
+    if (id && isEvent) html += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-event="${escapeHTML(id)}">حذف رویداد</button></div>`;
+    if (id && isTimeBlock) html += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-time-block="${escapeHTML(id)}">حذف Time Block</button></div>`;
     if (id && isTask) {
-      html += `<div class="field full"><button type="button" class="btn danger" data-delete-task="${escapeHTML(id)}">حذف کار</button></div>`;
-      html += '<section class="field full task-history-panel"><b>تاریخچهٔ تغییرات</b>' + taskHistoryMarkup(id) + '</section>';
+      html += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-task="${escapeHTML(id)}">حذف کار</button></div>`;
+      html += '<section class="field full task-history-panel"><b>تاریخچهٔ تغییرها</b>' + taskHistoryMarkup(id) + '</section>';
     }
-    if (id && isProject) html += `<div class="field full"><button type="button" class="btn danger" data-delete-project="${escapeHTML(id)}">حذف پروژه</button></div>`;
-    if (id && isNote) html += `<div class="field full"><button type="button" class="btn danger" data-delete-note="${escapeHTML(id)}">حذف یادداشت</button></div>`;
-    if (id && isDomain) html += `<div class="field full"><button type="button" class="btn danger" data-delete-domain="${escapeHTML(id)}">حذف حوزه</button></div>`;
+    if (id && isProject) html += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-project="${escapeHTML(id)}">حذف پروژه</button></div>`;
+    if (id && isNote) html += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-note="${escapeHTML(id)}">حذف منبع</button></div>`;
+    if (id && isDomain) html += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-domain="${escapeHTML(id)}">حذف حوزه</button></div>`;
 
     const formFields = $('#formFields');
     formFields.innerHTML = html;
+    syncInitialFormState();
     $('#modal').classList.add('open');
     $('#modal').setAttribute('aria-hidden','false');
     document.body.classList.add('modal-open');
@@ -1701,7 +2026,7 @@
       if (!formFields.isConnected || !$('#modal').classList.contains('open')) return;
       const active = document.activeElement;
       if (active && active !== document.body && formFields.contains(active)) return;
-      formFields.querySelector('input:not([type=radio]), textarea, select')?.focus();
+      formFields.querySelector('input:not([type=radio]), textarea')?.focus();
     }, 40);
   }
 
@@ -2406,6 +2731,9 @@
 
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape') {
+        // An open option list swallows Escape first: it must close the list and
+        // keep the dialog (and the user's unsaved work) open.
+        if ($('#formFields .select-field.is-open')) return;
         if ($('#modal').classList.contains('open')) closeModal();
         if ($('#searchOverlay').classList.contains('open')) closeSearch();
       }
@@ -2427,6 +2755,7 @@
       await installPrompt.userChoice;
       installPrompt = null; $('#installApp').hidden = true;
     });
+    bindFormControls();
   }
 
   bind();
