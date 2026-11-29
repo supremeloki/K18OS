@@ -202,6 +202,13 @@ test('workspace sync uses private cloud storage and preserves local-first writes
   assert.match(app, /AbortSignal\.timeout\(10000\)/);
   assert.match(api, /BlobPreconditionFailedError/);
   assert.match(api, /MAX_BYTES/);
+  assert.match(api, /function strongValidator/);
+  assert.match(api, /const etag = strongValidator\(blob\.blob\.etag\)/);
+  assert.match(api, /return json\(\{ state, etag \}, 200, \{ ETag: etag \}\)/);
+  assert.match(api, /isPreconditionConflict\(error\)/);
+  assert.match(app, /function strongEtag/);
+  assert.match(app, /const validator = strongEtag\(etag\)/);
+  assert.match(app, /function snapshotFingerprint/);
   assert.match(html, /فضای ابری خصوصی K18OS/);
 });
 
