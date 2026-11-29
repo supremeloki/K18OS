@@ -29,3 +29,18 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+Webfonts
+
+K18OS self-hosts two font families instead of loading them from a third-party CDN, so the
+app renders with its real typeface in airplane mode and makes no cross-origin font request.
+
+- **Sora** — Copyright 2019 The Sora Project Authors (https://github.com/sora-xor/sora-font)
+- **Vazirmatn** — Copyright 2015 The Vazirmatn Project Authors (https://github.com/rastikerdar/vazirmatn)
+
+Both families are distributed under the SIL Open Font License, Version 1.1. The full license
+text ships next to the font files as `fonts/OFL-Sora.txt` and `fonts/OFL-Vazirmatn.txt`, and the
+`.woff2` subsets are unmodified copies of the files served by Google Fonts.
+

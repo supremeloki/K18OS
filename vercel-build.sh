@@ -36,6 +36,10 @@ cp source-snapshot/index.html \
    source-snapshot/icon-512.webp \
    public/
 
+# Self-hosted webfonts: one local, cacheable origin instead of a third-party CSS chain.
+mkdir -p public/fonts
+cp source-snapshot/fonts/*.woff2 source-snapshot/fonts/OFL-*.txt public/fonts/
+
 # Verify the exact production artifact, not only the canonical source tree.
 test -s public/index.html
 test -s public/design-system.css
@@ -55,3 +59,10 @@ grep -q 'id="appSplash"' public/index.html
 grep -q 'id="thinkingOrb"' public/index.html
 grep -q 'orb-loader.js' public/index.html
 grep -q 'MIN_VISIBLE_MS = 900' public/orb-loader.js
+test -s public/fonts/vazirmatn-arabic.woff2
+test -s public/fonts/sora-latin.woff2
+grep -q "url(fonts/vazirmatn-arabic.woff2)" public/styles.css
+if grep -rq 'fonts\.googleapis\.com\|fonts\.gstatic\.com' public/index.html public/styles.css; then
+  echo 'third-party font origin leaked into the artifact' >&2
+  exit 1
+fi

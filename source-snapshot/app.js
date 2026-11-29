@@ -2483,5 +2483,6 @@
     setCalendarMode,
     render
   };
-  window.K18Splash?.finish();
+  if (window.K18Splash) window.K18Splash.finish();
+  else document.body.classList.remove('app-booting');
 })();

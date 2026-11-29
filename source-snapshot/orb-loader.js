@@ -85,6 +85,8 @@
   retryButton?.addEventListener('click', () => window.location.reload());
   bootTimer = window.setTimeout(() => {
     if (finished || finishing) return;
+    // Boot stalled: never leave the shell hidden behind a splash the user cannot dismiss.
+    document.body.classList.remove('app-booting');
     const recovery = document.getElementById('splashRecovery');
     if (recovery) recovery.hidden = false;
     splash.classList.add('boot-stalled');
@@ -99,8 +101,19 @@
       if (finished) return;
       finished = true;
       stop();
-      splash.classList.add('is-leaving');
-      window.setTimeout(() => splash.remove(), 320);
+      // Reveal after a full layout frame so boot-time reflow cannot reach the
+      // user as a visible layout shift, without delaying the first app paint.
+      // The timer is a failsafe for background tabs where rAF is throttled.
+      let revealed = false;
+      const reveal = () => {
+        if (revealed) return;
+        revealed = true;
+        document.body.classList.remove('app-booting');
+        splash.classList.add('is-leaving');
+        window.setTimeout(() => splash.remove(), 320);
+      };
+      window.requestAnimationFrame(() => window.requestAnimationFrame(reveal));
+      window.setTimeout(reveal, 600);
     }, remaining);
   }};
 })();

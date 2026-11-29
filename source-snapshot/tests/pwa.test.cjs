@@ -147,7 +147,7 @@ test('initial splash uses the ThinkingOrbs Composing canvas and stays visible fo
   assert.match(orbLoader, /SEGS = 44/);
   assert.match(orbLoader, /GHOSTS = 38/);
   assert.match(orbLoader, /prefers-reduced-motion/);
-  assert.ok(app.includes('window.K18Splash?.finish()'));
+  assert.ok(app.includes('if (window.K18Splash) window.K18Splash.finish();'));
   assert.ok(sw.includes('orb-loader.js'));
   assert.ok(buildScript.includes('source-snapshot/orb-loader.js'), 'production build must copy the orb loader');
   assert.ok(buildScript.includes("test -s public/index.html"));
@@ -155,12 +155,12 @@ test('initial splash uses the ThinkingOrbs Composing canvas and stays visible fo
   assert.ok(buildScript.includes("grep -q 'id=") && buildScript.includes("thinkingOrb"), 'production build must assert the orb canvas is shipped');
   assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 900' public/orb-loader.js"));
 
-  assert.ok(sw.includes('k18os-v6-1-0-release-1'));
+  assert.match(sw, /k18os-v6-1-0-release-\d+/, 'shell cache must be versioned so updates purge stale assets');
   assert.match(orbLoader, /MIN_VISIBLE_MS = 900/);
   assert.match(orbLoader, /BOOT_TIMEOUT_MS = 8000/);
   assert.match(orbLoader, /splashRecovery/);
   assert.match(html, /class="splash-card"/);
-  assert.match(html, /family=Sora/);
+  assert.match(html, /rel="preload" href="fonts\/vazirmatn-arabic\.woff2"/, 'the splash and shell share the self-hosted typefaces');
   assert.match(read('styles.css'), /\.splash-card/);
   assert.match(orbLoader, /performance\.now\(\) - splashStartedAt/);
   assert.match(orbLoader, /Math\.max\(0, MIN_VISIBLE_MS - elapsed\)/);
@@ -417,7 +417,7 @@ test('Phase 6 execution workflows are integrated and history is durable', () => 
 test('phase 8–10 engines are shipped and wired before the app modules',()=>{assert.match(html,/time-engine\.js/);assert.match(html,/life-domain-engine\.js/);assert.ok(html.indexOf('time-engine.js')<html.indexOf('app.js'));assert.ok(html.indexOf('life-domain-engine.js')<html.indexOf('app.js'));assert.match(buildScript,/public\/time-engine\.js/);assert.match(buildScript,/public\/life-domain-engine\.js/);});
 test('twelve-domain registry and review UI plus settings controls are present',()=>{assert.match(app,/window\.K18LifeDomains/);assert.match(app,/data-domain-template/);assert.match(app,/saveDomainReview/);assert.match(html,/id="timeZoneSelect"/);assert.match(html,/id="notificationsEnabled"/);assert.match(html,/id="weeklyReviewDay"/);assert.match(html,/id="settingsDiagnostics"/);});
 
-test('Phase 8 TimeBlock is included in the versioned offline shell',()=>{const dataLayer=read('data-layer.js');assert.match(sw,/k18os-v6-1-0-release-1/);assert.match(sw,/\.\/time-engine\.js/);assert.match(sw,/\.\/life-domain-engine\.js/);assert.match(html,/id="calendarAddTimeBlock"/);assert.match(html,/id="timeAllocationSummary"/);assert.match(app,/Time\.normalizeTimeBlock/);assert.match(dataLayer,/CURRENT_SCHEMA_VERSION = 8/);});
+test('Phase 8 TimeBlock is included in the versioned offline shell',()=>{const dataLayer=read('data-layer.js');assert.match(sw,/k18os-v6-1-0-release-\d+/);assert.match(sw,/\.\/time-engine\.js/);assert.match(sw,/\.\/life-domain-engine\.js/);assert.match(html,/id="calendarAddTimeBlock"/);assert.match(html,/id="timeAllocationSummary"/);assert.match(app,/Time\.normalizeTimeBlock/);assert.match(dataLayer,/CURRENT_SCHEMA_VERSION = 8/);});
 
 test('Phase 9 domain review saves are upserts by domain, cadence and date',()=>{const dataLayer=read('data-layer.js');assert.match(app,/state\.reviews\.find\(item=>item\.domainId===review\.domainId&&item\.period===review\.period&&item\.date===review\.date\)/);assert.match(dataLayer,/duplicate domain review for the same domain, period and date/);});
 
@@ -434,7 +434,7 @@ test('Phase 9 DomainEntry is versioned, offline-safe and separates objective fro
   assert.match(app,/getLatestDomainEntry/);
   assert.match(lifeDomains,/getDomainEntryHistory/);
   assert.match(api,/schemaVersion \|\| 0\) >= 8/);
-  assert.match(sw,/k18os-v6-1-0-release-1/);
+  assert.match(sw,/k18os-v6-1-0-release-\d+/);
   assert.match(designSystem,/domain-entry-form/);
   assert.match(browser,/DomainEntry must persist across a full reload/);
   assert.match(browser,/mobile 390px with Phase 9 domain entry form/);
@@ -511,7 +511,7 @@ test('deployment applies baseline browser security headers without an unsafe bla
 });
 
 test('PWA update uses a distinct cache namespace and retires the old cache only on activation', () => {
-  assert.match(sw, /k18os-v6-1-0-release-1/);
+  assert.match(sw, /k18os-v6-1-0-release-\d+/);
   assert.match(sw, /keys\.filter\(key => key !== CACHE_NAME\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
 });
@@ -540,6 +540,12 @@ test('navigation is network-first while static shell assets stay stale-while-rev
   assert.match(sw, /stale-while-revalidate/i);
   assert.ok(sw.indexOf("NAVIGATION_TIMEOUT_MS") < sw.indexOf("self.addEventListener('fetch'"), 'timeout constant must exist before the fetch handler');
   assert.doesNotMatch(sw, /caches\.match\(req\)\.then\(hit => hit \|\| fetch/, 'navigation must not be cache-first');
+  for (const font of ['sora-latin.woff2', 'sora-latin-ext.woff2', 'vazirmatn-arabic.woff2', 'vazirmatn-latin.woff2', 'vazirmatn-latin-ext.woff2']) {
+    assert.ok(sw.includes('./fonts/' + font), 'offline shell must precache ' + font + ' so text keeps its real typeface offline');
+  }
+  for (const license of ['OFL-Sora.txt', 'OFL-Vazirmatn.txt']) {
+    assert.ok(fs.existsSync(path.join(__dirname, '..', 'fonts', license)), 'self-hosted webfonts must ship their OFL license: ' + license);
+  }
 });
 
 test('release metadata stays aligned across the shell, build script and test suite', () => {
@@ -601,6 +607,10 @@ test('deployment headers harden the shell and pin the CSP hash to the real inlin
   }
   assert.match(csp, /frame-ancestors 'none'/);
   assert.match(csp, /object-src 'none'/);
+  const fontSrc = csp.split(';').map(part => part.trim()).find(part => part.startsWith('font-src'));
+  const styleSrc = csp.split(';').map(part => part.trim()).find(part => part.startsWith('style-src'));
+  assert.equal(fontSrc, "font-src 'self'", 'fonts are self-hosted, so the policy must not allow a third-party font origin');
+  assert.doesNotMatch(styleSrc, /fonts\.googleapis\.com/, 'no third-party stylesheet may be allowed once fonts are local');
 
   const swRule = vercel.headers.find(rule => rule.source === '/sw.js');
   assert.ok(swRule, 'the service worker must override caching');
@@ -653,6 +663,25 @@ test('calendar and chart controls expose ARIA relationships screen readers can f
   assert.match(html, /class="hub-directory-grid" role="group"/, 'hub directory needs a valid group role for its label');
   assert.doesNotMatch(html, /data-hub-category="[^"]+"[^>]*aria-label=/,
     'hub cards must not replace their visible title and description with a shorter label');
+});
+
+test('the shell stays unpainted until boot completes, then reveals in one frame', () => {
+  const styles = read('styles.css');
+  const orb = read('orb-loader.js');
+  assert.match(html, /<body class="app-booting">/, 'the boot class must exist before first paint');
+  assert.match(html, /rel="preload" href="fonts\/vazirmatn-arabic\.woff2" as="font" type="font\/woff2" crossorigin/,
+    'the Persian subset must start loading with the document');
+  assert.doesNotMatch(html, /fonts\.(googleapis|gstatic)\.com/, 'fonts must be served from the app origin');
+  assert.match(styles, /@font-face\{font-family:'Vazirmatn'[^}]*url\(fonts\/vazirmatn-arabic\.woff2\)[^}]*unicode-range:/,
+    'self-hosted faces must keep their unicode-range so only used subsets download');
+  assert.ok(styles.includes('body.app-booting .app,body.app-booting #mobileNav{visibility:hidden}'),
+    'the app shell must stay unpainted so boot reflow does not count as CLS');
+  assert.match(orb, /document\.body\.classList\.remove\('app-booting'\)/);
+  assert.match(orb, /requestAnimationFrame\(\(\) => window\.requestAnimationFrame\(reveal\)\)/, 'reveal after a full layout frame');
+  assert.match(orb, /window\.setTimeout\(reveal, 600\)/, 'background tabs need a failsafe reveal');
+  assert.match(app, /else document\.body\.classList\.remove\('app-booting'\)/, 'boot must not trap the shell when the splash module is unavailable');
+  assert.ok((orb.match(/classList\.remove\('app-booting'\)/g) || []).length >= 2,
+    'a stalled boot must reveal the shell instead of leaving it invisible');
 });
 
 test('keyboard users can skip the sidebar and the CI job is bounded and cached', () => {
