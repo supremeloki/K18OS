@@ -74,6 +74,12 @@ Four changes drove this:
 Re-measured under the same profile after those two changes (same machine, cold cache):
 FCP 4132 → 3340 ms, DOMContentLoaded 6151 → 4821 ms, LCP 7464 → 5940 ms, CLS still 0.
 
+Caveat: this machine is not a benchmark rig. Repeated runs of the *same* artifact under the
+same profile spread FCP over 2.8–4.9 s and LCP over 4.3–8.6 s, so single-run deltas below
+about a second are noise. The numbers above are the direction of travel, not a reproducible
+score; request count and transfer bytes are the deterministic metrics and are reported as
+such.
+
 ### Lighthouse 12 (mobile, simulated throttling)
 
 | Server | Performance | Accessibility | Best practices | SEO | LCP | TBT | CLS |
@@ -163,6 +169,21 @@ RTL form), unrelated fields paired side by side, and a submit button that fell b
 Evidence: 11 native `selectOption` calls in `tests/browser-acceptance.cjs` were replaced with a
 `chooseOption()` helper that drives the real UI and asserts the hidden input that will be submitted;
 two unit tests now forbid a regression to native selects and pin the dependency rules.
+
+## Stylesheet and font hygiene
+
+A selector-by-selector audit of both stylesheets against every JS template and the HTML found whole
+families that no longer render: the horizontal distribution bars (the donut replaced them), the
+grid-based activity matrix (it is SVG now), Life Domain cards, the old hub summary/grid, week slots,
+project status rows and a misspelled `week-calendar-panel`. Roughly sixty rules went away with no
+visual change, together with byte-identical duplicates (`html,body`, five `.week-event.team-*` blocks,
+`.splash-brand-os`, `.note-card p/small`) and a `.nav-btn.active` rule that a later one fully
+overrode.
+
+The same sweep raised every string a user actually reads. Formula explanations, check-in guidance,
+project descriptions, health rows, chart axis labels, field hints, validation errors and task-history
+details sat between 9 px and 11 px; they are now 12–13 px. Decorative eyebrows, badges and numeric
+captions stayed compact, because 9 px is fine for a two-word label and not for a sentence.
 
 ## Still open
 
