@@ -183,6 +183,8 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .exam-subject-list,.study-log-list{display:grid;gap:0;margin-top:12px}
 .exam-subject-row,.study-log-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
 .exam-subject-row>div{display:grid;gap:5px}.exam-subject-row b,.study-log-row span{font-size:12px}
+.exam-subject-actions{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.exam-subject-actions .mini-icon{padding:10px 9px;min-height:44px;display:inline-flex;align-items:center}
 .exam-subject-row small,.study-log-row small{font-size:10px;color:var(--muted)}
 .study-log-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .study-log-form button{grid-column:1/-1;justify-self:start}

@@ -668,7 +668,9 @@ async function auditStoredXss(page) {
     await mobile.locator('#modal').waitFor({ state: 'hidden' });
     await mobile.locator('#domainEntrySourceType').selectOption('self_assessment');
     assert.equal(await mobile.locator('#domainEntryValueType').inputValue(),'text','qualitative self-assessment must not expose numeric scoring');
-    assert.equal(await mobile.locator('#domainEntryValueType option[value="number"]').isDisabled(),true);
+    // Playwright's isDisabled() inspects the element itself; <option> disabled state is a
+    // DOM property, so read it directly instead of relying on actionability heuristics.
+    assert.equal(await mobile.evaluate(() => document.querySelector('#domainEntryValueType option[value="number"]').disabled),true,'qualitative self-assessment must disable the numeric value type');
     await mobile.locator('#domainEntryValue').fill('ارزیابی کیفی موبایل');
     await mobile.locator('#saveDomainEntry').click();
     await mobile.waitForFunction(() => window.K18OS.getState().domainEntries.some(item => item.sourceType==='self_assessment' && item.value==='ارزیابی کیفی موبایل'));

@@ -178,6 +178,9 @@
   let matrixHeatmapModel = null;
   let matrixActiveIndex = -1;
   let homeChartResizeObserver = null;
+  // The projects view re-renders after every inline save, which would close the
+  // <details> section the user is working in. Keep the open sections by project id.
+  let openProjectPhases = new Set();
 
   function makeId(prefix = 'id') {
     if (window.crypto?.randomUUID) return `${prefix}-${crypto.randomUUID()}`;
@@ -592,7 +595,7 @@
     const phaseMarkup = phases.map(phase => {
       const dependencies = phases.filter(item => item.id !== phase.id).map(item => `<option value="${escapeHTML(item.id)}" ${(phase.dependencies||[]).includes(item.id)?'selected':''}>${escapeHTML(item.title)}</option>`).join('');
       const linkedTasks = state.tasks.filter(task=>task.projectId===project.id&&task.phaseId===phase.id).map(task=>`<button type="button" class="link-btn" data-edit-task="${escapeHTML(task.id)}">${escapeHTML(task.title)}</button>`).join('');
-      const deliverables = (phase.deliverables||[]).map(item => `<div class="project-deliverable-row"><label class="project-deliverable"><input type="checkbox" data-project-deliverable data-project-id="${escapeHTML(project.id)}" data-phase-id="${escapeHTML(phase.id)}" data-deliverable-id="${escapeHTML(item.id)}" ${item.status==='done'?'checked':''} ${item.acceptanceCriteria?'':'disabled'}><span>${escapeHTML(item.title)}</span></label><small>معیار پذیرش: ${escapeHTML(item.acceptanceCriteria||'ثبت نشده')}</small>${!item.acceptanceCriteria?`<form class="project-inline-form" data-set-deliverable-criteria data-project-id="${escapeHTML(project.id)}" data-phase-id="${escapeHTML(phase.id)}" data-deliverable-id="${escapeHTML(item.id)}"><input name="acceptanceCriteria" required maxlength="500" placeholder="معیار پذیرش قابل سنجش"><button type="submit" class="btn ghost small">ثبت معیار</button></form>`:''}</div>`).join('');
+      const deliverables = (phase.deliverables||[]).map(item => `<div class="project-deliverable-row"><label class="project-deliverable"><input type="checkbox" data-project-deliverable data-project-id="${escapeHTML(project.id)}" data-phase-id="${escapeHTML(phase.id)}" data-deliverable-id="${escapeHTML(item.id)}" ${item.status==='done'?'checked':''} ${item.acceptanceCriteria?'':'disabled title="برای فعال‌شدن تیک، اول معیار پذیرش را ثبت کن."'}><span>${escapeHTML(item.title)}</span></label><small>معیار پذیرش: ${item.acceptanceCriteria ? escapeHTML(item.acceptanceCriteria) : 'ثبت نشده؛ برای فعال‌شدن تیک، اول معیار را ثبت کن.'}</small>${!item.acceptanceCriteria?`<form class="project-inline-form" data-set-deliverable-criteria data-project-id="${escapeHTML(project.id)}" data-phase-id="${escapeHTML(phase.id)}" data-deliverable-id="${escapeHTML(item.id)}"><input name="acceptanceCriteria" required maxlength="500" placeholder="معیار پذیرش قابل سنجش"><button type="submit" class="btn ghost small">ثبت معیار</button></form>`:''}</div>`).join('');
       return `<section class="project-phase-item">
         <div class="project-phase-head"><b>${escapeHTML(phase.title)}</b><select aria-label="وضعیت فاز ${escapeHTML(phase.title)}" data-project-phase-status data-project-id="${escapeHTML(project.id)}" data-phase-id="${escapeHTML(phase.id)}">${Object.entries(phaseStatus).map(([value,label])=>`<option value="${value}" ${phase.status===value?'selected':''}>${label}</option>`).join('')}</select></div>
         <label class="project-phase-dependencies">وابستگی به فازهای قبلی <select multiple data-project-phase-deps data-project-id="${escapeHTML(project.id)}" data-phase-id="${escapeHTML(phase.id)}" aria-label="وابستگی‌های ${escapeHTML(phase.title)}">${dependencies}</select></label>
@@ -610,7 +613,7 @@
       <div class="resource-links project-resource-links">${[externalAnchor(project.repositoryUrl,'مخزن کد'),externalAnchor(project.demoUrl,'نسخهٔ اجرا'),externalAnchor(project.url,'وب‌سایت')].filter(Boolean).join('')}</div>
       <div class="project-foot"><span>حوزه: ${escapeHTML(domain?.name || 'تعریف‌نشده')} · اولویت: ${escapeHTML(({critical:'بحرانی',high:'بالا',normal:'معمولی',low:'پایین'})[project.priority]||'معمولی')}</span><span class="project-actions"><button class="link-btn" type="button" data-edit-project="${escapeHTML(project.id)}">ویرایش</button><button class="link-btn danger-link" type="button" data-delete-project="${escapeHTML(project.id)}">حذف</button></span></div>
       <div class="project-next">اقدام بعدی: ${escapeHTML(project.next || 'تعریف نشده')}</div>
-      <details class="project-engine-details"><summary>فازها، زمان‌بندی، خروجی‌ها و وابستگی‌ها (${fa(phases.length)})</summary><div class="project-bottlenecks">${bottlenecks.map(item=>`<p><b>گلوگاه:</b> ${escapeHTML(phases.find(phase=>phase.id===item.phaseId)?.title||'فاز')} — ${escapeHTML(item.message)}</p>`).join('')}</div>
+      <details class="project-engine-details" data-project-details="${escapeHTML(project.id)}"${openProjectPhases.has(project.id) ? ' open' : ''}><summary>فازها، زمان‌بندی، خروجی‌ها و وابستگی‌ها (${fa(phases.length)})</summary><div class="project-bottlenecks">${bottlenecks.map(item=>`<p><b>گلوگاه:</b> ${escapeHTML(phases.find(phase=>phase.id===item.phaseId)?.title||'فاز')} — ${escapeHTML(item.message)}</p>`).join('')}</div>
         <div class="project-phase-list">${phaseMarkup || '<small>هنوز فازی برای این پروژه تعریف نشده.</small>'}</div>
         <form class="project-inline-form project-phase-form" data-add-project-phase data-project-id="${escapeHTML(project.id)}"><input name="title" required maxlength="180" placeholder="عنوان فاز جدید"><input name="startDate" type="date" aria-label="تاریخ شروع فاز"><input name="endDate" type="date" aria-label="تاریخ پایان فاز"><input name="blocker" maxlength="240" placeholder="مانع فعلی (اختیاری)"><input name="risk" maxlength="240" placeholder="ریسک (اختیاری)"><button type="submit" class="btn primary small">افزودن فاز</button></form>
       </details>
@@ -1226,14 +1229,25 @@
     const totalMinutes=logs.reduce((sum,x)=>sum+(Number(x.minutes)||0),0);
     const todayMinutes=logs.filter(x=>x.date===localISO()).reduce((sum,x)=>sum+(Number(x.minutes)||0),0);
     const avg=logs.length?Math.round(totalMinutes/logs.length):0;
+    // A 30-minute total used to print «۰ ساعت»; keep the minutes whenever they are
+    // the whole story, and only mention hours once there is at least one.
+    const formatMinutes=minutes=>{
+      const total=Math.max(0,Math.round(Number(minutes)||0));
+      const hours=Math.floor(total/60),rest=total%60;
+      return hours?`${fa(hours)} ساعت${rest?` و ${fa(rest)} دقیقه`:''}`:`${fa(rest)} دقیقه`;
+    };
     $('#examStats').innerHTML=[
-      ['کل مطالعه',`${fa(Math.floor(totalMinutes/60))} ساعت`],
-      ['مطالعه امروز',`${fa(Math.floor(todayMinutes/60))} ساعت و ${fa(todayMinutes%60)} دقیقه`],
+      ['کل مطالعه',formatMinutes(totalMinutes)],
+      ['مطالعه امروز',formatMinutes(todayMinutes)],
       ['درس‌های تعریف‌شده',fa(subjects.length)],
       ['میانگین هر جلسه',`${fa(avg)} دقیقه`]
     ].map(([label,value])=>`<div class="exam-stat panel"><small>${label}</small><strong>${value}</strong></div>`).join('');
-    $('#examSubjects').innerHTML=subjects.length?subjects.map((s,i)=>`<div class="exam-subject-row"><div><b>${escapeHTML(s.name)}</b><small>ضریب ${fa(s.coefficient||1)} · ${fa(logs.filter(l=>l.subjectId===s.id).reduce((n,l)=>n+(+l.minutes||0),0))} دقیقه مطالعه</small></div><button class="mini-icon danger-link" type="button" data-remove-subject="${escapeHTML(s.id)}">حذف</button></div>`).join(''):empty('هنوز درسی تعریف نشده','درس‌ها و ضرایب را مطابق دفترچه آزمون وارد کن.');
+    $('#examSubjects').innerHTML=subjects.length?subjects.map((s,i)=>`<div class="exam-subject-row"><div><b>${escapeHTML(s.name)}</b><small>ضریب ${fa(s.coefficient||1)} · ${fa(logs.filter(l=>l.subjectId===s.id).reduce((n,l)=>n+(+l.minutes||0),0))} دقیقه مطالعه</small></div><span class="exam-subject-actions"><button class="mini-icon" type="button" data-edit-subject="${escapeHTML(s.id)}" aria-label="ویرایش ${escapeHTML(s.name)}">ویرایش</button><button class="mini-icon danger-link" type="button" data-remove-subject="${escapeHTML(s.id)}">حذف</button></span></div>`).join(''):empty('هنوز درسی تعریف نشده','درس‌ها و ضرایب را مطابق دفترچه آزمون وارد کن.');
+    // Rebuilding the options resets the browser choice to the first item; keep the
+    // subject the person already picked so a second log is not filed under another lesson.
+    const previousSubject=$('#studySubject').value;
     $('#studySubject').innerHTML=subjects.length?subjects.map(s=>`<option value="${escapeHTML(s.id)}">${escapeHTML(s.name)}</option>`).join(''):'<option value="">ابتدا درس اضافه کن</option>';
+    if(subjects.some(s=>s.id===previousSubject))$('#studySubject').value=previousSubject;
     $('#studyLogList').innerHTML=logs.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,6).map(l=>`<div class="study-log-row"><span>${escapeHTML(subjects.find(s=>s.id===l.subjectId)?.name||'درس حذف‌شده')}</span><b>${fa(l.minutes)} دقیقه</b><small>${escapeHTML(jalaliDate(Core.fromISO(l.date)||new Date()))}</small></div>`).join('')||empty('هنوز جلسه‌ای ثبت نشده');
   }
 
@@ -1242,17 +1256,17 @@
     persist();renderExam();toast('هدف کنکور ذخیره شد');
   }
   function addExamSubject() {
-    const name=prompt('نام درس را وارد کن:'); if(!name?.trim()) return;
-    const coefficient=Number(prompt('ضریب درس (عدد):','1'))||1;
-    state.exam=state.exam||{subjects:[],studyLogs:[]};
-    state.exam.subjects=state.exam.subjects||[];
-    state.exam.subjects.push({id:makeId('subject'),name:name.trim(),coefficient:Math.max(1,coefficient)});
-    persist();renderExam();toast('درس اضافه شد');
+    openModal('subject');
   }
   function addStudyLog(event) {
     event.preventDefault();
-    const subjectId=$('#studySubject').value, minutes=Math.max(1,Math.min(1440,Number($('#studyMinutes').value)||0)), date=$('#studyDate').value||localISO();
+    const subjectId=$('#studySubject').value;
+    const minutes=Number($('#studyMinutes').value);
     if(!subjectId){toast('ابتدا یک درس تعریف کن.','error');return;}
+    // A blank or out-of-range value must be reported, not silently turned into a
+    // one-minute session that skews the study totals.
+    if(!Number.isInteger(minutes)||minutes<1||minutes>1440){toast('مدت مطالعه باید عدد صحیح بین ۱ تا ۱۴۴۰ دقیقه باشد.','error');return;}
+    const date=$('#studyDate').value||localISO();
     state.exam.studyLogs=state.exam.studyLogs||[];
     state.exam.studyLogs.push({id:makeId('study'),subjectId,minutes,date});
     persist();renderExam();toast('جلسه مطالعه ثبت شد');
@@ -1952,7 +1966,7 @@
     formType = type;
     editId = id;
     modalReturnFocus = document.activeElement;
-    const list = type === 'task' ? state.tasks : type === 'project' ? state.projects : type === 'event' ? state.events : type === 'timeBlock' ? state.timeBlocks : type === 'domain' ? state.domains : state.notes;
+    const list = type === 'task' ? state.tasks : type === 'project' ? state.projects : type === 'event' ? state.events : type === 'timeBlock' ? state.timeBlocks : type === 'domain' ? state.domains : type === 'subject' ? (state.exam?.subjects || []) : state.notes;
     const object = template || (id ? list.find(item => item.id === id) : {});
     if (id && !object) { toast('آیتم انتخابی پیدا نشد.', 'error'); return; }
     const isTask = type === 'task';
@@ -1961,14 +1975,15 @@
     const isTimeBlock = type === 'timeBlock';
     const isNote = type === 'note';
     const isDomain = type === 'domain';
-    const headings = {task:id?'ویرایش کار':'کار تازه',project:id?'ویرایش پروژه':'پروژهٔ تازه',event:id?'ویرایش رویداد':'رویداد تازه',timeBlock:id?'ویرایش Time Block':'Time Block تازه',note:id?'ویرایش منبع':'منبع تازه',domain:id?'ویرایش حوزه':'حوزهٔ تازه'};
+    const headings = {task:id?'ویرایش کار':'کار تازه',project:id?'ویرایش پروژه':'پروژهٔ تازه',event:id?'ویرایش رویداد':'رویداد تازه',timeBlock:id?'ویرایش Time Block':'Time Block تازه',note:id?'ویرایش منبع':'منبع تازه',domain:id?'ویرایش حوزه':'حوزهٔ تازه',subject:id?'ویرایش درس':'درس تازه'};
     const helpTexts = {
       task: 'فقط عنوان لازم است؛ بقیه را هر وقت خواستی کامل کن.',
       project: 'نام و حوزه را مشخص کن؛ بقیه در طول کار جا می‌افتد.',
       event: 'زمان‌ها به وقت محلی همین دستگاه ثبت می‌شوند.',
       timeBlock: 'بازهٔ زمانی واقعی را ثبت کن تا گزارش‌ها دقیق شوند.',
       note: 'منبع یا یادداشتت را با دسته‌بندی روشن ذخیره کن.',
-      domain: 'حوزهای که می‌خواهی در آن رشد کنی را تعریف کن.'
+      domain: 'حوزهای که می‌خواهی در آن رشد کنی را تعریف کن.',
+      subject: 'نام درس و ضریبش را مطابق دفترچهٔ آزمون ثبت کن.'
     };
     $('#modalTitle').textContent = headings[type] || 'آیتم تازه';
     $('#modalHelp').textContent = helpTexts[type] || 'فیلدهای موردنیاز را کامل کن و ذخیره را بزن.';
@@ -1981,7 +1996,7 @@
       html += formSection('جایگاه و ارتباط',
         field('حوزهٔ زندگی','area',object.area || '','select',[['','بدون حوزه'],...state.domains.map(domain => [domain.id,domain.name])],false,false,'کار را به یکی از حوزه‌های زندگی وصل کن.') +
         field('پروژهٔ مرتبط','projectId',object.projectId || '','select',[['','بدون پروژه'],...state.projects.map(project => [project.id,project.name])],false,false,'با انتخاب حوزه، فهرست پروژه‌ها فیلتر می‌شود.') +
-        field('فاز','phaseId',object.phaseId || '','select',[['','بدون فاز']],false,false,'اول پروژه را انتخاب کن تا فازهایش بیاید.') +
+        field('فاز','phaseId',object.phaseId || '','select',[['','بدون فاز'],...(state.projects.find(project => project.id === object.projectId)?.phases || []).map(phase => [phase.id,phase.title])],false,false,'اول پروژه را انتخاب کن تا فازهایش بیاید.') +
         field('اولویت','priority',object.priority || 'متوسط','select',[['بالا','بالا'],['متوسط','متوسط'],['پایین','پایین']],false,false,'اولویت اجرا در صفحهٔ امروز.') +
         field('برچسب‌ها','tags',Array.isArray(object.tags)?object.tags.join('، '):object.tags || '','text',null,true,false,'با ویرگول جدا کن: تیم، مشتری، پیگیری'));
       html += formSection('زمان و تکرار',
@@ -2065,6 +2080,10 @@
       html += formSection('پیوند و یادداشت',
         field('پیوند مرتبط','url',object.url,'url',null,true) +
         field('یادداشت','notes',object.notes,'textarea',null,true));
+    } else if (type === 'subject') {
+      html += formSection('درس و ضریب',
+        field('نام درس','name',object.name,'text',null,true,true) +
+        field('ضریب','coefficient',String(object.coefficient || 1),'number',null,false,true,'ضریب درس در آزمون؛ عدد ۱ یا بیشتر.'));
     } else if (isNote) {
       html += formSection('منبع',
         field('عنوان منبع / یادداشت','title',object.title,'text',null,true,true) +
@@ -2245,6 +2264,18 @@
         if(oldIdentity!==nextIdentity&&hasHistory){toast('شناسهٔ حوزه به سابقهٔ داده و مرور متصل است و قابل تغییر نیست.','error');return;}
         Object.assign(existing,data,{updatedAt:now});
       } else { const duplicate=data.taxonomyId && state.domains.find(item=>item.taxonomyId===data.taxonomyId || item.id===data.taxonomyId); if(duplicate){toast('این حوزه مادر قبلاً ثبت شده است؛ همان رکورد را ویرایش کن.','error');return;} const created={id:makeId('domain'),...data,createdAt:now}; state.domains.unshift(created); selectedDomain=created.id; }
+    } else if (formType === 'subject') {
+      const exam=state.exam||(state.exam={target:'',track:'',date:'',rank:'',notes:'',subjects:[],studyLogs:[]});
+      exam.subjects=Array.isArray(exam.subjects)?exam.subjects:[];
+      const name=String(data.name||'').trim();
+      const coefficient=Math.round(Number(data.coefficient));
+      if(!Number.isFinite(coefficient)||coefficient<1||coefficient>100){toast('ضریب درس باید عددی بین ۱ تا ۱۰۰ باشد.','error');return;}
+      const existing=editId?exam.subjects.find(item=>item.id===editId):null;
+      if(editId&&!existing){toast('این درس دیگر وجود ندارد؛ صفحه را تازه کن.','error');return;}
+      const duplicate=exam.subjects.find(item=>item!==existing&&item.name.trim()===name);
+      if(duplicate){toast('درسی با همین نام ثبت شده است؛ همان را ویرایش کن.','error');return;}
+      if(existing)Object.assign(existing,{name,coefficient});
+      else exam.subjects.push({id:makeId('subject'),name,coefficient});
     } else if (formType === 'note') {
       const existing = editId ? state.notes.find(item => item.id === editId) : null;
       if (existing) Object.assign(existing, data, {updatedAt:now, updatedLabel:jalaliDate(new Date())});
@@ -2713,6 +2744,8 @@
       }
       const removeSubject=event.target.closest('[data-remove-subject]');
       if(removeSubject){state.exam.subjects=(state.exam.subjects||[]).filter(s=>s.id!==removeSubject.dataset.removeSubject);persist();renderExam();return;}
+      const editSubject=event.target.closest('[data-edit-subject]');
+      if(editSubject){openModal('subject',editSubject.dataset.editSubject);return;}
       const complete = event.target.closest('[data-complete]');
       if (complete) {
         const task = state.tasks.find(item => item.id === complete.dataset.complete);
@@ -2891,6 +2924,14 @@
   if (typeof requestIdleCallback === 'function') requestIdleCallback(syncCloudState, { timeout: 3000 });
   else setTimeout(syncCloudState, 1200);
   window.addEventListener('k18os:localdatachange', () => { if (cloudReady) queueCloudSync(); });
+  // `toggle` does not bubble, so listen in the capture phase to remember which
+  // project sections are open before the next render replaces the DOM.
+  document.addEventListener('toggle', event => {
+    const details = event.target instanceof Element ? event.target.closest('[data-project-details]') : null;
+    if (!details) return;
+    if (details.open) openProjectPhases.add(details.dataset.projectDetails);
+    else openProjectPhases.delete(details.dataset.projectDetails);
+  }, true);
   window.addEventListener('online', syncCloudState);
   window.addEventListener('focus', syncCloudState);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncCloudState(); });
