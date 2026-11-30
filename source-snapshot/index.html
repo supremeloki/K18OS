@@ -92,7 +92,7 @@
   </section>
   <div class="analytics-grid">
 <section class="panel analytics-panel analytics-panel--donut">
-    <div class="panel-head"><div><div class="eyebrow">WORKLOAD ANALYTICS</div><h2>توزیع جریان کار</h2></div><span class="muted-chip">وضعیت فعلی</span></div>
+    <div class="panel-head"><div><div class="eyebrow">TASK CATEGORY DISTRIBUTION</div><h2>توزیع کارها بر اساس حوزه</h2></div><span class="muted-chip">همهٔ کارها</span></div>
     <div id="taskDistribution" class="distribution-chart"></div>
    </section>
 <section class="panel analytics-panel analytics-panel--donut">
@@ -183,6 +183,7 @@
   <div class="execution-controls panel">
    <label class="execution-search"><span>جست‌وجو</span><input id="taskSearch" type="search" autocomplete="off" placeholder="عنوان، توضیح، برچسب، پروژه یا حوزه..."></label>
    <label><span>وضعیت</span><select id="taskStatusFilter"><option value="all">همهٔ وضعیت‌ها</option><option value="todo">برای انجام</option><option value="in_progress">در حال انجام</option><option value="blocked">مسدود</option><option value="done">انجام‌شده</option></select></label>
+   <label><span>حوزه</span><select id="taskAreaFilter"><option value="all">همهٔ حوزه‌ها</option><option value="__none__">بدون حوزه</option></select></label>
    <label><span>مرتب‌سازی</span><select id="taskSort"><option value="updated_desc">آخرین تغییر</option><option value="due_asc">نزدیک‌ترین موعد</option><option value="priority_desc">اولویت بالا به پایین</option><option value="created_asc">قدیمی‌ترین ثبت</option><option value="title_asc">عنوان</option></select></label>
    <label><span>موعد</span><select id="taskDueFilter"><option value="all">همه</option><option value="overdue">عقب‌افتاده</option><option value="upcoming">موعد آینده</option><option value="none">بدون موعد</option></select></label>
    <label><span>نوع تاریخ</span><select id="taskDateMode"><option value="completed">تکمیل</option><option value="created">ایجاد</option></select></label>

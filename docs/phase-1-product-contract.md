@@ -98,7 +98,8 @@ The Home currently renders the following metrics and charts. Their calculations 
 | Active projects | projects.status | count(status=active) | active project records |
 | Tracked domains | domains.status/priority/notes | count(domain with at least one non-empty user-entered field) | no record means Unknown/unreviewed |
 | Notes/reviews | notes + reviews | count(notes)+count(reviews) | recorded items |
-| Task distribution | tasks.lane/done | counts across inbox/NOW/NEXT/SOMEDAY/done | donut; no tasks → no-data state |
+| Task category distribution | tasks.area + domains.id | count(task) grouped by its life domain, completed tasks included so a slice matches its drill-down list; tasks with no area (or a deleted domain) under «بدون حوزه» | donut; drill-down opens Execution filtered by that domain; no tasks → no-data state |
+| Queue distribution | tasks.lane/done | counts across inbox/NOW/NEXT/SOMEDAY/done (kept in metrics for the sidebar and tests, no longer the Home donut) | lane counts; no tasks → zeros |
 | Project distribution | projects.status | counts across active/paused/idea/done | donut; no projects → no-data state |
 | Upcoming commitments | tasks.due + events.date | next 4 open tasks with due>=today + next 4 events with date>=today; merge, sort by date, show first 5 | overdue tasks are handled by Notifications, not silently mixed here |
 | Domain priority | domains.status/priority/notes | configured domains sorted high/medium/low, show first 6 | no configured domains → empty state |

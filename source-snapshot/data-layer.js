@@ -359,6 +359,20 @@
       {id:'someday',label:'SOMEDAY',value:openTasks.filter(task=>task.lane==='someday').length},
       {id:'done',label:'انجام‌شده',value:tasks.filter(task=>task.done).length}
     ];
+    // Every task is classified by the life domain it is filed under, completed ones included,
+    // so a slice always matches the list its drill-down opens. A task whose area was never set
+    // (or whose domain was deleted) is grouped under the empty id, so the chart never invents
+    // a category the user did not choose.
+    const domainNames=new Map(domains.map(domain=>[domain.id,String(domain.name||'').trim()||'حوزهٔ بی‌نام']));
+    const categoryCounts=new Map();
+    for(const task of tasks){
+      const id=task.area&&domainNames.has(task.area)?task.area:'';
+      categoryCounts.set(id,(categoryCounts.get(id)||0)+1);
+    }
+    const domainRank=id=>{const index=domains.findIndex(domain=>domain.id===id);return index<0?Number.MAX_SAFE_INTEGER:index;};
+    const taskCategoryDistribution=[...categoryCounts.entries()]
+      .map(([id,value])=>({id,label:id?domainNames.get(id):'بدون حوزه',value}))
+      .sort((a,b)=>b.value-a.value||domainRank(a.id)-domainRank(b.id));
     const taskStatusDistribution=[
       {id:'todo',label:'برای انجام',value:openTasks.filter(task=>(task.status||'todo')==='todo').length},
       {id:'in_progress',label:'در حال انجام',value:openTasks.filter(task=>task.status==='in_progress').length},
@@ -428,7 +442,7 @@
 
     return {
       openTasks,nowTasks,inboxTasks,doneToday,activeProjects,trackedDomains,configuredDomains,focusPercent,
-      taskDistribution,taskStatusDistribution,projectDistribution,upcoming,notesReviewsCount:notes.length+reviews.length,
+      taskDistribution,taskCategoryDistribution,taskStatusDistribution,projectDistribution,upcoming,notesReviewsCount:notes.length+reviews.length,
       overdueTasks,overdueTaskCount:overdueTasks.length,
       period:{
         start:safeStart,end:safeEnd,days:rangeDates.length,createdCount,completedCount,
