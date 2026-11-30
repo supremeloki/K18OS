@@ -84,6 +84,9 @@ test('home metrics group every task by life-domain category',()=>{
   const workspace=validWorkspace();
   workspace.tasks[0].area='career';
   workspace.tasks[3].area='career';
+  // A task filed under a domain that no longer exists must fall into the unassigned
+  // bucket instead of inventing a slice with no list behind it.
+  workspace.tasks[1].area='domain-that-was-deleted';
   const distribution=Data.calculateHomeMetrics(workspace,'2026-11-23').taskCategoryDistribution;
   assert.deepEqual(distribution.map(item=>[item.id,item.value]),[['career',2],['',2]]);
   assert.equal(distribution[0].label,'مسیر حرفه‌ای');
