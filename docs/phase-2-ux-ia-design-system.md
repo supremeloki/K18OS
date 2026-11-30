@@ -28,7 +28,7 @@ All screens have a defined entry route, contextual return route, focus order, em
 
 1. Today/focus: NOW queue and completed-today records.
 2. Operational snapshot: inbox, open tasks, active projects, tracked domains and notes/reviews.
-3. Flow analytics: task-lane distribution and project-status distribution.
+3. Flow analytics: open-task distribution by life domain (drill-down to Execution filtered by domain) and project-status distribution.
 4. Near-term commitments: due tasks and future events, sorted by local date.
 5. Domain priority: configured domains only, ordered high/medium/low.
 6. Alert/attention surface (design contract; implementation belongs to the later Home/Notifications phases): unread critical notifications, overdue tasks, today's due items and project blockers/paused status. Each alert shows severity, source record, timestamp and one drill-down action; no fabricated alert counts.
