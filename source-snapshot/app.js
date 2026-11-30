@@ -153,6 +153,7 @@
   let taskDueFilter = 'all';
   let taskDateFilter = '';
   let taskDateMode = 'completed';
+  let taskAreaFilter = 'all';
   let homeRangeDays = 30;
   let projectFilter = 'all';
   let selectedDomain = state.domains[0]?.id || 'career';
@@ -348,7 +349,11 @@
   }
 
   window.addEventListener('error', event => {
-    console.error('K18OS runtime error:', String(event.message || 'unknown error'));
+    const message = String(event.message || 'unknown error');
+    // ResizeObserver loop warnings are harmless browser noise emitted while the charts are
+    // re-measured; surfacing them as "unexpected error" toast scares people into reloading.
+    if (/ResizeObserver loop/.test(message)) { console.error('K18OS resize observer warning:', message); return; }
+    console.error('K18OS runtime error:', message);
     toast('خطای غیرمنتظره رخ داد؛ داده‌های ذخیره‌شده حفظ شده‌اند. صفحه را تازه‌سازی کن.', 'error');
   });
   window.addEventListener('unhandledrejection', event => {
@@ -694,7 +699,7 @@
       : 'مجموع زمان بر اساس رکوردهای ثبت‌شده: ' + fa(metrics.timeAllocation) + ' دقیقه';
   }
 
-  function renderDonut(target,segments,emptyMessage,drillType) {
+  function renderDonut(target,segments,emptyMessage,drillType,centerLabel='مورد واقعی') {
     const total=segments.reduce((sum,item)=>sum+item.value,0);
     let cursor=0;
     const active=segments.filter(item=>item.value>0);
@@ -707,19 +712,28 @@
     const node=document.getElementById(target);
     if(!node)return;
     node.innerHTML=`<div class="donut-layout">
-      <div class="donut-ring ${total?'':'is-empty'}" style="background:${gradient}" role="img" aria-label="${total?'مجموع '+fa(total)+' مورد ثبت‌شده':'داده‌ای ثبت نشده'}">
-       <div class="donut-center"><b>${fa(total)}</b><small>مورد واقعی</small></div>
+      <div class="donut-ring ${total?'':'is-empty'}" style="background:${gradient}" role="img" aria-label="${total?'مجموع '+fa(total)+' '+escapeHTML(centerLabel):'داده‌ای ثبت نشده'}">
+       <div class="donut-center"><b>${fa(total)}</b><small>${escapeHTML(centerLabel)}</small></div>
       </div><div class="donut-legend">${legend}</div>
      </div><p class="donut-footnote">${total?'محاسبه از داده‌های ذخیره‌شده روی همین دستگاه':escapeHTML(emptyMessage)}</p>`;
   }
 
   function renderHomeAnalytics(today, metrics) {
-    const lanes=[['inbox','ورودی','var(--chart-6)'],['now','NOW','var(--chart-1)'],['next','NEXT','var(--chart-2)'],['someday','SOMEDAY','var(--chart-4)'],['done','انجام‌شده','var(--chart-5)']];
-    renderDonut('taskDistribution',lanes.map(([key,label,color])=>({id:key,label,color,value:metrics.taskDistribution.find(item=>item.id===key)?.value || 0})),
-      'هنوز کاری ثبت نشده؛ نمودار بعد از ثبت اولین کار شکل می‌گیرد.','task-lane');
+    // The task donut answers "where does my open work live", not "in which queue".
+    // Colour stays tied to the domain record (not to the slice order) so a domain keeps
+    // the same colour after its share changes.
+    const domainIndex=new Map(state.domains.map((domain,index)=>[domain.id,index]));
+    const categories=(metrics.taskCategoryDistribution||[]).map(item=>({
+      id:item.id,
+      label:item.label,
+      color:item.id?chartColor(domainIndex.get(item.id)??0):'var(--muted)',
+      value:item.value
+    }));
+    renderDonut('taskDistribution',categories,
+      'هنوز کاری ثبت نشده؛ نمودار بعد از ثبت اولین کار شکل می‌گیرد.','task-category','کار ثبت‌شده');
     const statuses=[['active','فعال','var(--chart-1)'],['paused','متوقف','var(--chart-3)'],['idea','ایده','var(--chart-2)'],['done','تمام‌شده','var(--chart-5)']];
     renderDonut('projectDistribution',statuses.map(([key,label,color])=>({id:key,label,color,value:metrics.projectDistribution.find(item=>item.id===key)?.value || 0})),
-      'هنوز پروژه‌ای ثبت نشده؛ هیچ پروژه نمونه‌ای نمایش داده نمی‌شود.','project-status');
+      'هنوز پروژه‌ای ثبت نشده؛ هیچ پروژه نمونه‌ای نمایش داده نمی‌شود.','project-status','پروژه');
     const upcoming = metrics.upcoming;
     $('#upcomingAnalytics').innerHTML=upcoming.length?upcoming.map(item=>`<button type="button" class="upcoming-row" data-home-drill="${item.source==='task'?'task':'event'}" data-value="${escapeHTML(item.id)}"><span class="upcoming-date">${escapeHTML(jalaliDate(Core.fromISO(item.date)||new Date()))}</span><span class="upcoming-title">${escapeHTML(item.title)}</span><small>${escapeHTML(item.kind)}</small></button>`).join(''):empty('تعهد زمان‌دار ثبت نشده','موعدها پس از ثبت کار یا رویداد نمایش داده می‌شوند.');
     const configured = metrics.configuredDomains;
@@ -748,6 +762,11 @@
   }
 
   function openHomeDrill(type,value) {
+    if (type === 'task-category') {
+      taskAreaFilter = value || '__none__';
+      taskFilter = 'all'; taskStatusFilter = 'all'; taskDueFilter = 'all'; taskDateFilter = ''; taskSearch = '';
+      navigate('execution'); renderTasks(); return;
+    }
     if (type === 'task-lane') {
       taskFilter = value === 'done' ? 'done' : value;
       taskStatusFilter = 'all'; taskDueFilter = 'all'; taskDateFilter = ''; taskSearch = '';
@@ -1246,6 +1265,20 @@
     $('#taskDueFilter').value = taskDueFilter;
     $('#taskDateMode').value = taskDateMode;
     $('#taskDateFilter').value = taskDateFilter;
+    const areaSelect = $('#taskAreaFilter');
+    if (areaSelect) {
+      const signature = state.domains.map(domain => domain.id + ':' + domain.name).join('|');
+      if (areaSelect.dataset.signature !== signature) {
+        areaSelect.innerHTML = [
+          '<option value="all">همهٔ حوزه‌ها</option>',
+          ...state.domains.map(domain => `<option value="${escapeHTML(domain.id)}">${escapeHTML(domain.name)}</option>`),
+          '<option value="__none__">بدون حوزه</option>'
+        ].join('');
+        areaSelect.dataset.signature = signature;
+      }
+      if (!Array.from(areaSelect.options).some(option => option.value === taskAreaFilter)) taskAreaFilter = 'all';
+      areaSelect.value = taskAreaFilter;
+    }
     $$('#taskFilters [data-filter]').forEach(button => button.classList.toggle('active',button.dataset.filter === taskFilter));
     let tasks = Execution.filterTasks(state.tasks, {
       lane: taskFilter,
@@ -1255,6 +1288,8 @@
       projects: state.projects,
       domains: state.domains
     });
+    if (taskAreaFilter === '__none__') tasks = tasks.filter(task => !task.area || !state.domains.some(domain => domain.id === task.area));
+    else if (taskAreaFilter !== 'all') tasks = tasks.filter(task => task.area === taskAreaFilter);
     const today = localISO();
     if (taskDueFilter === 'overdue') tasks = tasks.filter(task => !task.done && task.due && task.due < today);
     else if (taskDueFilter === 'upcoming') tasks = tasks.filter(task => !task.done && task.due && task.due >= today);
@@ -1816,7 +1851,7 @@
     setFieldDisabled('lane', done);
     setFieldHint('lane', done
       ? 'کار انجام‌شده در ستون «انجام‌شده» می‌ماند.'
-      : 'NOW حداکثر سه کار و NEXT حداکثر ده کار می‌پذیرد.');
+      : `NOW حداکثر ${fa(Execution.CAPACITY.now)} کار و NEXT حداکثر ${fa(Execution.CAPACITY.next)} کار می‌پذیرد.`);
   }
 
   function syncFormDependencies(changed) {
@@ -1956,7 +1991,7 @@
         field('ساعت','time',object.time || '','time',null,false,false,'اختیاری؛ فقط اگر ساعت مشخصی مدنظر داری.') +
         field('تکرار','repeat',object.repeat || 'none','select',[['none','بدون تکرار'],['daily','روزانه'],['weekly','هفتگی'],['monthly','ماهانه']],false,false,'کار تکرارشونده بعد از اتمام دوباره ساخته می‌شود.') +
         field('تکرار تا تاریخ (میلادی)','repeatUntil',object.repeatUntil || '','date',null,false,false,'تاریخ پایان تکرار؛ خالی بگذار تا بی‌پایان تکرار شود.') +
-        '<div class="field full"><small id="taskCapacityHint" class="field-hint">NOW حداکثر سه کار و NEXT حداکثر ده کار را نگه می‌دارد.</small></div>');
+        '<div class="field full"><small id="taskCapacityHint" class="field-hint">NOW حداکثر ' + fa(Execution.CAPACITY.now) + ' کار و NEXT حداکثر ' + fa(Execution.CAPACITY.next) + ' کار را نگه می‌دارد.</small></div>');
       html += formSection('پیوند',
         field('لینک مرتبط','url',object.url,'url',null,true,false,'فقط نشانی http یا https پذیرفته می‌شود.'));
     } else if (isProject) {
@@ -1964,7 +1999,7 @@
         field('نام پروژه','name',object.name,'text',null,true,true) +
         field('نوع','kind',object.kind || 'محصول','text') +
         field('وضعیت','status',object.status || 'idea','select',[['active','فعال'],['paused','متوقف'],['idea','ایده'],['done','تمام‌شده']]) +
-        field('حوزه','area',object.area || 'products','select',state.domains.map(domain => [domain.id,domain.name])) +
+        field('حوزه','area',object.area || '','select',[['','بدون حوزه'],...state.domains.map(domain => [domain.id,domain.name])],false,false,'مشخص کن این پروژه به کدام حوزهٔ زندگی وصل است.') +
         field('توضیح','desc',object.desc,'textarea',null,true));
       html += formSection('اجرا و اولویت',
         field('اولویت','priority',object.priority || 'normal','select',[['critical','بحرانی'],['high','بالا'],['normal','معمولی'],['low','پایین']]) +
@@ -2008,7 +2043,7 @@
         field('ساعت شروع','startTime',startTime,'time',null,false,true) +
         field('تاریخ پایان (میلادی)','endDate',endDate,'date',null,false,true) +
         field('ساعت پایان','endTime',endTime,'time',null,false,true) +
-        field('دقیقهٔ واقعی','actualMinutes',object.actualMinutesRecorded?String(object.actualMinutes):'','number',null,false,false,'اگر خالی بماند، از بازهٔ برنامه‌ریزی‌شده محاسبه می‌شود.'));
+        field('دقیقهٔ واقعی','actualMinutes',object.actualMinutesRecorded?String(object.actualMinutes):'','number',null,false,false,'اختیاری؛ تا وقتی پر نشود، این بلوک در گزارش‌ها «بدون زمان واقعی» حساب می‌شود.'));
       html += formSection('ارتباط',
         field('دسته','category',object.category||'work','select',[['work','کار'],['study','مطالعه'],['health','سلامت'],['project','پروژه'],['personal','شخصی'],['other','دیگر']]) +
         field('کار مرتبط','taskId',object.taskId||'','select',[['','بدون کار'],...state.tasks.map(item=>[item.id,item.title])],true) +
@@ -2560,6 +2595,7 @@
     });
     $('#taskSearch').addEventListener('input', event => { taskSearch = event.target.value; renderTasks(); });
     $('#taskStatusFilter').addEventListener('change', event => { taskStatusFilter = event.target.value; renderTasks(); });
+    $('#taskAreaFilter').addEventListener('change', event => { taskAreaFilter = event.target.value; renderTasks(); });
     $('#taskSort').addEventListener('change', event => { taskSort = event.target.value; renderTasks(); });
     $('#taskDueFilter').addEventListener('change', event => { taskDueFilter = event.target.value; taskDateFilter = ''; if ($('#taskDateFilter')) $('#taskDateFilter').value = ''; renderTasks(); });
     $('#taskDateMode').addEventListener('change', event => { taskDateMode = event.target.value; renderTasks(); });

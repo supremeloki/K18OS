@@ -80,6 +80,16 @@ test('home metrics are pure, data-derived and preserve the existing UI formulas'
   assert.equal(Data.calculateHomeMetrics(defaults(),'2026-11-23').focusPercent,null);
 });
 
+test('home metrics group every task by life-domain category',()=>{
+  const workspace=validWorkspace();
+  workspace.tasks[0].area='career';
+  workspace.tasks[3].area='career';
+  const distribution=Data.calculateHomeMetrics(workspace,'2026-11-23').taskCategoryDistribution;
+  assert.deepEqual(distribution.map(item=>[item.id,item.value]),[['career',2],['',2]]);
+  assert.equal(distribution[0].label,'مسیر حرفه‌ای');
+  assert.equal(distribution.reduce((sum,item)=>sum+item.value,0),4,'every task is counted exactly once');
+});
+
 test('settings schema normalizes legacy preferences and validates fields',()=>{
   const settings=Data.normalizeSettings({theme:'lime',enabled:false,dailyCheckinTime:'19:45',quietHours:{enabled:true,start:'22:00',end:'07:00'},channels:{inApp:false}});
   assert.equal(settings.schemaVersion,1);
