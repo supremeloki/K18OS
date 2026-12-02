@@ -5,7 +5,7 @@ Scores are evidence-based, not aspirational: each row names the measurement that
 
 | Dimension | Score | Evidence | What still holds it back |
 |---|---|---|---|
-| Functional completeness | 9.5 | Tasks, projects/phases/deliverables, Life Domains + review loop, calendar, Time Blocks, notes, settings, notifications; 173/173 unit tests and a full desktop+mobile CRUD acceptance run | No import/export for third-party data |
+| Functional completeness | 9.5 | Tasks, projects/phases/deliverables, Life Domains + review loop, daily check-in reachable from Home, calendar (week + keyboard month grid), Time Blocks, notes, settings, notifications; 175/175 unit tests and a full desktop+mobile CRUD acceptance run | No import/export for third-party data |
 | Data integrity | 9.6 | Workspace validation, schema versioning + migrations, deletion tombstones, corrupt-state quarantine, task history and diffing | None known |
 | UX / information architecture | 9.5 | Five destinations, single command bar, consistent empty states, dialog rebuilt into sections with dependent fields | Long forms still need a lot of scrolling on small phones |
 | Visual design | 9.5 | One palette source (`styles.css`), 5 themes, shared radius/elevation/state scale, self-hosted type pairing (Sora + Vazirmatn) | Theme previews are static swatches |
@@ -14,7 +14,7 @@ Scores are evidence-based, not aspirational: each row names the measurement that
 | Security | 9.5 | Strict headers, Report-Only CSP with pinned inline hash, http(s)-only external links, 21 escaped interpolation sinks, runtime stored-XSS probe | CSP is not enforced yet; no formal taint analysis |
 | PWA / offline | 9.5 | Manifest, install prompt, custom update notice, network-first navigation with timeout, precached shell and fonts, cache namespace bumped per bundle | Physical Android install/offline/update not verified |
 | RTL / Persian | 9.6 | `dir="rtl"`, Persian digits, Jalali calendar, Persian-first copy, LTR only for code-like values | A few native date inputs still show the browser's `mm/dd/yyyy` pattern |
-| Code quality / tests | 9.5 | 174 unit/static tests including the minifier and bundler contracts, browser acceptance with axe, XSS and keyboard audits, 0 dependency vulnerabilities, single build gate | No coverage number; `app.js` is still a large single file |
+| Code quality / tests | 9.5 | 175 unit/static tests including the minifier and bundler contracts, browser acceptance with axe, XSS and keyboard audits, 0 dependency vulnerabilities (`npm audit --omit=dev` is part of the build gate), single build gate | No coverage number; `app.js` is still a large single file |
 | Docs / operations | 9.3 | Phase docs, quality pass with evidence tables, local reproduce steps, Makefile targets, deterministic build | CI is blocked by the Actions quota, so the gate is manual |
 
 **Controllable average: 9.54.** Every product dimension is now at 9.5 or above; the only 9.3 is
@@ -36,3 +36,27 @@ itself is at 9.7–10 in every category on the live deployment.
 | First-load painting | LCP 5.0 s, TBT 540 ms | LCP 1.1–2.0 s, TBT 0–20 ms, CLS 0 on production |
 | Sync errors in the console | Every boot-time merge write failed with 503 | First visit adopts the cloud copy and writes nothing; precondition failures answer 409 |
 | Stylesheet | ~60 dead rules, real copy at 9–11 px | Dead families removed, reading text at 12–13 px |
+
+## Follow-up pass — 2026-12-02
+
+The audit's remaining gaps were all in-app interactions rather than engines, so this pass fixed the
+interaction layer and re-measured it:
+
+| Area | Before | After |
+|---|---|---|
+| Daily check-in | Buried in the notification centre; nothing on Home hinted it existed | Home card shows today's state («ثبت نشده» / summary + domains), opens the form focused and prefills the saved entry |
+| Destructive actions | Native `window.confirm()` for delete, reset and import | One in-app dialog (`#confirmDialog`) for every confirmation, focus on the action, Escape cancels, focus returns to the trigger |
+| Weekly review form | Any re-render overwrote the draft; saving left the old text in the fields | Draft survives view switches, saving clears the form for the next review |
+| Month calendar | Grid was mouse-only | Arrow keys move by day/week, Home/End jump to the edges, focus follows the move |
+| Domains view | Breadcrumb said only «حوزه‌های زندگی» after choosing a hub category | Breadcrumb names the active category; the all-domains shortcut clears it |
+| Project phases | Phase, deliverable and dependency controls lived outside the audit's reach | Verified on the project card itself (2 phases, add-phase, add-deliverable, dependencies) |
+| Dependency audit | `cross-spawn 7.0.6` advisory failed `vercel-build.sh` | `npm audit fix` pins `7.1.2`; `npm audit --omit=dev` reports 0 vulnerabilities |
+
+Evidence on this date: `npm run verify` 175/175, `tests/browser-acceptance.cjs` PASS against both
+the source snapshot and the built `public/`, and ten browser audit scripts (exam, empty state,
+notifications, hub/search/calendar, phases, projects, settings, import/export, check-in/confirm)
+return `FINDINGS []` / `ERRORS []` on the bundled artifact.
+
+`Docs / operations` moves to 9.5 once CI runs on the restored remote; the manual gate and the
+build script itself are unchanged.
+
