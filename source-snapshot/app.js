@@ -31,7 +31,7 @@
     {id:'career',title:'مسیر شغلی',description:'کار، رشد حرفه‌ای، فرصت‌ها و شبکه‌سازی شغلی',icon:'i-briefcase'},
     {id:'education',title:'دانشگاه و تحصیل',description:'درس‌ها، برنامهٔ آموزشی و مسیر دانشگاهی',icon:'i-graduation'},
     {id:'skills',title:'مهارت و رقابت',description:'تمرین مهارت، مسابقه و سنجش توانایی',icon:'i-award'},
-    {id:'research',title:'پژوهش و توسعه علمی',description:'تحقیق، مقاله، منابع و گواهی‌های علمی',icon:'i-microscope'},
+    {id:'research',title:'پژوهش و توسعه علمی',description:'تحقیق، مقاله، منابع و گواهی‌های علمی',icon:'i-flask'},
     {id:'health',title:'سلامت و عملکرد',description:'سلامت جسم و ذهن، تمرین و ریکاوری',icon:'i-heart-pulse'},
     {id:'relationships',title:'روابط و ارتباطات',description:'روابط شخصی، خانواده و ارتباطات اجتماعی',icon:'i-users'},
     {id:'legal',title:'امور اداری و حقوقی',description:'اسناد، مکاتبات، پرونده‌ها و پیگیری‌ها',icon:'i-landmark'},
