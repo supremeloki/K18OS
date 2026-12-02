@@ -40,7 +40,7 @@
 <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 9h6v6H9zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
 <symbol id="i-graduation" viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5-10-5Z"/><path d="M6 11v5c3.5 2.5 8.5 2.5 12 0v-5M22 9v6"/></symbol>
 <symbol id="i-award" viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="m8.5 14-1 8 4.5-2.5 4.5 2.5-1-8M9.5 9l1.7 1.7L14.5 7.5"/></symbol>
-<symbol id="i-microscope" viewBox="0 0 24 24"><path d="m8 3 5 5M6 5l5-3 3 3-5 3-3-3ZM12 8l-3 3M14 11l3 3M8 13a6 6 0 0 0 10 4M5 21h15M13 17h5"/></symbol>
+<symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 2.5v5.6l-4.7 8.7a2.9 2.9 0 0 0 2.5 4.7h10.4a2.9 2.9 0 0 0 2.5-4.7L15 8.1V2.5Z"/><path d="M7.5 2.5h9"/><path d="M6.6 14.2h10.8"/></symbol>
 <symbol id="i-heart-pulse" viewBox="0 0 24 24"><path d="M20.8 8.6c0 5.1-8.8 11-8.8 11s-8.8-5.9-8.8-11A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.5Z"/><path d="M3.5 12h4l2-3.2 3.1 6.1 2.1-3h5.8"/></symbol>
 <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6.8M17.5 14a5.5 5.5 0 0 1 4 5.3"/></symbol>
 <symbol id="i-landmark" viewBox="0 0 24 24"><path d="m2 9 10-6 10 6H2ZM4 10v9M9 10v9M15 10v9M20 10v9M2 21h20M2 19h20"/></symbol>
@@ -52,25 +52,25 @@
  <div class="brand"><div class="brand-mark"><img src="icon-192.webp" alt="نشان K18OS" width="42" height="42"></div><div><div class="brand-name">K18<span>OS</span></div><div class="brand-caption">سیستم‌عامل شخصی</div></div></div>
  <div class="nav-label">فضای کاری</div>
  <nav class="nav" id="sideNav" aria-label="ناوبری فضای کاری">
-  <button type="button" class="nav-btn active" data-view="home" aria-current="page" aria-controls="view-home"><svg><use href="#i-grid"/></svg>خانه</button>
-  <button type="button" class="nav-btn" data-view="execution" aria-controls="view-execution"><svg><use href="#i-target"/></svg>میز اجرا</button>
-  <button type="button" class="nav-btn" data-view="hub" aria-controls="view-hub"><svg><use href="#i-layers"/></svg>هاب اصلی</button>
-  <button type="button" class="nav-btn" data-view="calendar" aria-controls="view-calendar"><svg><use href="#i-calendar"/></svg>تقویم</button>
-  <button type="button" class="nav-btn" data-view="settings" aria-controls="view-settings"><svg><use href="#i-settings"/></svg>تنظیمات</button>
+  <button type="button" class="nav-btn active" data-view="home" aria-current="page" aria-controls="view-home"><svg aria-hidden="true"><use href="#i-grid"/></svg>خانه</button>
+  <button type="button" class="nav-btn" data-view="execution" aria-controls="view-execution"><svg aria-hidden="true"><use href="#i-target"/></svg>میز اجرا</button>
+  <button type="button" class="nav-btn" data-view="hub" aria-controls="view-hub"><svg aria-hidden="true"><use href="#i-layers"/></svg>هاب اصلی</button>
+  <button type="button" class="nav-btn" data-view="calendar" aria-controls="view-calendar"><svg aria-hidden="true"><use href="#i-calendar"/></svg>تقویم</button>
+  <button type="button" class="nav-btn" data-view="settings" aria-controls="view-settings"><svg aria-hidden="true"><use href="#i-settings"/></svg>تنظیمات</button>
  </nav>
  <div class="nav-subsection">
   <div class="nav-subsection-label">۱۰ دستهٔ هاب</div>
   <div class="nav-domain-grid">
-   <button type="button" class="nav-domain-link" data-hub-nav="technology"><svg><use href="#i-cpu"/></svg>هوش و فناوری</button>
-   <button type="button" class="nav-domain-link" data-hub-nav="career"><svg><use href="#i-briefcase"/></svg>مسیر شغلی</button>
-   <button type="button" class="nav-domain-link" data-hub-nav="education"><svg><use href="#i-graduation"/></svg>دانشگاه</button>
-   <button type="button" class="nav-domain-link" data-hub-nav="skills"><svg><use href="#i-award"/></svg>مهارت و رقابت</button>
-   <button type="button" class="nav-domain-link" data-hub-nav="research"><svg><use href="#i-microscope"/></svg>پژوهش و مقاله</button>
-   <button type="button" class="nav-domain-link" data-hub-nav="health"><svg><use href="#i-heart-pulse"/></svg>سلامت</button>
-   <button type="button" class="nav-domain-link" data-hub-nav="relationships"><svg><use href="#i-users"/></svg>روابط</button>
-   <button type="button" class="nav-domain-link" data-hub-nav="legal"><svg><use href="#i-landmark"/></svg>امور حقوقی</button>
-   <button type="button" class="nav-domain-link" data-hub-nav="finance"><svg><use href="#i-wallet"/></svg>مالی</button>
-   <button type="button" class="nav-domain-link" data-hub-nav="life"><svg><use href="#i-compass"/></svg>زندگی</button>
+   <button type="button" class="nav-domain-link" data-hub-nav="technology"><svg aria-hidden="true"><use href="#i-cpu"/></svg>هوش و فناوری</button>
+   <button type="button" class="nav-domain-link" data-hub-nav="career"><svg aria-hidden="true"><use href="#i-briefcase"/></svg>مسیر شغلی</button>
+   <button type="button" class="nav-domain-link" data-hub-nav="education"><svg aria-hidden="true"><use href="#i-graduation"/></svg>دانشگاه</button>
+   <button type="button" class="nav-domain-link" data-hub-nav="skills"><svg aria-hidden="true"><use href="#i-award"/></svg>مهارت و رقابت</button>
+   <button type="button" class="nav-domain-link" data-hub-nav="research"><svg aria-hidden="true"><use href="#i-flask"/></svg>پژوهش و مقاله</button>
+   <button type="button" class="nav-domain-link" data-hub-nav="health"><svg aria-hidden="true"><use href="#i-heart-pulse"/></svg>سلامت</button>
+   <button type="button" class="nav-domain-link" data-hub-nav="relationships"><svg aria-hidden="true"><use href="#i-users"/></svg>روابط</button>
+   <button type="button" class="nav-domain-link" data-hub-nav="legal"><svg aria-hidden="true"><use href="#i-landmark"/></svg>امور حقوقی</button>
+   <button type="button" class="nav-domain-link" data-hub-nav="finance"><svg aria-hidden="true"><use href="#i-wallet"/></svg>مالی</button>
+   <button type="button" class="nav-domain-link" data-hub-nav="life"><svg aria-hidden="true"><use href="#i-compass"/></svg>زندگی</button>
   </div>
  </div>
  <div class="nav-spacer"></div>
@@ -78,10 +78,10 @@
  <div class="sidebar-foot">K18OS / نسخهٔ ۶.۱.۰</div>
 </aside>
 <main class="main" id="mainContent" tabindex="-1">
- <header class="topbar"><div class="crumb">K18OS <b>/</b> <span id="crumb">نمای کلی</span></div><div class="top-actions"><span class="local-state"><i class="dot"></i> <span id="storageStatus">در حال اتصال به فضای ابری…</span></span><button type="button" class="icon-btn notification-bell" id="notificationBell" aria-label="مرکز اعلان‌ها"><svg><use href="#i-bell"/></svg><span id="notificationCount" class="notification-count" hidden></span></button><button type="button" class="icon-btn" id="searchBtn" aria-label="جست‌وجو"><svg><use href="#i-search"/></svg></button><button type="button" class="icon-btn" id="quickBtn" aria-label="ثبت سریع"><svg><use href="#i-plus"/></svg></button><div class="avatar"><img src="icon-192.webp" alt="نشان K18OS" width="34" height="34"></div></div></header>
+ <header class="topbar"><div class="crumb">K18OS <b>/</b> <span id="crumb">نمای کلی</span></div><div class="top-actions"><span class="local-state"><i class="dot"></i> <span id="storageStatus">در حال اتصال به فضای ابری…</span></span><button type="button" class="icon-btn notification-bell" id="notificationBell" aria-label="مرکز اعلان‌ها"><svg aria-hidden="true"><use href="#i-bell"/></svg><span id="notificationCount" class="notification-count" hidden></span></button><button type="button" class="icon-btn" id="searchBtn" aria-label="جست‌وجو"><svg aria-hidden="true"><use href="#i-search"/></svg></button><button type="button" class="icon-btn" id="quickBtn" aria-label="ثبت سریع"><svg aria-hidden="true"><use href="#i-plus"/></svg></button><div class="avatar"><img src="icon-192.webp" alt="نشان K18OS" width="34" height="34"></div></div></header>
  <div class="content">
  <section class="view active" id="view-home">
-  <div class="heading"><div><div class="date-line" id="todayDate"></div><div class="eyebrow">مرکز فرماندهی / شخصی</div><h1>مرکز فرماندهی</h1><p>تصویر واقعی از وضعیتت؛ بعد تصمیم، بعد اجرا.</p></div><button type="button" class="btn primary" id="newTask"><svg><use href="#i-plus"/></svg> ثبت ورودی جدید</button></div>
+  <div class="heading"><div><div class="date-line" id="todayDate"></div><div class="eyebrow">مرکز فرماندهی / شخصی</div><h1>مرکز فرماندهی</h1><p>تصویر واقعی از وضعیتت؛ بعد تصمیم، بعد اجرا.</p></div><button type="button" class="btn primary" id="newTask"><svg aria-hidden="true"><use href="#i-plus"/></svg> ثبت ورودی جدید</button></div>
     <section class="panel home-range-panel" aria-label="بازهٔ تحلیل مرکز فرماندهی">
    <div class="home-range-copy"><b>بازهٔ تحلیل</b><span id="homeRangeLabel">—</span><small id="homeComputedAt">زمان محاسبه پس از بارگذاری داده‌ها</small></div>
    <div class="filters" id="homeRangeControls" role="group" aria-label="انتخاب بازهٔ تحلیل">
@@ -179,7 +179,7 @@
   </div>
  </section>
  <section class="view" id="view-execution">
-  <div class="heading"><div><div class="eyebrow">ثبت → شفاف‌سازی → اجرا</div><h1>میز اجرا</h1><p>هر ورودی اول ثبت می‌شود؛ بعد جای درستش را پیدا می‌کند.</p></div><button type="button" class="btn primary" id="newTask2"><svg><use href="#i-plus"/></svg> ثبت کار یا ورودی</button></div>
+  <div class="heading"><div><div class="eyebrow">ثبت → شفاف‌سازی → اجرا</div><h1>میز اجرا</h1><p>هر ورودی اول ثبت می‌شود؛ بعد جای درستش را پیدا می‌کند.</p></div><button type="button" class="btn primary" id="newTask2"><svg aria-hidden="true"><use href="#i-plus"/></svg> ثبت کار یا ورودی</button></div>
   <div class="toolbar"><div class="filters" id="taskFilters"><button type="button" class="filter active" data-filter="all">همه</button><button type="button" class="filter" data-filter="inbox">ورودی</button><button type="button" class="filter" data-filter="now">NOW</button><button type="button" class="filter" data-filter="next">NEXT</button><button type="button" class="filter" data-filter="someday">SOMEDAY</button><button type="button" class="filter" data-filter="done">انجام‌شده</button></div><span id="taskCount" style="font-size:10px;color:var(--muted)"></span></div>
   <div class="execution-controls panel">
    <label class="execution-search"><span>جست‌وجو</span><input id="taskSearch" type="search" autocomplete="off" placeholder="عنوان، توضیح، برچسب، پروژه یا حوزه..."></label>
@@ -193,7 +193,7 @@
   <div id="taskBoard"></div>
  </section>
  <section class="view" id="view-projects">
-  <div class="heading"><div><div class="eyebrow">سبد پروژه‌ها و سیستم‌ها</div><h1>پروژه‌ها و سیستم‌ها</h1><p>پروژه خروجی مشخص دارد؛ سیستم، یک قابلیت تکرارشونده می‌سازد.</p></div><div class="heading-actions"><button type="button" class="btn ghost small" data-go="hub">هاب مرکزی</button><button type="button" class="btn primary" id="newProject"><svg><use href="#i-plus"/></svg> پروژه جدید</button></div></div>
+  <div class="heading"><div><div class="eyebrow">سبد پروژه‌ها و سیستم‌ها</div><h1>پروژه‌ها و سیستم‌ها</h1><p>پروژه خروجی مشخص دارد؛ سیستم، یک قابلیت تکرارشونده می‌سازد.</p></div><div class="heading-actions"><button type="button" class="btn ghost small" data-go="hub">هاب مرکزی</button><button type="button" class="btn primary" id="newProject"><svg aria-hidden="true"><use href="#i-plus"/></svg> پروژه جدید</button></div></div>
   <div class="toolbar"><div class="filters" id="projectFilters"><button type="button" class="filter active" data-pfilter="all">همه</button><button type="button" class="filter" data-pfilter="active">فعال</button><button type="button" class="filter" data-pfilter="paused">متوقف</button><button type="button" class="filter" data-pfilter="idea">ایده</button></div></div>
   <div class="project-grid" id="projectBoard"></div>
  </section>
@@ -204,7 +204,7 @@
  </section>
  <section class="view" id="view-calendar">
   <div class="heading"><div><div class="eyebrow">زمان / موعدها / تعهدها</div><h1>تقویم و زمان</h1><p>موعدها و تعهدها را کنار هم ببین؛ نه اینکه بین چند اپ گم‌شان کنی.</p></div></div>
-  <div class="calendar-mode-switch" role="group" aria-label="نمای تقویم"><button type="button" class="filter active" id="showWeekView" aria-pressed="true">نمای هفتگی</button><button type="button" class="filter" id="showMonthView" aria-pressed="false">نمای ماهانه</button><button type="button" class="btn primary calendar-create" id="calendarAddEvent"><svg><use href="#i-plus"/></svg> رویداد جدید</button><button type="button" class="btn ghost calendar-create" id="calendarAddTimeBlock">ثبت Time Block</button></div>
+  <div class="calendar-mode-switch" role="group" aria-label="نمای تقویم"><button type="button" class="filter active" id="showWeekView" aria-pressed="true">نمای هفتگی</button><button type="button" class="filter" id="showMonthView" aria-pressed="false">نمای ماهانه</button><button type="button" class="btn primary calendar-create" id="calendarAddEvent"><svg aria-hidden="true"><use href="#i-plus"/></svg> رویداد جدید</button><button type="button" class="btn ghost calendar-create" id="calendarAddTimeBlock">ثبت Time Block</button></div>
   <section id="weekCalendarView" class="week-calendar-view">
    <div id="calendarConflictSummary" class="calendar-conflict-summary" role="status" aria-live="polite" hidden></div>
    <div class="calendar-toolbar panel"><div class="week-nav"><button type="button" class="btn small" id="prevWeek" aria-label="هفته قبل">›</button><button type="button" class="btn small" id="weekToday">امروز</button><button type="button" class="btn small" id="nextWeek" aria-label="هفته بعد">‹</button><strong id="weekRange"></strong></div><span class="week-note"><i class="dot"></i> هفته از شنبه آغاز می‌شود</span></div>
@@ -246,57 +246,57 @@
  <section class="view" id="view-hub">
   <div class="heading hub-heading">
    <div><div class="eyebrow">SYSTEM DIRECTORY / K18OS</div><h1>هاب مرکزی</h1><p>ده دستهٔ هاب برای مدیریت یکپارچهٔ کار، یادگیری و زندگی؛ حوزه‌های شخصی جداگانه در بخش خودشان ثبت می‌شوند.</p></div>
-   <div class="heading-actions"><button type="button" class="btn ghost small" data-hub-all-domains><svg><use href="#i-layers"></use></svg> همهٔ حوزه‌ها</button><span class="hub-version">10 HUB CATEGORIES</span></div>
+   <div class="heading-actions"><button type="button" class="btn ghost small" data-hub-all-domains><svg aria-hidden="true"><use href="#i-layers"></use></svg> همهٔ حوزه‌ها</button><span class="hub-version">10 HUB CATEGORIES</span></div>
   </div>
   <div class="hub-directory-grid" role="group" aria-label="ده دستهٔ هاب">
 
   <button type="button" class="hub-card hub-directory-card" data-hub-category="technology">
-   <span class="hub-card-top"><span class="hub-card-code">01 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg><use href="#i-cpu"></use></svg></span></span>
+   <span class="hub-card-top"><span class="hub-card-code">01 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg aria-hidden="true"><use href="#i-cpu"></use></svg></span></span>
    <span class="hub-card-copy"><b>هوش و فناوری</b><small>فناوری‌های نو، سیستم‌های هوشمند و توسعهٔ فنی</small></span>
    <span class="hub-card-bottom"><small data-hub-category-count="technology"></small><span class="hub-card-open">ورود <i aria-hidden="true">↙</i></span></span>
   </button>
   <button type="button" class="hub-card hub-directory-card" data-hub-category="career">
-   <span class="hub-card-top"><span class="hub-card-code">02 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg><use href="#i-briefcase"></use></svg></span></span>
+   <span class="hub-card-top"><span class="hub-card-code">02 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg aria-hidden="true"><use href="#i-briefcase"></use></svg></span></span>
    <span class="hub-card-copy"><b>مسیر شغلی</b><small>کار، رشد حرفه‌ای، فرصت‌ها و شبکه‌سازی شغلی</small></span>
    <span class="hub-card-bottom"><small data-hub-category-count="career"></small><span class="hub-card-open">ورود <i aria-hidden="true">↙</i></span></span>
   </button>
   <button type="button" class="hub-card hub-directory-card" data-hub-category="education">
-   <span class="hub-card-top"><span class="hub-card-code">03 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg><use href="#i-graduation"></use></svg></span></span>
+   <span class="hub-card-top"><span class="hub-card-code">03 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg aria-hidden="true"><use href="#i-graduation"></use></svg></span></span>
    <span class="hub-card-copy"><b>دانشگاه و تحصیل</b><small>درس‌ها، برنامهٔ آموزشی و مسیر دانشگاهی</small></span>
    <span class="hub-card-bottom"><small data-hub-category-count="education"></small><span class="hub-card-open">ورود <i aria-hidden="true">↙</i></span></span>
   </button>
   <button type="button" class="hub-card hub-directory-card" data-hub-category="skills">
-   <span class="hub-card-top"><span class="hub-card-code">04 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg><use href="#i-award"></use></svg></span></span>
+   <span class="hub-card-top"><span class="hub-card-code">04 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg aria-hidden="true"><use href="#i-award"></use></svg></span></span>
    <span class="hub-card-copy"><b>مهارت و رقابت</b><small>تمرین مهارت، مسابقه و سنجش توانایی</small></span>
    <span class="hub-card-bottom"><small data-hub-category-count="skills"></small><span class="hub-card-open">ورود <i aria-hidden="true">↙</i></span></span>
   </button>
   <button type="button" class="hub-card hub-directory-card" data-hub-category="research">
-   <span class="hub-card-top"><span class="hub-card-code">05 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg><use href="#i-microscope"></use></svg></span></span>
+   <span class="hub-card-top"><span class="hub-card-code">05 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg aria-hidden="true"><use href="#i-flask"></use></svg></span></span>
    <span class="hub-card-copy"><b>پژوهش و توسعه علمی</b><small>تحقیق، مقاله، منابع و گواهی‌های علمی</small></span>
    <span class="hub-card-bottom"><small data-hub-category-count="research"></small><span class="hub-card-open">ورود <i aria-hidden="true">↙</i></span></span>
   </button>
   <button type="button" class="hub-card hub-directory-card" data-hub-category="health">
-   <span class="hub-card-top"><span class="hub-card-code">06 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg><use href="#i-heart-pulse"></use></svg></span></span>
+   <span class="hub-card-top"><span class="hub-card-code">06 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg aria-hidden="true"><use href="#i-heart-pulse"></use></svg></span></span>
    <span class="hub-card-copy"><b>سلامت و عملکرد</b><small>سلامت جسم و ذهن، تمرین و ریکاوری</small></span>
    <span class="hub-card-bottom"><small data-hub-category-count="health"></small><span class="hub-card-open">ورود <i aria-hidden="true">↙</i></span></span>
   </button>
   <button type="button" class="hub-card hub-directory-card" data-hub-category="relationships">
-   <span class="hub-card-top"><span class="hub-card-code">07 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg><use href="#i-users"></use></svg></span></span>
+   <span class="hub-card-top"><span class="hub-card-code">07 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg aria-hidden="true"><use href="#i-users"></use></svg></span></span>
    <span class="hub-card-copy"><b>روابط و ارتباطات</b><small>روابط شخصی، خانواده و ارتباطات اجتماعی</small></span>
    <span class="hub-card-bottom"><small data-hub-category-count="relationships"></small><span class="hub-card-open">ورود <i aria-hidden="true">↙</i></span></span>
   </button>
   <button type="button" class="hub-card hub-directory-card" data-hub-category="legal">
-   <span class="hub-card-top"><span class="hub-card-code">08 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg><use href="#i-landmark"></use></svg></span></span>
+   <span class="hub-card-top"><span class="hub-card-code">08 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg aria-hidden="true"><use href="#i-landmark"></use></svg></span></span>
    <span class="hub-card-copy"><b>امور اداری و حقوقی</b><small>اسناد، مکاتبات، پرونده‌ها و پیگیری‌ها</small></span>
    <span class="hub-card-bottom"><small data-hub-category-count="legal"></small><span class="hub-card-open">ورود <i aria-hidden="true">↙</i></span></span>
   </button>
   <button type="button" class="hub-card hub-directory-card" data-hub-category="finance">
-   <span class="hub-card-top"><span class="hub-card-code">09 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg><use href="#i-wallet"></use></svg></span></span>
+   <span class="hub-card-top"><span class="hub-card-code">09 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg aria-hidden="true"><use href="#i-wallet"></use></svg></span></span>
    <span class="hub-card-copy"><b>مالی و دارایی</b><small>درآمد، هزینه، بودجه و مدیریت دارایی</small></span>
    <span class="hub-card-bottom"><small data-hub-category-count="finance"></small><span class="hub-card-open">ورود <i aria-hidden="true">↙</i></span></span>
   </button>
   <button type="button" class="hub-card hub-directory-card" data-hub-category="life">
-   <span class="hub-card-top"><span class="hub-card-code">10 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg><use href="#i-compass"></use></svg></span></span>
+   <span class="hub-card-top"><span class="hub-card-code">10 / DOMAIN</span><span class="hub-card-icon" aria-hidden="true"><svg aria-hidden="true"><use href="#i-compass"></use></svg></span></span>
    <span class="hub-card-copy"><b>زندگی و برنامه‌ریزی</b><small>زندگی روزمره، تصمیم‌ها، هدف‌ها و تعادل</small></span>
    <span class="hub-card-bottom"><small data-hub-category-count="life"></small><span class="hub-card-open">ورود <i aria-hidden="true">↙</i></span></span>
   </button>
@@ -332,14 +332,14 @@
  </div>
 </main>
 <nav class="mobile-nav" id="mobileNav" aria-label="ناوبری اصلی">
- <button type="button" class="active" data-view="home" aria-current="page" aria-controls="view-home"><svg><use href="#i-grid"/></svg><span>خانه</span></button>
- <button type="button" data-view="execution" aria-controls="view-execution"><svg><use href="#i-target"/></svg><span>اجرا</span></button>
- <button type="button" data-view="hub" aria-controls="view-hub"><svg><use href="#i-layers"/></svg><span>هاب</span></button>
- <button type="button" data-view="calendar" aria-controls="view-calendar"><svg><use href="#i-calendar"/></svg><span>تقویم</span></button>
- <button type="button" data-view="settings" aria-controls="view-settings"><svg><use href="#i-settings"/></svg><span>تنظیمات</span></button>
+ <button type="button" class="active" data-view="home" aria-current="page" aria-controls="view-home"><svg aria-hidden="true"><use href="#i-grid"/></svg><span>خانه</span></button>
+ <button type="button" data-view="execution" aria-controls="view-execution"><svg aria-hidden="true"><use href="#i-target"/></svg><span>اجرا</span></button>
+ <button type="button" data-view="hub" aria-controls="view-hub"><svg aria-hidden="true"><use href="#i-layers"/></svg><span>هاب</span></button>
+ <button type="button" data-view="calendar" aria-controls="view-calendar"><svg aria-hidden="true"><use href="#i-calendar"/></svg><span>تقویم</span></button>
+ <button type="button" data-view="settings" aria-controls="view-settings"><svg aria-hidden="true"><use href="#i-settings"/></svg><span>تنظیمات</span></button>
 </nav>
 </div>
-<div class="modal-backdrop" id="modal" aria-hidden="true"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalHelp"><div class="modal-head"><div><h2 id="modalTitle">ثبت مورد جدید</h2><p id="modalHelp" class="modal-help">فیلدهای موردنیاز را تکمیل کن و ذخیره را بزن.</p></div><button type="button" class="icon-btn modal-close" id="closeModal" aria-label="بستن پنجره" title="بستن"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><form id="entityForm"><div id="formFields" class="form-grid"></div><div class="modal-actions"><button type="submit" class="btn primary">ذخیره</button><button type="button" class="btn ghost" id="cancelModal">انصراف</button></div></form></div></div>
+<div class="modal-backdrop" id="modal" aria-hidden="true"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalHelp"><div class="modal-head"><div><h2 id="modalTitle">ثبت مورد جدید</h2><p id="modalHelp" class="modal-help">فیلدهای موردنیاز را تکمیل کن و ذخیره را بزن.</p></div><button type="button" class="icon-btn modal-close" id="closeModal" aria-label="بستن پنجره" title="بستن"><svg aria-hidden="true" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><form id="entityForm"><div id="formFields" class="form-grid"></div><div class="modal-actions"><button type="submit" class="btn primary">ذخیره</button><button type="button" class="btn ghost" id="cancelModal">انصراف</button></div></form></div></div>
 <div class="modal-backdrop" id="confirmDialog" aria-hidden="true"><div class="modal confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage"><div class="modal-head"><div><h2 id="confirmTitle">تأیید</h2><p id="confirmMessage" class="modal-help"></p></div></div><div class="modal-actions"><button type="button" class="btn danger" id="confirmAccept">تأیید</button><button type="button" class="btn ghost" id="confirmCancel">انصراف</button></div></div></div>
 <div class="notification-backdrop" id="notificationCenter" hidden><section class="notification-dialog" role="dialog" aria-modal="true" aria-labelledby="notificationTitle"><header class="notification-header"><div><div class="eyebrow">K18OS / NOTIFICATION ENGINE</div><h2 id="notificationTitle">مرکز اعلان‌ها</h2><small id="notificationUnread">۰ خوانده‌نشده</small></div><div class="notification-header-actions"><button type="button" class="btn ghost small" id="markAllNotificationsRead">خواندن همه</button><button type="button" class="btn ghost small" id="notificationClose">بستن</button></div></header><div class="notification-filters" id="notificationFilters"><button type="button" class="filter active" data-notification-filter="all">همه</button><button type="button" class="filter" data-notification-filter="unread">خوانده‌نشده</button><button type="button" class="filter" data-notification-filter="critical">بحرانی</button><button type="button" class="filter" data-notification-filter="reminders">یادآورها</button><button type="button" class="filter" data-notification-filter="daily">روزانه</button><button type="button" class="filter" data-notification-filter="insights">بینش‌ها</button><button type="button" class="filter" data-notification-filter="progress">پیشرفت</button><button type="button" class="filter" data-notification-filter="reviews">بازبینی</button><button type="button" class="filter" data-notification-filter="strategic">راهبردی</button></div><section class="checkin-card"><div><div class="eyebrow">DAILY CHECK-IN</div><h3>ثبت وضعیت امروز</h3><p>فقط مواردی را علامت بزن که واقعاً بررسی یا ثبت کرده‌ای.</p></div><form id="checkinForm"><div class="checkin-areas"><label><input type="checkbox" name="checkinArea" value="work"> کار و اجرا</label><label><input type="checkbox" name="checkinArea" value="study"> مطالعه</label><label><input type="checkbox" name="checkinArea" value="health"> سلامت</label><label><input type="checkbox" name="checkinArea" value="finance"> مالی</label></div><textarea id="checkinSummary" placeholder="خلاصهٔ کوتاه روز، نکته یا مانع مهم…"></textarea><div class="checkin-submit-row"><small id="checkinStatus">ذخیره فقط روی همین دستگاه انجام می‌شود.</small><button type="submit" class="btn primary small">ثبت چک‌این</button></div></form></section><div class="notification-list" id="notificationList"></div></section></div>
 <div class="search-backdrop" id="searchOverlay" hidden><section class="search-dialog" role="dialog" aria-modal="true" aria-labelledby="searchTitle"><div class="search-head"><h2 id="searchTitle">جست‌وجوی K18OS</h2><button type="button" class="btn small ghost" id="searchClose">بستن</button></div><input id="searchInput" type="search" autocomplete="off" placeholder="نام کار، پروژه، رویداد، یادداشت یا حوزه..." aria-label="جست‌وجو در همه اطلاعات"><div id="searchResults" class="search-results"></div></section></div>
