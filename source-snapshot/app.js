@@ -158,6 +158,7 @@
   let projectFilter = 'all';
   let selectedDomain = state.domains[0]?.id || 'career';
   let selectedHubCategory = '';
+  let reviewDraftDirty = false;
   let calDate = new Date();
   let selectedDay = localISO();
   let weekAnchor = new Date();
@@ -561,7 +562,10 @@
       else button.removeAttribute('aria-current');
     });
     const names = {home:'نمای کلی',execution:'میز اجرا',hub:'هاب اصلی',projects:'پروژه‌ها و سیستم‌ها',domains:'حوزه‌های زندگی',calendar:'تقویم و زمان',exam:'کنکور کارشناسی ارشد',review:'مرور و یادداشت‌ها',settings:'تنظیمات و داده‌ها'};
-    $('#crumb').textContent = names[view];
+    // A hub category filter changes what the domains view shows, so the breadcrumb
+    // has to name it; otherwise the user cannot tell why only a few domains appear.
+    const hubCategory = view === 'domains' ? HUB_CATEGORIES.find(item => item.id === selectedHubCategory) : null;
+    $('#crumb').textContent = hubCategory ? `${names.domains} › ${hubCategory.title}` : names[view];
     render();
     window.scrollTo({top:0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
   }
@@ -637,11 +641,40 @@
     </article>`;
   }
 
+  const CHECKIN_KEY = 'k18os.daily-checkins.v1';
+  function todayCheckinEntry(today = localISO()) {
+    try {
+      const list = JSON.parse(localStorage.getItem(CHECKIN_KEY) || '[]');
+      return Array.isArray(list) ? list.find(entry => entry?.date === today) || null : null;
+    } catch (error) { return null; }
+  }
+  // The check-in form lives in the notification centre; this card is the home entry
+  // point so the daily ritual is not hidden behind the bell.
+  function renderHomeCheckin(today) {
+    const summary = $('#homeCheckinSummary');
+    if (!summary) return;
+    const entry = todayCheckinEntry(today);
+    const panel = summary.closest('.checkin-home');
+    const action = $('#homeCheckinAction');
+    if (entry) {
+      const areaLabels = {work:'کار و اجرا',study:'مطالعه',health:'سلامت',finance:'مالی'};
+      const parts = (Array.isArray(entry.areas) ? entry.areas : []).map(area => areaLabels[area] || area).filter(Boolean);
+      summary.textContent = [String(entry.summary || '').trim(), parts.length ? `حوزه‌ها: ${parts.join('، ')}` : ''].filter(Boolean).join(' · ') || 'امروز ثبت شده است.';
+      if (action) action.textContent = 'ویرایش وضعیت';
+      panel?.classList.add('is-done');
+    } else {
+      summary.textContent = 'امروز هنوز ثبت نشده. یک دقیقه وقت بگذار تا مرور هفتگی داده داشته باشد.';
+      if (action) action.textContent = 'ثبت وضعیت';
+      panel?.classList.remove('is-done');
+    }
+  }
+
   function renderHome() {
     const today = localISO();
     const rangeStart = localISO(Core.addDays(Core.fromISO(today) || new Date(), -(homeRangeDays - 1)));
     const metrics = Data.calculateHomeMetrics(state, today, {start:rangeStart,end:today});
     const {openTasks:open,nowTasks,inboxTasks:inbox,doneToday,activeProjects,focusPercent:focus} = metrics;
+    renderHomeCheckin(today);
 
     $('#todayDate').textContent = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {weekday:'long', year:'numeric', month:'long', day:'numeric'}).format(new Date());
     $('#nowMetric').textContent = `${fa(nowTasks.length)}/۳`;
@@ -1588,10 +1621,14 @@
   function renderReviews() {
     const generalReviews = state.reviews.filter(review => !review.domainId);
     const latest = generalReviews[0];
-    $('#reviewWins').value = latest?.wins || '';
-    $('#reviewBlocks').value = latest?.blocks || '';
-    $('#reviewStop').value = latest?.stop || '';
-    $('#reviewNext').value = latest?.next || '';
+    // Re-rendering used to overwrite whatever the person had typed. Only prefill from
+    // the latest saved review while the form is untouched.
+    if (!reviewDraftDirty) {
+      $('#reviewWins').value = latest?.wins || '';
+      $('#reviewBlocks').value = latest?.blocks || '';
+      $('#reviewStop').value = latest?.stop || '';
+      $('#reviewNext').value = latest?.next || '';
+    }
     $('#reviewHistory').innerHTML = generalReviews.length ? generalReviews.map(review => `<button type="button" class="review-history-item" data-review="${escapeHTML(review.id)}"><span><b>${escapeHTML(review.dateLabel || review.date || '')}</b><small>${escapeHTML((review.next || review.wins || 'مرور هفتگی').slice(0,100))}</small></span><i aria-hidden="true">›</i></button>`).join('') : empty('هنوز مروری ذخیره نشده');
     renderNotes();
   }
@@ -2135,6 +2172,41 @@
     modalReturnFocus = null;
   }
 
+  // Native confirm() blocks the page, ignores the app's theme, and cannot be read by
+  // a screen reader in the same way as an in-page dialog. This keeps one promise-based
+  // confirmation surface for every destructive action.
+  let confirmResolve = null;
+  let confirmReturnFocus = null;
+  function askConfirm({title = 'تأیید', message = '', confirmLabel = 'تأیید', cancelLabel = 'انصراف', danger = true} = {}) {
+    const overlay = $('#confirmDialog');
+    if (!overlay) return Promise.resolve(false);
+    if (confirmResolve) { const pending = confirmResolve; confirmResolve = null; pending(false); }
+    confirmReturnFocus = document.activeElement;
+    $('#confirmTitle').textContent = title;
+    $('#confirmMessage').textContent = message;
+    const accept = $('#confirmAccept');
+    accept.textContent = confirmLabel;
+    accept.className = `btn ${danger ? 'danger' : 'primary'}`;
+    $('#confirmCancel').textContent = cancelLabel;
+    overlay.classList.add('open');
+    overlay.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('modal-open');
+    accept.focus();
+    return new Promise(resolve => { confirmResolve = resolve; });
+  }
+  function settleConfirm(result) {
+    const overlay = $('#confirmDialog');
+    if (!overlay || !confirmResolve) return;
+    overlay.classList.remove('open');
+    overlay.setAttribute('aria-hidden', 'true');
+    if (!$('#modal')?.classList.contains('open')) document.body.classList.remove('modal-open');
+    const resolve = confirmResolve;
+    confirmResolve = null;
+    if (confirmReturnFocus?.isConnected) confirmReturnFocus.focus();
+    confirmReturnFocus = null;
+    resolve(result);
+  }
+
   function saveForm(event) {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget).entries());
@@ -2308,7 +2380,7 @@
     }
   }
 
-  function deleteItem(type, id) {
+  async function deleteItem(type, id) {
     const labels = {task:'کار',project:'پروژه',event:'رویداد',timeBlock:'Time Block',note:'یادداشت',domain:'حوزه'};
     const key = {task:'tasks',project:'projects',event:'events',timeBlock:'timeBlocks',note:'notes',domain:'domains'}[type];
     const target = state[key]?.find(item => item.id === id);
@@ -2318,7 +2390,15 @@
       const hasHistory=state.reviews.some(item=>domainKeys.has(item.domainId))||state.domainEntries.some(item=>domainKeys.has(item.domainId));
       if(hasHistory){toast('این حوزه سابقهٔ داده یا مرور دارد؛ برای حفظ تاریخچه حذفش نمی‌کنیم.','error');return;}
     }
-    if (!confirm(`این ${labels[type]} حذف شود؟`)) return;
+    const name = type === 'event' || type === 'timeBlock' || type === 'note' || type === 'domain'
+      ? (target.title || target.name || labels[type])
+      : target.title;
+    const accepted = await askConfirm({
+      title: `حذف ${labels[type]}`,
+      message: `«${name}» حذف شود؟ این کار از طریق سطل بازیافت فایل پشتیبان قابل بازگشت نیست.`,
+      confirmLabel: 'حذف کن'
+    });
+    if (!accepted) return;
     if (!recordDeletionTombstone(key,target)) return;
     if (type === 'task') {
       recordTaskHistory('deleted',target,{title:{from:target.title,to:'حذف‌شده'},lane:{from:target.lane,to:''}});
@@ -2359,12 +2439,19 @@
     };
     if (![review.wins,review.blocks,review.stop,review.next].some(Boolean)) { toast('برای ذخیره مرور، حداقل یک بخش را تکمیل کن.', 'error'); return; }
     state.reviews.unshift(review);
-    persist(); renderReviews(); renderHome(); toast('مرور ذخیره شد');
+    reviewDraftDirty = false;
+    persist(); renderReviews(); renderHome();
+    // Clearing after the render leaves a blank form for the next review; the guard
+    // stops later renders from refilling it with the review just saved.
+    ['reviewWins','reviewBlocks','reviewStop','reviewNext'].forEach(id => { const field = $('#'+id); if (field) field.value = ''; });
+    reviewDraftDirty = true;
+    toast('مرور ذخیره شد');
   }
 
   function openReview(id) {
     const review = state.reviews.find(item => item.id === id && !item.domainId);
     if (!review) return;
+    reviewDraftDirty = false;
     $('#reviewWins').value = review.wins || '';
     $('#reviewBlocks').value = review.blocks || '';
     $('#reviewStop').value = review.stop || '';
@@ -2393,6 +2480,27 @@
     selectedDay = dayColumn.dataset.weekDate;
     eventDraftTime = '09:00';
     openModal('event');
+  }
+
+  function handleMonthKeyDown(event) {
+    const button = event.target.closest('#calGrid [data-day]');
+    if (!button) return;
+    // The grid is RTL, so ArrowLeft moves forward in time.
+    const steps = {ArrowLeft: 1, ArrowRight: -1, ArrowUp: -7, ArrowDown: 7};
+    let target = null;
+    if (event.key in steps) {
+      const current = Core.fromISO(button.dataset.day);
+      if (!current) return;
+      target = localISO(Core.addDays(current, steps[event.key]));
+    } else if (event.key === 'Home' || event.key === 'End') {
+      const days = $$('#calGrid [data-day]').map(node => node.dataset.day);
+      target = event.key === 'Home' ? days[0] : days[days.length - 1];
+    } else return;
+    event.preventDefault();
+    if (!target) return;
+    selectedDay = target;
+    renderMonthCalendar();
+    document.querySelector(`#calGrid [data-day="${target}"]`)?.focus();
   }
 
   function handleCalendarClick(event) {
@@ -2522,7 +2630,8 @@
     try {
       if (Number(file.size) > Data.MAX_BACKUP_BYTES) throw new Error('Backup file exceeds the 5 MiB safety limit');
       const raw = Data.parseBackup(await file.text());
-      if (!confirm('اطلاعات فعلی با محتوای فایل پشتیبان جایگزین شود؟')) return;
+      const accepted = await askConfirm({title:'بازیابی پشتیبان',message:'اطلاعات فعلی با محتوای این فایل پشتیبان جایگزین شود؟ نسخهٔ فعلی روی همین دستگاه بازنویسی می‌شود.',confirmLabel:'جایگزین کن',danger:false});
+      if (!accepted) return;
       const importedLocalData = raw.__k18osLocalData && typeof raw.__k18osLocalData === 'object' ? raw.__k18osLocalData : null;
       delete raw.__k18osLocalData;
       let nextState = Data.normalizeWorkspace(raw, defaultState);
@@ -2565,12 +2674,13 @@
     }
   }
 
-  function resetWorkspace() {
+  async function resetWorkspace() {
     if (storageRecoveryBlocked) {
       toast('به‌دلیل وجود دادهٔ آسیب‌دیده، بازنشانی تا زمان خروجی گرفتن یا بازیابی پشتیبان معتبر مسدود است.', 'error');
       return;
     }
-    if (!confirm('همه اطلاعات ذخیره‌شده K18OS روی این مرورگر پاک شود؟ قبل از ادامه خروجی پشتیبان بگیر.')) return;
+    const accepted = await askConfirm({title:'پاک‌کردن همهٔ داده‌ها',message:'همه اطلاعات ذخیره‌شدهٔ K18OS روی این مرورگر پاک شود؟ قبل از ادامه خروجی پشتیبان بگیر؛ این کار قابل بازگشت نیست.',confirmLabel:'همه را پاک کن'});
+    if (!accepted) return;
     try {
       localStore.clear();
       LEGACY_KEYS.forEach(key => localStorage.removeItem(key));
@@ -2613,6 +2723,13 @@
 
     $('#closeModal').addEventListener('click', closeModal);
     $('#cancelModal').addEventListener('click', closeModal);
+    $('#confirmAccept').addEventListener('click', () => settleConfirm(true));
+    $('#confirmCancel').addEventListener('click', () => settleConfirm(false));
+    $('#confirmDialog').addEventListener('click', event => { if (event.target.id === 'confirmDialog') settleConfirm(false); });
+    $('#homeCheckinAction')?.addEventListener('click', () => {
+      if (window.K18NotificationsUI?.open) window.K18NotificationsUI.open('checkin');
+      else toast('مرکز اعلان هنوز آماده نیست؛ صفحه را دوباره باز کن.', 'error');
+    });
     $('#entityForm').addEventListener('submit', saveForm);
     $('#modal').addEventListener('click', event => { if (event.target.id === 'modal') closeModal(); });
 
@@ -2688,6 +2805,7 @@
     $('#nextMonth').addEventListener('click', () => { calDate = Core.addDays(Core.jalaliMonthDays(calDate).first,40); renderMonthCalendar(); });
     $('#weekGrid').addEventListener('click', handleCalendarClick);
     $('#weekGrid').addEventListener('keydown', handleCalendarKeyDown);
+    $('#calGrid')?.addEventListener('keydown', handleMonthKeyDown);
     $('#weekGrid').addEventListener('dragstart', handleDragStart);
     $('#weekGrid').addEventListener('dragover', event => { if (event.target.closest('[data-week-date]')) event.preventDefault(); });
     $('#weekGrid').addEventListener('drop', handleDrop);
@@ -2697,6 +2815,9 @@
     });
 
     $('#saveReview').addEventListener('click', addReview);
+    ['reviewWins','reviewBlocks','reviewStop','reviewNext'].forEach(id => {
+      $('#'+id)?.addEventListener('input', () => { reviewDraftDirty = true; });
+    });
     $('#addNote').addEventListener('click', () => openModal('note'));
     $('#noteSearch').addEventListener('input', event => renderNotes(event.target.value));
 
@@ -2842,11 +2963,19 @@
 
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape') {
+        if (confirmResolve) { event.preventDefault(); settleConfirm(false); return; }
         // An open option list swallows Escape first: it must close the list and
         // keep the dialog (and the user's unsaved work) open.
         if ($('#formFields .select-field.is-open')) return;
         if ($('#modal').classList.contains('open')) closeModal();
         if ($('#searchOverlay').classList.contains('open')) closeSearch();
+      }
+      if (event.key === 'Tab' && $('#confirmDialog').classList.contains('open')) {
+        const focusable = [$('#confirmAccept'), $('#confirmCancel')];
+        const first = focusable[0], last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+        return;
       }
       if (event.key === 'Tab' && $('#modal').classList.contains('open')) {
         const focusable = $$('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])', $('#modal'));
@@ -2890,9 +3019,10 @@
     document.body.appendChild(updateNotice);
     let waitingWorker = null;
     let approvedUpdate = false;
-    updateNotice.addEventListener('click', () => {
+    updateNotice.addEventListener('click', async () => {
       if (!waitingWorker) return;
-      if (!confirm('پیش از بروزرسانی، فرم یا ویرایش ذخیره‌نشده را ذخیره کن. نسخهٔ جدید بارگذاری شود؟')) return;
+      const accepted = await askConfirm({title:'بروزرسانی نسخه',message:'پیش از بروزرسانی، فرم یا ویرایش ذخیره‌نشده را ذخیره کن. نسخهٔ جدید بارگذاری شود؟',confirmLabel:'بارگذاری کن',danger:false});
+      if (!accepted) return;
       approvedUpdate = true;
       waitingWorker.postMessage({ type: 'K18OS_SKIP_WAITING' });
     });

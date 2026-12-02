@@ -524,22 +524,12 @@ async function auditStoredXss(page) {
     assert.ok(backup.data.__k18osLocalData['k18os.settings.v1'], 'backup must include versioned settings');
     assert.ok(backup.data.__k18osLocalData['k18os.notification-preferences.v1'], 'backup must include notification preferences');
 
-    // Dialogs use one handler plus an explicit answer queue. `once` handlers race with the
-    // asynchronous import flow, which opens its confirm only after the file is read; the
-    // leftover handler then collides with the next dialog ("already handled").
-    const dialogQueue = [];
-    desktop.on('dialog', async dialog => {
-      const entry = dialogQueue.shift() || { action: 'dismiss' };
-      try {
-        if (entry.action === 'accept') await dialog.accept();
-        else await dialog.dismiss();
-      } catch {}
-      if (entry.resolve) entry.resolve();
-    });
-    const answerDialog = action => new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('expected a dialog answered with ' + action + ' within 20s')), 20_000);
-      dialogQueue.push({ action, resolve: () => { clearTimeout(timer); resolve(); } });
-    });
+    // Destructive confirmations are an in-page dialog now, so the test drives the
+    // dialog's buttons instead of a native window.confirm().
+    const answerDialog = async action => {
+      await desktop.locator('#confirmDialog.open').waitFor({ state: 'visible', timeout: 20_000 });
+      await desktop.locator(action === 'accept' ? '#confirmAccept' : '#confirmCancel').click();
+    };
 
     // Import cancellation and reset cancellation must leave the current workspace intact.
     const stateBeforeCancel = await desktop.evaluate(() => window.K18OS.getState());
