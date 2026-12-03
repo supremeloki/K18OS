@@ -81,102 +81,150 @@
  <header class="topbar"><div class="crumb">K18OS <b>/</b> <span id="crumb">نمای کلی</span></div><div class="top-actions"><span class="local-state"><i class="dot"></i> <span id="storageStatus">در حال اتصال به فضای ابری…</span></span><button type="button" class="icon-btn notification-bell" id="notificationBell" aria-label="مرکز اعلان‌ها"><svg aria-hidden="true"><use href="#i-bell"/></svg><span id="notificationCount" class="notification-count" hidden></span></button><button type="button" class="icon-btn" id="searchBtn" aria-label="جست‌وجو"><svg aria-hidden="true"><use href="#i-search"/></svg></button><button type="button" class="icon-btn" id="quickBtn" aria-label="ثبت سریع"><svg aria-hidden="true"><use href="#i-plus"/></svg></button><div class="avatar"><img src="icon-192.webp" alt="نشان K18OS" width="34" height="34"></div></div></header>
  <div class="content">
  <section class="view active" id="view-home">
-  <div class="heading"><div><div class="date-line" id="todayDate"></div><div class="eyebrow">مرکز فرماندهی / شخصی</div><h1>مرکز فرماندهی</h1><p>تصویر واقعی از وضعیتت؛ بعد تصمیم، بعد اجرا.</p></div><button type="button" class="btn primary" id="newTask"><svg aria-hidden="true"><use href="#i-plus"/></svg> ثبت ورودی جدید</button></div>
-    <section class="panel home-range-panel" aria-label="بازهٔ تحلیل مرکز فرماندهی">
-   <div class="home-range-copy"><b>بازهٔ تحلیل</b><span id="homeRangeLabel">—</span><small id="homeComputedAt">زمان محاسبه پس از بارگذاری داده‌ها</small></div>
-   <div class="filters" id="homeRangeControls" role="group" aria-label="انتخاب بازهٔ تحلیل">
-    <button type="button" class="filter" data-home-range="7" aria-pressed="false">۷ روز</button>
-    <button type="button" class="filter active" data-home-range="30" aria-pressed="true">۳۰ روز</button>
-    <button type="button" class="filter" data-home-range="90" aria-pressed="false">۹۰ روز</button>
+   <section class="home-command" aria-labelledby="homeTitle">
+    <div class="home-command-head">
+     <div class="home-command-copy">
+      <div class="home-command-meta"><span class="command-kicker">COMMAND CENTER</span><span class="date-line" id="todayDate"></span></div>
+      <h1 id="homeTitle">مرکز فرماندهی</h1>
+      <p>تصویر واقعی از وضعیتت؛ بعد تصمیم، بعد اجرا.</p>
+      <div class="home-command-next" id="homeNextUp" hidden><span>بعدی</span><b id="homeNextUpTitle"></b><small id="homeNextUpDate"></small></div>
+     </div>
+     <div class="home-command-actions">
+      <button type="button" class="btn primary" id="newTask"><svg aria-hidden="true"><use href="#i-plus"/></svg>ثبت ورودی جدید</button>
+      <button type="button" class="btn ghost" data-go="execution">میز اجرا</button>
+     </div>
+    </div>
+    <div class="home-pulse" role="group" aria-label="خلاصهٔ وضعیت امروز">
+     <div class="pulse-cell">
+      <span class="pulse-glyph" aria-hidden="true"><svg><use href="#i-layers"/></svg></span>
+      <span class="pulse-body"><b id="statTasks">۰</b><small>کار باز</small></span>
+     </div>
+     <div class="pulse-cell">
+      <span class="pulse-glyph" aria-hidden="true"><svg><use href="#i-target"/></svg></span>
+      <span class="pulse-body"><b id="nowMetric">۰/۳</b><small>ظرفیت تمرکز</small></span>
+     </div>
+     <div class="pulse-cell">
+      <span class="pulse-glyph pulse-glyph--accent" aria-hidden="true"><svg><use href="#i-check"/></svg></span>
+      <span class="pulse-body"><b id="doneMetric">۰</b><small>انجام‌شده امروز</small></span>
+     </div>
+     <button type="button" class="pulse-cell pulse-cell--action" id="homeOverduePulse" data-home-drill="overdue">
+      <span class="pulse-glyph pulse-glyph--warn" aria-hidden="true"><svg><use href="#i-calendar"/></svg></span>
+      <span class="pulse-body"><b id="homeOverdueMetric">۰</b><small>موعد عقب‌افتاده</small></span>
+     </button>
+     <div class="pulse-cell">
+      <span class="pulse-glyph" aria-hidden="true"><svg><use href="#i-inbox"/></svg></span>
+      <span class="pulse-body"><b id="inboxMetric">۰</b><small>ورودی بررسی‌نشده</small></span>
+     </div>
+     <div class="pulse-focus">
+      <div class="focus-dial" id="focusDial" role="img" aria-label="شاخص اجرای امروز"><b id="focusPercent">۰٪</b></div>
+      <div class="pulse-focus-copy">
+       <b>شاخص اجرای امروز</b>
+       <small id="focusDetail">تکمیل امروز نسبت به اولویت‌های باز</small>
+       <div class="progress"><span id="focusBar"></span></div>
+      </div>
+     </div>
+    </div>
+   </section>
+   <div class="dashboard-grid home-today">
+    <div class="stack">
+     <section class="panel" aria-labelledby="homeNowTitle"><div class="panel-head"><div><div class="eyebrow">FOCUS / TODAY</div><h2 id="homeNowTitle">سه اولویت امروز</h2></div><button type="button" class="link-btn" data-go="execution">رفتن به میز اجرا ←</button></div><div class="task-list" id="homeNow"></div></section>
+     <section class="panel" aria-labelledby="homeProjectsTitle"><div class="panel-head"><div><div class="eyebrow">PROJECTS IN FLIGHT</div><h2 id="homeProjectsTitle">پروژه‌های در جریان</h2></div><button type="button" class="link-btn" data-go="projects">همه پروژه‌ها ←</button></div><div id="homeProjects" class="project-grid"></div></section>
+    </div>
+    <div class="stack">
+     <section class="panel checkin-home" aria-labelledby="homeCheckinTitle"><div class="panel-head"><div><div class="eyebrow">DAILY CHECK-IN</div><h2 id="homeCheckinTitle">وضعیت امروز</h2></div><button type="button" class="btn ghost small" id="homeCheckinAction">ثبت وضعیت</button></div><p id="homeCheckinSummary" class="checkin-home-summary">امروز هنوز ثبت نشده. یک دقیقه وقت بگذار تا مرور هفتگی داده داشته باشد.</p></section>
+     <section class="panel" aria-labelledby="homeInboxTitle"><div class="panel-head"><div><div class="eyebrow">INBOX</div><h2 id="homeInboxTitle">ورودی‌های تعیین‌تکلیف‌نشده</h2></div><small id="inboxCount">۰ مورد</small></div><div id="homeInbox"></div><button type="button" class="btn ghost small" data-go="execution" style="margin-top:12px">بررسی ورودی‌ها</button></section>
+     <section class="panel" aria-labelledby="homeHealthTitle"><div class="panel-head"><div><div class="eyebrow">WORKSPACE SNAPSHOT</div><h2 id="homeHealthTitle">نمای سلامت سیستم</h2></div></div><div id="systemHealth"></div></section>
+    </div>
    </div>
-  </section>
-  <div class="analytics-grid">
-<section class="panel analytics-panel analytics-panel--donut">
-    <div class="panel-head"><div><div class="eyebrow">TASK CATEGORY DISTRIBUTION</div><h2>توزیع کارها بر اساس حوزه</h2></div><span class="muted-chip">همهٔ کارها</span></div>
-    <div id="taskDistribution" class="distribution-chart"></div>
-   </section>
-<section class="panel analytics-panel analytics-panel--donut">
-    <div class="panel-head"><div><div class="eyebrow">PROJECT PORTFOLIO</div><h2>ترکیب سبد پروژه‌ها</h2></div><span class="muted-chip">پروژه‌ها</span></div>
-    <div id="projectDistribution" class="project-analytics"></div>
-   </section>
-</div>
-<div class="hero-grid">
-   <div class="hero-card"><div class="eyebrow">حالت اجرایی امروز</div><h2>تمرکز، نه پراکندگی.</h2><p>همه‌چیز لازم نیست امروز جلو بره. فقط کارهایی که واقعاً حرکت ایجاد می‌کنن.</p><div class="hero-bottom"><div class="hero-metric"><strong id="nowMetric">۰/۳</strong><span>ظرفیت تمرکز</span></div><div class="hero-divider"></div><div class="hero-metric"><strong id="doneMetric">۰</strong><span>انجام‌شده امروز</span></div><div class="hero-divider"></div><div class="hero-metric"><strong id="inboxMetric">۰</strong><span>ورودی بررسی‌نشده</span></div></div></div>
-   <div class="focus-card"><div><h3>شاخص اجرای امروز</h3><p>نسبت کارهای تکمیل‌شده به اولویت‌های ثبت‌شده امروز</p></div><div class="focus-number" id="focusPercent">۰٪</div><div class="progress"><span id="focusBar"></span></div></div>
-  </div>
-  <div class="stats">
-   <div class="stat"><div class="stat-label">پروژه‌های فعال</div><div class="stat-value" id="statProjects">۰</div><div class="stat-note">در جریان یا آماده اجرا</div></div>
-   <div class="stat"><div class="stat-label">کارهای باز</div><div class="stat-value" id="statTasks">۰</div><div class="stat-note">تمام صف‌های اجرا</div></div>
-   <div class="stat"><div class="stat-label">حوزه‌های پیکربندی‌شده</div><div class="stat-value" id="statDomains">۰</div><div class="stat-note">بر اساس اولویت فعلی</div></div>
-   <div class="stat"><div class="stat-label">یادداشت‌های ثبت‌شده</div><div class="stat-value" id="statNotes">۰</div><div class="stat-note">تصمیم‌ها و زمینه‌ها</div></div>
-  </div>
-    <div class="stats home-period-stats">
-   <div class="stat"><div class="stat-label">کارهای ایجادشده در بازه</div><div class="stat-value" id="homePeriodCreated">—</div><div class="stat-note">بر اساس تاریخچه و تاریخ ثبت معتبر</div></div>
-   <div class="stat"><div class="stat-label">کارهای تکمیل‌شده در بازه</div><div class="stat-value" id="homePeriodCompleted">—</div><div class="stat-note">رویدادهای تکمیل بدون شمارش دوباره</div></div>
-   <button type="button" class="stat stat-action" data-home-drill="overdue"><div class="stat-label">موعدهای عقب‌افتاده</div><div class="stat-value" id="homePeriodOverdue">—</div><div class="stat-note">کار باز با موعد قبل از امروز</div></button>
-   <div class="stat"><div class="stat-label">تخصیص زمان</div><div class="stat-value">—</div><div class="stat-note" id="homeTimeAllocation">دادهٔ زمان ثبت نمی‌شود؛ قابل محاسبه نیست.</div></div>
-  </div>
-  <div class="insight-grid home-period-grid">
-   <section class="panel analytics-panel">
-    <div class="panel-head"><div><div class="eyebrow">EXECUTION HISTORY</div><h2>روند تکمیل روزانه</h2></div><span class="muted-chip" id="homePeriodActivity">—</span></div>
-    <div id="homeCompletionTrend" class="completion-trend"></div>
-   </section>
-   <section class="panel analytics-panel">
-    <div class="panel-head"><div><div class="eyebrow">PROJECT MILESTONES</div><h2>پیشرفت milestoneها</h2></div><span class="muted-chip">فقط مراحل ثبت‌شده</span></div>
-    <div id="homeMilestoneProgress" class="milestone-progress-list"></div>
-   </section>
-  </div>
-  <div class="insight-grid">
-<section class="panel analytics-panel">
-    <div class="panel-head"><div><div class="eyebrow">UPCOMING / DEADLINES</div><h2>فشار زمانی پیش‌رو</h2></div><button type="button" class="link-btn" data-go="calendar">تقویم ←</button></div>
-    <div id="upcomingAnalytics" class="upcoming-analytics"></div>
-   </section>
-<section class="panel analytics-panel">
-    <div class="panel-head"><div><div class="eyebrow">LIFE BALANCE</div><h2>نقشه اولویت حوزه‌ها</h2></div><button type="button" class="link-btn" data-go="domains">حوزه‌ها ←</button></div>
-    <div id="domainAnalytics" class="domain-analytics"></div>
-   </section>
-</div>
-  <details class="panel home-formulas">
-   <summary>منبع داده و فرمول شاخص‌ها</summary>
-   <div class="formula-list">
-    <p><b>شاخص اجرا:</b> تکمیل‌های امروز ÷ (تکمیل‌های امروز + تعداد کارهای باز NOW) × ۱۰۰. این نسبت snapshot است و معیار بهره‌وری یا درصد تحقق برنامه نیست؛ در نبود مخرج با «—» نمایش داده می‌شود.</p>
-    <p><b>تکمیل بازه:</b> تعداد رویدادهای تکمیل در تاریخچهٔ Task؛ برای داده‌های قدیمی فقط از completedAt استفاده می‌شود، آن هم وقتی رویداد متناظر تاریخچه وجود نداشته باشد.</p>
-    <p><b>کارهای ایجادشده:</b> رویدادهای created در بازه؛ برای کارهای قدیمی، createdAt فقط در نبود رویداد متناظر استفاده می‌شود.</p>
-    <p><b>پیشرفت milestone:</b> مراحل دارای وضعیت done ÷ تمام مراحل صریحاً تعریف‌شده × ۱۰۰. پروژهٔ بدون مرحله وارد محاسبه نمی‌شود.</p>
-    <p><b>تخصیص زمان:</b> سیستم در حال حاضر time tracking ندارد؛ بنابراین این شاخص محاسبه یا تخمین زده نمی‌شود.</p>
-    <small>منابع: Task، taskHistory، Project phases، Life Domains، Events، Notes و Reviews ذخیره‌شده در فضای کاری.</small>
+   <div class="home-section-head">
+    <div><div class="eyebrow">DISTRIBUTION / ALL RECORDS</div><h2>توزیع کارها و پروژه‌ها</h2></div>
+    <span class="section-note">همهٔ رکوردهای ذخیره‌شده، مستقل از بازه</span>
    </div>
-  </details>
-  <div class="visualization-grid">
-   <section class="panel visualization-panel heatmap-panel">
-    <div class="panel-head"><div><div class="eyebrow">فعالیت روزانه / تقویم شمسی</div><h2>نقشه فعالیت روزانه</h2><p class="chart-subtitle">شدت فعالیت ثبت‌شده در ۱۸۲ روز اخیر؛ کارهای تکمیل‌شده و مطالعه</p></div><span class="muted-chip" id="heatmapRangeLabel">شش ماه اخیر</span></div>
-    <div id="heatmapLegend" class="chart-legend" role="group" aria-label="راهنمای شدت فعالیت"></div>
-    <div id="activityHeatmapPlot" class="chart-canvas heatmap-canvas"></div>
-    <div id="heatmapStatus" class="chart-live" aria-live="polite">برای مرور روزها از کلیدهای جهت‌نما استفاده کن.</div>
-    <div class="matrix-heading"><div><b>توزیع فعالیت در حوزه‌ها</b><small>هفت روز اخیر · ستون اول در سمت راست</small></div><span class="muted-chip">ماتریس فعالیت</span></div>
-    <div id="matrixLegend" class="chart-legend" aria-label="راهنمای ماتریس فعالیت"></div>
-    <div id="activityMatrixPlot" class="matrix-canvas chart-canvas"></div>
-    <div id="matrixStatus" class="chart-live" aria-live="polite">برای مرور خانه‌ها از کلیدهای چپ و راست استفاده کن.</div>
-   </section>
-   <section class="panel visualization-panel sankey-panel">
-    <div class="panel-head"><div><div class="eyebrow">جریان کار / نمودار سانکی</div><h2>جریان کار و پروژه‌ها</h2><p class="chart-subtitle">از حوزه‌های زندگی تا صف‌های اجرا و وضعیت پروژه‌ها</p></div><span class="muted-chip">نمای جریان</span></div>
-    <div id="sankeyLegend" class="chart-legend" aria-label="فیلتر حوزه‌های جریان"></div>
-    <div id="sankeyPlot" class="chart-canvas sankey-canvas"></div>
-    <div id="sankeyStatus" class="chart-live" aria-live="polite">برای برجسته‌کردن پیوندها، روی آن‌ها برو یا از کلیدهای جهت‌نما استفاده کن.</div>
-    <div class="sankey-footnote">ضخامت مسیرها متناسب با تعداد موارد است؛ حوزه‌ها در سمت راست و مقصدها در سمت چپ نمایش داده می‌شوند.</div>
-   </section>
-  </div>
-  <div class="dashboard-grid">
-   <div class="stack">
-    <section class="panel checkin-home" aria-labelledby="homeCheckinTitle"><div class="panel-head"><div><div class="eyebrow">DAILY CHECK-IN</div><h2 id="homeCheckinTitle">وضعیت امروز</h2></div><button type="button" class="btn ghost small" id="homeCheckinAction">ثبت وضعیت</button></div><p id="homeCheckinSummary" class="checkin-home-summary">امروز هنوز ثبت نشده. یک دقیقه وقت بگذار تا مرور هفتگی داده داشته باشد.</p></section>
-    <section class="panel"><div class="panel-head"><h2>سه اولویت امروز</h2><button type="button" class="link-btn" data-go="execution">رفتن به میز اجرا ←</button></div><div class="task-list" id="homeNow"></div></section>
-    <section class="panel"><div class="panel-head"><h2>پروژه‌های در جریان</h2><button type="button" class="link-btn" data-go="projects">همه پروژه‌ها ←</button></div><div id="homeProjects" class="project-grid"></div></section>
+   <div class="analytics-grid">
+    <section class="panel analytics-panel analytics-panel--donut" aria-labelledby="taskDistTitle">
+     <div class="panel-head"><div><div class="eyebrow">TASK CATEGORY DISTRIBUTION</div><h2 id="taskDistTitle">توزیع کارها بر اساس حوزه</h2></div><span class="muted-chip">همهٔ کارها</span></div>
+     <div id="taskDistribution" class="distribution-chart"></div>
+    </section>
+    <section class="panel analytics-panel analytics-panel--donut" aria-labelledby="projectDistTitle">
+     <div class="panel-head"><div><div class="eyebrow">PROJECT PORTFOLIO</div><h2 id="projectDistTitle">ترکیب سبد پروژه‌ها</h2></div><span class="muted-chip">پروژه‌ها</span></div>
+     <div id="projectDistribution" class="project-analytics"></div>
+    </section>
    </div>
-   <div class="stack">
-    <section class="panel"><div class="panel-head"><h2>ورودی‌های تعیین‌تکلیف‌نشده</h2><small id="inboxCount">۰ مورد</small></div><div id="homeInbox"></div><button type="button" class="btn ghost small" data-go="execution" style="margin-top:12px">بررسی ورودی‌ها</button></section>
-    <section class="panel"><div class="panel-head"><h2>نمای سلامت سیستم</h2><small>بدون قضاوت؛ فقط وضعیت</small></div><div id="systemHealth"></div></section>
+   <div class="home-section-head">
+    <div><div class="eyebrow">RANGE / EVIDENCE</div><h2>بازهٔ تحلیل</h2></div>
+    <div class="home-range">
+     <span class="range-stamp"><b id="homeRangeLabel">—</b><small id="homeComputedAt">زمان محاسبه پس از بارگذاری داده‌ها</small></span>
+     <div class="filters" id="homeRangeControls" role="group" aria-label="انتخاب بازهٔ تحلیل">
+      <button type="button" class="filter" data-home-range="7" aria-pressed="false">۷ روز</button>
+      <button type="button" class="filter active" data-home-range="30" aria-pressed="true">۳۰ روز</button>
+      <button type="button" class="filter" data-home-range="90" aria-pressed="false">۹۰ روز</button>
+     </div>
+    </div>
    </div>
-  </div>
+   <div class="home-analysis-grid">
+    <section class="panel home-period-panel" aria-label="شاخص‌های بازهٔ تحلیل">
+     <div class="panel-head"><div><div class="eyebrow">RANGE / SNAPSHOT</div><h2>عددهای همین بازه</h2></div></div>
+     <div class="period-metrics">
+      <div class="period-metric"><small>ایجادشده</small><b id="homePeriodCreated">—</b><span>بر پایهٔ تاریخچه و ثبت</span></div>
+      <div class="period-metric"><small>تکمیل‌شده</small><b id="homePeriodCompleted">—</b><span>رویداد تکمیل یکتا</span></div>
+      <button type="button" class="period-metric period-metric--action" data-home-drill="overdue"><small>عقب‌افتاده</small><b id="homePeriodOverdue">—</b><span>باز با موعد گذشته</span></button>
+      <div class="period-metric"><small>تخصیص زمان</small><b id="homePeriodTime">—</b><span id="homeTimeAllocation">بدون رکورد زمان</span></div>
+     </div>
+     <p class="period-foot">هر عدد فقط از رکوردهای ثبت‌شده در همین بازه ساخته می‌شود و با تغییر بازه دوباره حساب می‌شود.</p>
+    </section>
+    <section class="panel analytics-panel" aria-labelledby="homeTrendTitle">
+     <div class="panel-head"><div><div class="eyebrow">EXECUTION HISTORY</div><h2 id="homeTrendTitle">روند تکمیل روزانه</h2></div><span class="muted-chip" id="homePeriodActivity">—</span></div>
+     <div id="homeCompletionTrend" class="completion-trend"></div>
+    </section>
+   </div>
+   <div class="home-insight-row">
+    <section class="panel analytics-panel" aria-labelledby="homeMilestoneTitle">
+     <div class="panel-head"><div><div class="eyebrow">PROJECT MILESTONES</div><h2 id="homeMilestoneTitle">پیشرفت milestoneها</h2></div></div>
+     <div id="homeMilestoneProgress" class="milestone-progress-list"></div>
+    </section>
+    <section class="panel analytics-panel" aria-labelledby="homeUpcomingTitle">
+     <div class="panel-head"><div><div class="eyebrow">UPCOMING / DEADLINES</div><h2 id="homeUpcomingTitle">فشار زمانی پیش‌رو</h2></div><button type="button" class="link-btn" data-go="calendar">تقویم ←</button></div>
+     <div id="upcomingAnalytics" class="upcoming-analytics"></div>
+    </section>
+    <section class="panel analytics-panel" aria-labelledby="homeDomainTitle">
+     <div class="panel-head"><div><div class="eyebrow">LIFE BALANCE</div><h2 id="homeDomainTitle">نقشه اولویت حوزه‌ها</h2></div><button type="button" class="link-btn" data-go="domains">حوزه‌ها ←</button></div>
+     <div id="domainAnalytics" class="domain-analytics"></div>
+    </section>
+   </div>
+   <div class="home-section-head">
+    <div><div class="eyebrow">FLOW / SIX MONTHS</div><h2>جریان کار و فعالیت</h2></div>
+    <span class="section-note">از حوزهٔ زندگی تا صف اجرا و روزهای ثبت‌شده</span>
+   </div>
+   <div class="visualization-grid">
+    <section class="panel visualization-panel heatmap-panel" aria-labelledby="homeHeatmapTitle">
+     <div class="panel-head"><div><div class="eyebrow">فعالیت روزانه / تقویم شمسی</div><h2 id="homeHeatmapTitle">نقشه فعالیت روزانه</h2><p class="chart-subtitle">شدت فعالیت ثبت‌شده در ۱۸۲ روز اخیر؛ کارهای تکمیل‌شده و مطالعه</p></div><span class="muted-chip" id="heatmapRangeLabel">شش ماه اخیر</span></div>
+     <div id="heatmapLegend" class="chart-legend" role="group" aria-label="راهنمای شدت فعالیت"></div>
+     <div id="activityHeatmapPlot" class="chart-canvas heatmap-canvas"></div>
+     <div id="heatmapStatus" class="chart-live" aria-live="polite">برای مرور روزها از کلیدهای جهت‌نما استفاده کن.</div>
+     <div class="matrix-heading"><div><b>توزیع فعالیت در حوزه‌ها</b><small>هفت روز اخیر · ستون اول در سمت راست</small></div><span class="muted-chip">ماتریس فعالیت</span></div>
+     <div id="matrixLegend" class="chart-legend" aria-label="راهنمای ماتریس فعالیت"></div>
+     <div id="activityMatrixPlot" class="matrix-canvas chart-canvas"></div>
+     <div id="matrixStatus" class="chart-live" aria-live="polite">برای مرور خانه‌ها از کلیدهای چپ و راست استفاده کن.</div>
+    </section>
+    <section class="panel visualization-panel sankey-panel" aria-labelledby="homeSankeyTitle">
+     <div class="panel-head"><div><div class="eyebrow">جریان کار / نمودار سانکی</div><h2 id="homeSankeyTitle">جریان کار و پروژه‌ها</h2><p class="chart-subtitle">از حوزه‌های زندگی تا صف‌های اجرا و وضعیت پروژه‌ها</p></div><span class="muted-chip">نمای جریان</span></div>
+     <div id="sankeyLegend" class="chart-legend" aria-label="فیلتر حوزه‌های جریان"></div>
+     <div id="sankeyPlot" class="chart-canvas sankey-canvas"></div>
+     <div id="sankeyStatus" class="chart-live" aria-live="polite">برای برجسته‌کردن پیوندها، روی آن‌ها برو یا از کلیدهای جهت‌نما استفاده کن.</div>
+     <div class="sankey-footnote">ضخامت مسیرها متناسب با تعداد موارد است؛ حوزه‌ها در سمت راست و مقصدها در سمت چپ نمایش داده می‌شوند.</div>
+    </section>
+   </div>
+   <details class="panel home-formulas">
+    <summary>منبع داده و فرمول شاخص‌ها</summary>
+    <div class="formula-list">
+     <p><b>شاخص اجرا:</b> تکمیل‌های امروز ÷ (تکمیل‌های امروز + تعداد کارهای باز NOW) × ۱۰۰. این نسبت snapshot است و معیار بهره‌وری یا درصد تحقق برنامه نیست؛ در نبود مخرج با «—» نمایش داده می‌شود.</p>
+     <p><b>تکمیل بازه:</b> تعداد رویدادهای تکمیل در تاریخچهٔ Task؛ برای داده‌های قدیمی فقط از completedAt استفاده می‌شود، آن هم وقتی رویداد متناظر تاریخچه وجود نداشته باشد.</p>
+     <p><b>کارهای ایجادشده:</b> رویدادهای created در بازه؛ برای کارهای قدیمی، createdAt فقط در نبود رویداد متناظر استفاده می‌شود.</p>
+     <p><b>پیشرفت milestone:</b> مراحل دارای وضعیت done ÷ تمام مراحل صریحاً تعریف‌شده × ۱۰۰. پروژهٔ بدون مرحله وارد محاسبه نمی‌شود.</p>
+     <p><b>تخصیص زمان:</b> سیستم در حال حاضر time tracking ندارد؛ بنابراین این شاخص محاسبه یا تخمین زده نمی‌شود.</p>
+     <small>منابع: Task، taskHistory، Project phases، Life Domains، Events، Notes و Reviews ذخیره‌شده در فضای کاری.</small>
+    </div>
+   </details>
  </section>
  <section class="view" id="view-execution">
   <div class="heading"><div><div class="eyebrow">ثبت → شفاف‌سازی → اجرا</div><h1>میز اجرا</h1><p>هر ورودی اول ثبت می‌شود؛ بعد جای درستش را پیدا می‌کند.</p></div><button type="button" class="btn primary" id="newTask2"><svg aria-hidden="true"><use href="#i-plus"/></svg> ثبت کار یا ورودی</button></div>
