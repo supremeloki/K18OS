@@ -95,3 +95,27 @@ Evidence: `npm run verify` 175/175, `tests/browser-acceptance.cjs` PASS on deskt
 390×844 (axe 0 violations, 0 contrast failures in 5 themes, 0 uncaught errors), and the browser sweep
 above. The acceptance test was updated to drive the upgraded pickers through the real button +
 listbox path and to assert the value lands on the native element.
+
+## Home deck pass and 6.0.0 — 2026-12-04
+
+This pass rebuilt Home as a command deck and pinned the release label. The version moved
+**6.1.0 → 6.0.0 on purpose**, by the owner's decision; it is a relabel, not a rollback of code,
+so a future session must not "fix" it back to 6.1.0.
+
+| Area | Before | After |
+|---|---|---|
+| Home structure | Hero card, focus card and a row of eight stat cards repeated the same counts | One command bar (title, actions, 5-cell pulse, focus ring), then today → distribution → range/trend → milestone/deadlines/domains → flow → formulas |
+| Donuts | 150 px ring with a one-line legend | 150 px ring, three-column legend (category / count / share) with a share bar per row; centre reads the number of registered records |
+| Charts | Heatmap capped at 12 cells, flat trend line | Heatmap cap 26, trend chart with gridlines and thin bars, range figures in a 2×2 block |
+| Type scale on Home | Title at 28 px and metric numbers with local overrides | Title on `--fs-page` 24, metrics on `--fs-metric` 28, no local overrides; trend/range columns equal at 552 px each |
+| Version | 6.1.0 in package, title, splash, sidebar, README, service worker | 6.0.0 in the same 11 files; cache namespace `k18os-v6-0-0-release-3` |
+
+Evidence, re-run on 2026-12-04 against the built `public/`: `npm run verify` 175/175; the browser
+acceptance suite PASS at 1440×960 and 390×844 (0 axe violations, 0 contrast failures in 5 themes,
+0 stored-XSS hits, 0 uncaught errors, 64 px touch targets); hosted CI **success** on `9b7eb10`; the
+production deployment for that commit is READY. Performance was spot-checked locally because the
+PageSpeed API quota was exhausted (HTTP 429): LCP 0.17–0.9 s, CLS 0, TBT 56–505 ms (first cold run),
+11–13 requests — indicative only, not a PageSpeed score.
+
+Known deliberate asymmetry: on phones the fifth pulse cell spans both columns, so the 2×2 grid is
+followed by one full-width row and the focus ring. That is a layout choice, not a broken grid.
