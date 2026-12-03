@@ -680,22 +680,37 @@
     $('#nowMetric').textContent = `${fa(nowTasks.length)}/۳`;
     $('#doneMetric').textContent = fa(doneToday);
     $('#inboxMetric').textContent = fa(inbox.length);
-    $('#focusPercent').textContent = focus === null ? '—' : `${fa(focus)}٪`;
-    $('#focusBar').style.width = `${focus || 0}%`;
-    $('#statProjects').textContent = fa(activeProjects.length);
     $('#statTasks').textContent = fa(open.length);
-    $('#statDomains').textContent = fa(metrics.trackedDomains.length);
-    $('#statNotes').textContent = fa(metrics.notesReviewsCount);
+    $('#homeOverdueMetric').textContent = fa(metrics.overdueTaskCount);
+    $('#homeOverduePulse')?.classList.toggle('is-alert', metrics.overdueTaskCount > 0);
+    $('#focusPercent').textContent = focus === null ? '—' : `${fa(focus)}٪`;
+    $('#focusDial')?.style.setProperty('--focus', String(focus || 0));
+    $('#focusBar').style.width = `${focus || 0}%`;
+    const focusDetail = $('#focusDetail');
+    if (focusDetail) focusDetail.textContent = focus === null
+      ? 'هنوز اولویتی برای امروز ثبت نشده'
+      : `${fa(doneToday)} تکمیل امروز · ${fa(nowTasks.length)} باز در NOW`;
+    const nextUp = metrics.upcoming && metrics.upcoming[0];
+    const nextNode = $('#homeNextUp');
+    if (nextNode) {
+      nextNode.hidden = !nextUp;
+      if (nextUp) {
+        $('#homeNextUpTitle').textContent = nextUp.title;
+        $('#homeNextUpDate').textContent = jalaliDate(Core.fromISO(nextUp.date) || new Date());
+      }
+    }
     $('#homeNow').innerHTML = nowTasks.length ? nowTasks.map(taskCard).join('') : empty('هنوز اولویتی برای امروز انتخاب نشده', 'از میز اجرا حداکثر سه کار را به NOW منتقل کن.');
     $('#homeInbox').innerHTML = inbox.length ? inbox.slice(0,4).map(task => `<div class="inbox-item"><span>${escapeHTML(task.title)}</span><small>${escapeHTML(domainById(task.area)?.name || 'عمومی')}</small></div>`).join('') : empty('ورودی بررسی‌نشده‌ای نداری', 'ذهن آزادتر، تصمیم دقیق‌تر.');
     $('#inboxCount').textContent = `${fa(inbox.length)} مورد`;
     $('#homeProjects').innerHTML = activeProjects.length ? activeProjects.slice(0,4).map(projectCard).join('') : empty('پروژه فعالی نیست');
     $('#systemHealth').innerHTML = `
+      <div class="health-row"><span>پروژه‌های فعال</span><b id="statProjects">${fa(activeProjects.length)}</b></div>
+      <div class="health-row"><span>حوزه‌های پیکربندی‌شده</span><b id="statDomains">${fa(metrics.trackedDomains.length)}</b></div>
+      <div class="health-row"><span>یادداشت‌ها و مرورها</span><b id="statNotes">${fa(metrics.notesReviewsCount)}</b></div>
       <div class="health-row"><span>کارهای بدون حوزه</span><b>${fa(metrics.health.unassignedOpenTasks)}</b></div>
-      <div class="health-row"><span>موعدهای عقب‌افتاده</span><b>${fa(metrics.overdueTaskCount)}</b></div>
+      <div class="health-row${metrics.overdueTaskCount ? ' is-alert' : ''}"><span>موعدهای عقب‌افتاده</span><b>${fa(metrics.overdueTaskCount)}</b></div>
       <div class="health-row"><span>پروژه‌های متوقف</span><b>${fa(metrics.health.pausedProjects)}</b></div>
-      <div class="health-row"><span>رویدادهای ثبت‌شده</span><b>${fa(metrics.health.totalEvents)}</b></div>
-      <div class="health-row"><span>یادداشت‌ها و مرورها</span><b>${fa(metrics.health.notesReviewsCount)}</b></div>`;
+      <div class="health-row"><span>رویدادهای ثبت‌شده</span><b>${fa(metrics.health.totalEvents)}</b></div>`;
     $$('#homeRangeControls [data-home-range]').forEach(button => {
       const active = Number(button.dataset.homeRange) === homeRangeDays;
       button.classList.toggle('active', active);
@@ -713,16 +728,17 @@
     $('#homePeriodCreated').textContent = fa(metrics.period.createdCount);
     $('#homePeriodCompleted').textContent = fa(metrics.period.completedCount);
     $('#homePeriodOverdue').textContent = fa(metrics.overdueTaskCount);
+    $('#homePeriodOverdue')?.closest('.period-metric')?.classList.toggle('is-alert', metrics.overdueTaskCount > 0);
     $('#homePeriodActivity').textContent = metrics.period.hasActivity
-      ? 'تاریخچهٔ ثبت‌شده و زمان‌های قدیمی معتبر در بازه ترکیب شده‌اند.'
-      : 'در این بازه فعالیت ثبت‌شده‌ای وجود ندارد.';
+      ? `${fa(metrics.period.completedCount)} تکمیل در ${fa(homeRangeDays)} روز`
+      : 'بدون فعالیت در بازه';
     const trend = metrics.period.completionTrend || [];
     const max = Math.max(1,...trend.map(item=>item.value));
     $('#homeCompletionTrend').innerHTML = trend.length && metrics.period.hasActivity
       ? '<div class="completion-bars">' + trend.map(item => {
-          const height = item.value ? Math.max(6,Math.round(item.value/max*100)) : 0;
+          const height = item.value ? Math.max(8,Math.round(item.value/max*92)) : 0;
           const label = jalaliDate(Core.fromISO(item.date));
-          return '<button class="completion-bar" type="button" data-home-drill="completion-date" data-value="' + item.date + '" aria-label="' + escapeHTML(label + '، ' + item.value + ' تکمیل') + '" title="' + escapeHTML(label + ' · ' + fa(item.value)) + '"><i style="height:' + height + '%"></i><small>' + escapeHTML(label.split(' ')[0]) + '</small></button>';
+          return '<button class="completion-bar' + (item.value ? '' : ' is-empty') + '" type="button" data-home-drill="completion-date" data-value="' + item.date + '" aria-label="' + escapeHTML(label + '، ' + item.value + ' تکمیل') + '" title="' + escapeHTML(label + ' · ' + fa(item.value)) + '"><i style="height:' + height + '%"></i><small>' + escapeHTML(label.split(' ')[0]) + '</small></button>';
         }).join('') + '</div>'
       : empty('روندی برای نمایش وجود ندارد','با ثبت تکمیل کارها، روند روزانه در این بخش شکل می‌گیرد.');
     const milestone = metrics.milestones;
@@ -731,8 +747,10 @@
       : empty('مرحلهٔ ثبت‌شده‌ای وجود ندارد','فقط milestoneهایی نمایش داده می‌شوند که در پروژه واقعاً تعریف شده باشند.');
     const time = $('#homeTimeAllocation');
     if (time) time.textContent = metrics.timeAllocation === null
-      ? 'تخصیص زمان ثبت نمی‌شود؛ این شاخص فعلاً قابل محاسبه نیست.'
-      : 'مجموع زمان بر اساس رکوردهای ثبت‌شده: ' + fa(metrics.timeAllocation) + ' دقیقه';
+      ? 'بدون رکورد زمان'
+      : fa(metrics.timeAllocation) + ' دقیقه ثبت‌شده';
+    const timeValue = $('#homePeriodTime');
+    if (timeValue) timeValue.textContent = metrics.timeAllocation === null ? '—' : fa(metrics.timeAllocation);
   }
 
   function renderDonut(target,segments,emptyMessage,drillType,centerLabel='مورد واقعی') {
@@ -740,10 +758,13 @@
     let cursor=0;
     const active=segments.filter(item=>item.value>0);
     const gradient=total ? `conic-gradient(${active.map(item=>{const start=cursor;cursor+=item.value/total*100;return `${item.color} ${start.toFixed(2)}% ${cursor.toFixed(2)}%`;}).join(', ')})` : 'var(--surface2)';
-    const legend=segments.map(item=>{
+    const legend='<div class="donut-legend-head" aria-hidden="true"><span>دسته</span><span>تعداد</span><span>سهم</span></div>'+segments.map(item=>{
       const pct=total?Math.round(item.value/total*100):null;
-      const content = `<span class="donut-legend-name"><i style="--legend-color:${item.color}"></i>${escapeHTML(item.label)}</span><b>${fa(item.value)}</b><small>${pct===null?'—':fa(pct)+'٪'}</small>`;
-      return drillType ? `<button type="button" class="donut-legend-row donut-legend-action" data-home-drill="${drillType}" data-value="${escapeHTML(item.id || '')}">${content}</button>` : `<div class="donut-legend-row">${content}</div>`;
+      const share=total?Math.round(item.value/total*100):0;
+      const content = `<span class="donut-legend-name"><i style="--legend-color:${item.color}"></i>${escapeHTML(item.label)}</span><b>${fa(item.value)}</b><small>${pct===null?'—':fa(pct)+'٪'}</small><i class="donut-legend-bar" aria-hidden="true"><em style="width:${share}%"></em></i>`;
+      return drillType
+        ? `<button type="button" class="donut-legend-row donut-legend-action" style="--legend-color:${item.color}" data-home-drill="${drillType}" data-value="${escapeHTML(item.id || '')}">${content}</button>`
+        : `<div class="donut-legend-row" style="--legend-color:${item.color}">${content}</div>`;
     }).join('');
     const node=document.getElementById(target);
     if(!node)return;
@@ -881,7 +902,7 @@
     const maxValue = Math.max(1, ...model.cells.filter(cell => cell.inRange).map(cell => cell.value));
     const margin = 8;
     const gap = 3;
-    const cellSize = Math.max(3, Math.min(12, Math.floor((width - margin * 2 - (model.weeks - 1) * gap) / model.weeks)));
+    const cellSize = Math.max(3, Math.min(26, Math.floor((width - margin * 2 - (model.weeks - 1) * gap) / model.weeks)));
     const top = 26;
     const height = top + 7 * cellSize + 6 * gap + 8;
     const opacity = [0, 0.16, 0.30, 0.48, 0.70, 1];
@@ -903,9 +924,9 @@
       const level = cell.inRange ? activityLevel(cell.value, maxValue) : 0;
       const fill = cell.inRange ? (level ? 'var(--chart-1, var(--accent))' : 'var(--surface2)') : 'transparent';
       const title = cell.inRange ? `${fullJalaliDate(cell.date)} · ${fa(cell.value)} واحد فعالیت${holiday ? ` · ${holiday}` : ''}` : '';
-      const stroke = holiday ? 'var(--destructive, var(--red))' : (active ? 'var(--text)' : 'var(--line)');
-      const strokeWidth = holiday || active ? 1.5 : 0.5;
-      return `<rect class="heat-cell${holiday ? ' is-holiday' : ''}${active ? ' is-active' : ''}${!cell.inRange ? ' is-outside' : ''}" data-heat-date="${cell.iso}" data-level="${level}" aria-hidden="true" x="${x}" y="${y}" width="${cellSize}" height="${cellSize}" rx="2.5" fill="${fill}" fill-opacity="${opacity[level]}" stroke="${stroke}" stroke-width="${strokeWidth}"><title>${escapeHTML(title)}</title></rect>`;
+      const stroke = holiday ? 'var(--destructive, var(--red))' : (active ? 'var(--text)' : 'transparent');
+      const strokeWidth = holiday || active ? 1.5 : 0;
+      return `<rect class="heat-cell${holiday ? ' is-holiday' : ''}${active ? ' is-active' : ''}${!cell.inRange ? ' is-outside' : ''}" data-heat-date="${cell.iso}" data-level="${level}" aria-hidden="true" x="${x}" y="${y}" width="${cellSize}" height="${cellSize}" rx="2.5" fill="${fill}" fill-opacity="${level ? opacity[level] : 0.55}" stroke="${stroke}" stroke-width="${strokeWidth}"><title>${escapeHTML(title)}</title></rect>`;
     }).join('');
     const cells = model.cells.filter(cell => cell.inRange);
     const table = `<table class="sr-only"><caption>جدول تقویم فعالیت روزانه</caption><thead><tr><th scope="col">تاریخ شمسی</th><th scope="col">تعداد فعالیت</th><th scope="col">مناسبت</th></tr></thead><tbody>${cells.map(cell => `<tr><th scope="row">${escapeHTML(fullJalaliDate(cell.date))}</th><td>${fa(cell.value)}</td><td>${escapeHTML(knownHoliday(cell.date) || '—')}</td></tr>`).join('')}</tbody></table>`;
