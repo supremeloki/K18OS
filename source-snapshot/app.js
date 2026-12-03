@@ -612,7 +612,7 @@
       <div class="project-top"><div><h3>${escapeHTML(project.name)}</h3><p>${escapeHTML(project.kind || 'پروژه')}</p></div><span class="pill ${status[1]}">${status[0]}</span></div>
       ${project.goal?`<p class="project-goal"><b>هدف:</b> ${escapeHTML(project.goal)}</p>`:''}
       <p class="project-description">${escapeHTML(project.desc || 'بدون توضیح')}</p>
-      <div class="project-progress-summary"><div><span>پیشرفت خروجی‌ها</span><b>${progress.value===null?'—':fa(progress.value)+'٪'}</b></div><small>${escapeHTML(progress.label)}</small>${progress.value===null?'':`<div class="progress"><span style="width:${progress.value}%"></span></div>`}</div>
+      <div class="project-progress-summary"><div><span>پیشرفت خروجی‌ها</span>${progress.value===null?'':'<b>'+fa(progress.value)+'٪</b>'}</div><small>${escapeHTML(progress.label)}</small>${progress.value===null?'':`<div class="progress"><span style="width:${progress.value}%"></span></div>`}</div>
       <div class="project-tags">${String(project.stack || '').split('·').filter(Boolean).slice(0,5).map(item => `<span class="tag">${escapeHTML(item.trim())}</span>`).join('')}</div>
       <div class="resource-links project-resource-links">${[externalAnchor(project.repositoryUrl,'مخزن کد'),externalAnchor(project.demoUrl,'نسخهٔ اجرا'),externalAnchor(project.url,'وب‌سایت')].filter(Boolean).join('')}</div>
       <div class="project-foot"><span>حوزه: ${escapeHTML(domain?.name || 'تعریف‌نشده')} · اولویت: ${escapeHTML(({critical:'بحرانی',high:'بالا',normal:'معمولی',low:'پایین'})[project.priority]||'معمولی')}</span><span class="project-actions"><button class="link-btn" type="button" data-edit-project="${escapeHTML(project.id)}">ویرایش</button><button class="link-btn danger-link" type="button" data-delete-project="${escapeHTML(project.id)}">حذف</button></span></div>
@@ -1845,6 +1845,241 @@
     fieldEl.querySelector('.select-trigger').focus();
   }
 
+  // --- Native select upgrade -----------------------------------------------
+  // The app shipped two kinds of selection UI: the combobox above, and about
+  // twenty native <select> elements (filter bar, study log, settings, project
+  // phases, time pickers). The native ones open an OS popup that ignores the
+  // theme, uses a different font and radius on every platform, and breaks the
+  // one-scale rule the rest of the UI follows. Instead of rewriting every call
+  // site, each native <select> is kept as the value source (so .value, .options
+  // and change listeners behave exactly as before) and gets the same button +
+  // listbox UI as the forms. A MutationObserver upgrades selects that views
+  // render later, so dynamically built panels are covered too.
+  const nativeSelectValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+  let nativeSelectSeq = 0;
+
+  function nativeSelectLabel(select) {
+    const explicit = (select.getAttribute('aria-label') || '').trim();
+    if (explicit) return explicit;
+    const labels = select.labels ? [...select.labels] : [];
+    const label = labels.find(item => item.textContent.trim()) || select.closest('label');
+    if (label) {
+      // A wrapper label's textContent also contains every option string, so read
+      // the caption span first, then the label's own text nodes.
+      const caption = label.querySelector(':scope > span');
+      if (caption && caption.textContent.trim()) return caption.textContent.trim();
+      const direct = [...label.childNodes]
+        .filter(node => node.nodeType === 3)
+        .map(node => node.textContent)
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (direct) return direct;
+      const clone = label.cloneNode(true);
+      clone.querySelectorAll('select,.ui-select,input,textarea,button').forEach(node => node.remove());
+      const text = clone.textContent.replace(/\s+/g, ' ').trim();
+      if (text) return text;
+    }
+    return (select.getAttribute('title') || '').trim();
+  }
+
+  function nativeSelectOptionNodes(select) {
+    return [...select.options].map((option, index) => {
+      const value = option.value;
+      return `<li role="option" tabindex="-1" data-value="${escapeHTML(value)}" data-index="${index}" aria-selected="${String(option.selected)}"${option.disabled ? ' aria-disabled="true"' : ''}><span>${escapeHTML(option.label || option.textContent)}</span><svg class="select-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4 10-10"/></svg></li>`;
+    }).join('');
+  }
+
+  function syncNativeSelect(select) {
+    const state = select._uiSelect;
+    if (!state) return;
+    const selected = select.options[select.selectedIndex];
+    state.value.textContent = selected ? (selected.label || selected.textContent) : '—';
+    state.trigger.disabled = select.disabled;
+    if (!select.disabled) state.trigger.removeAttribute('disabled');
+    state.menu.innerHTML = nativeSelectOptionNodes(select);
+  }
+
+  function closeNativeSelect(state, restoreFocus = false) {
+    state.root.classList.remove('is-open');
+    state.trigger.setAttribute('aria-expanded', 'false');
+    if (state.menu.matches?.(':popover-open')) state.menu.hidePopover();
+    state.menu.hidden = true;
+    state.menu.style.removeProperty('top');
+    state.menu.style.removeProperty('bottom');
+    if (restoreFocus) state.trigger.focus();
+  }
+
+  function closeOtherNativeSelects(except) {
+    for (const open of $$('.ui-select.is-open')) {
+      if (open !== except) closeNativeSelect(open._uiSelect);
+    }
+  }
+
+  function positionNativeMenu(state) {
+    const rect = state.trigger.getBoundingClientRect();
+    const width = Math.min(Math.max(rect.width, 180), window.innerWidth - 16);
+    state.menu.style.width = width + 'px';
+    state.menu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) + 'px';
+    state.menu.style.right = 'auto';
+    const below = window.innerHeight - rect.bottom;
+    const openUp = below < 260 && rect.top > below;
+    state.menu.style.top = openUp ? 'auto' : (rect.bottom + 6) + 'px';
+    state.menu.style.bottom = openUp ? (window.innerHeight - rect.top + 6) + 'px' : 'auto';
+  }
+
+  function openNativeSelect(state, focus = 'selected') {
+    closeOtherNativeSelects(state.root);
+    syncNativeSelect(state.select);
+    state.root.classList.add('is-open');
+    state.trigger.setAttribute('aria-expanded', 'true');
+    state.menu.hidden = false;
+    if (typeof state.menu.showPopover === 'function' && !state.menu.matches(':popover-open')) {
+      try { state.menu.showPopover(); } catch { /* plain fixed fallback */ }
+    }
+    positionNativeMenu(state);
+    const options = [...state.menu.querySelectorAll('[role="option"]:not([aria-disabled="true"])')];
+    const selected = options.find(node => node.getAttribute('aria-selected') === 'true');
+    const target = focus === 'last' ? options[options.length - 1] : (selected || options[0]);
+    target?.focus();
+    target?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function commitNativeSelect(state, node) {
+    const index = Number(node.dataset.index);
+    closeNativeSelect(state);
+    if (!Number.isInteger(index)) return;
+    const option = state.select.options[index];
+    if (!option || option.disabled) return;
+    const changed = state.select.selectedIndex !== index;
+    state.select.selectedIndex = index;
+    syncNativeSelect(state);
+    state.trigger.focus();
+    if (changed) state.select.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function upgradeNativeSelect(select) {
+    if (select._uiSelect) return;
+    if (select.multiple || select.hidden || select.hasAttribute('aria-hidden')) return;
+    if (select.closest('.select-field') || select.closest('.ui-select')) return;
+    const id = select.id || ('native-select-' + (++nativeSelectSeq));
+    const caption = nativeSelectLabel(select);
+    const root = document.createElement('span');
+    root.className = 'ui-select';
+    root.innerHTML = `<button type="button" class="select-trigger" id="ui-trigger-${id}" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="ui-menu-${id}"${caption ? ` aria-label="${escapeHTML(caption)}"` : ''}><span class="select-value">—</span><svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><ul class="select-menu" id="ui-menu-${id}" role="listbox"${caption ? ` aria-label="${escapeHTML(caption)}"` : ''} popover="manual" hidden></ul>`;
+    select.parentNode.insertBefore(root, select.nextSibling);
+    select.classList.add('ui-select-native');
+    select.setAttribute('aria-hidden', 'true');
+    select.tabIndex = -1;
+    if (!select.id) select.id = id;
+    // Every associated label (wrapper or `<label for>`) must point at the visible
+    // control; left on the hidden select, clicking the caption would do nothing.
+    for (const associated of (select.labels ? [...select.labels] : [])) {
+      associated.htmlFor = 'ui-trigger-' + id;
+    }
+
+    const state = {
+      select,
+      root,
+      trigger: root.querySelector('.select-trigger'),
+      value: root.querySelector('.select-value'),
+      menu: root.querySelector('.select-menu')
+    };
+    select._uiSelect = state;
+    root._uiSelect = state;
+
+    // Programmatic `select.value = x` must refresh the button, otherwise views
+    // that restore a filter would show the old label over the new value.
+    Object.defineProperty(select, 'value', {
+      configurable: true,
+      enumerable: true,
+      get() { return nativeSelectValue.get.call(this); },
+      set(next) { nativeSelectValue.set.call(this, next); syncNativeSelect(this); }
+    });
+
+    // Option lists are rebuilt in place by the views (study subjects, project
+    // phases, priority levels). Rebuild the listbox for any such change.
+    const observer = new MutationObserver(() => syncNativeSelect(select));
+    observer.observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'label', 'selected', 'value'] });
+    root.addEventListener('click', event => {
+      if (event.target.closest('[role="option"]')) return;
+      if (state.root.classList.contains('is-open')) closeNativeSelect(state, true);
+      else openNativeSelect(state);
+    });
+    state.menu.addEventListener('click', event => {
+      const node = event.target.closest('[role="option"]');
+      if (!node) return;
+      // Several selects sit inside a <label>. The label forwards a click on any
+      // descendant to the labelled control, so picking an option would bounce a
+      // second click onto the trigger and reopen the list we just closed.
+      event.preventDefault();
+      commitNativeSelect(state, node);
+    });
+    state.menu.addEventListener('keydown', event => {
+      const nodes = [...state.menu.querySelectorAll('[role="option"]:not([aria-disabled="true"])')];
+      const index = nodes.indexOf(document.activeElement);
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        const next = index === -1 ? (step > 0 ? 0 : nodes.length - 1) : (index + step + nodes.length) % nodes.length;
+        nodes[next]?.focus();
+      } else if (event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        nodes[event.key === 'Home' ? 0 : nodes.length - 1]?.focus();
+      } else if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        if (document.activeElement.matches?.('[role="option"]')) commitNativeSelect(state, document.activeElement);
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        closeNativeSelect(state, true);
+      } else if (event.key === 'Tab') {
+        closeNativeSelect(state);
+      }
+    });
+    state.trigger.addEventListener('keydown', event => {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        openNativeSelect(state, event.key === 'ArrowUp' ? 'last' : 'selected');
+      } else if (event.key === 'Escape') {
+        closeNativeSelect(state, true);
+      }
+    });
+    syncNativeSelect(select);
+  }
+
+  function upgradeNativeSelects(scope = document) {
+    for (const select of scope.querySelectorAll('select')) upgradeNativeSelect(select);
+  }
+
+  function installNativeSelectUpgrades() {
+    upgradeNativeSelects(document);
+    const observer = new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node.nodeType !== 1) continue;
+          if (node.tagName === 'SELECT') upgradeNativeSelect(node);
+          else if (node.querySelectorAll) upgradeNativeSelects(node);
+        }
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('click', event => {
+      for (const open of $$('.ui-select.is-open')) {
+        if (!open.contains(event.target)) closeNativeSelect(open._uiSelect);
+      }
+    }, true);
+    let frame = 0;
+    const reposition = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        for (const open of $$('.ui-select.is-open')) positionNativeMenu(open._uiSelect);
+      });
+    };
+    window.addEventListener('resize', reposition, { passive: true });
+    document.addEventListener('scroll', reposition, { passive: true, capture: true });
+  }
+
   let formSyncing = false;
 
   function projectOptions(area, keepId = '') {
@@ -1942,7 +2177,7 @@
         else openSelect(fieldEl);
         return;
       }
-      const option = event.target.closest('.select-menu [role="option"]');
+      const option = event.target.closest('.select-field .select-menu [role="option"]');
       if (option) {
         commitSelectOption(option);
         return;
@@ -3066,6 +3301,10 @@
   window.addEventListener('focus', syncCloudState);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncCloudState(); });
   $('#syncNow')?.addEventListener('click', () => { syncCloudState(); toast('درخواست همگام‌سازی ارسال شد.', 'info'); });
+
+  // Replace every native select popup with the app's own combobox before the
+  // first paint of the dashboard surfaces that hold them.
+  installNativeSelectUpgrades();
 
   // A tiny diagnostic surface used by the included automated smoke tests.
   window.K18OS = {

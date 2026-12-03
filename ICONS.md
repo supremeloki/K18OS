@@ -15,8 +15,9 @@ session can add an icon without drifting. Values were read from the files, not e
   touch 2 / 22. Nothing is drawn past the canvas.
 - **Construction:** stroked paths only, no fill anywhere. Every symbol is one closed outline plus at
   most three detail strokes. The only "dot" marks are zero-length round-capped strokes (`h.01`).
-- **Weight:** 1.7 stroke, inherited from CSS (`svg{stroke-width:1.7}`). No symbol overrides it.
-  At 18 px that paints about 1.28 px.
+- **Weight:** 1.9 stroke, inherited from CSS (`svg{stroke-width:1.9}`). No symbol overrides it.
+  At 18 px that paints about 1.43 px, the same weight as the 13 px label stems beside it. The
+  earlier 1.7 (1.28 px) read as a hairline next to Persian text; the whole set moved together.
 - **Ends and corners:** round caps and round joins (CSS). Rounded rectangles use `rx="1.5"`–`2.5`.
 - **Optical centre:** geometric centre at 12/12. Circles are drawn half a unit larger than the
   square keyshape they sit next to, so they read as the same size.
@@ -30,12 +31,17 @@ session can add an icon without drifting. Values were read from the files, not e
 
 ## Sizes
 
-- 17 px: sidebar nav items, mobile tab bar.
-- 18 px: CSS default — buttons, panel headers, list rows, empty states.
-- 19 px: hub cards on narrow screens.
-- 21 px: hub cards on desktop.
-- No separate drawing per size: the grid is 24 so one drawing serves 17–21 px. The set is not used
-  above 21 px, and the app mark is a raster asset.
+- 18 px: CSS default - buttons, panel headers, list rows, empty states.
+- 20 px: mobile tab bar glyph inside the glass tile.
+- 22 px: hub category glyph inside the 44 px glass tile.
+- No separate drawing per size: the grid is 24 so one drawing serves 18-22 px. The set is not used
+  above 22 px, and the app mark is a raster asset.
+
+**Canvas exception.** 24 units at an 18-22 px display means 0.75-0.92 px per unit, not the 1:1 the
+skill recommends. That is deliberate: 17 of the 23 icons are keyshapes (7x7 squares, a 12-unit CPU
+body, a 18x16 calendar) whose proportions need the room, and redrawing on an 18 grid would force
+the calendar and the four-cell grid out of their shared geometry. The sub-pixel coordinates are
+why the stroke was raised to 1.9: at 24 units the weight, not the coordinates, carries legibility.
 
 ## Shared parts
 

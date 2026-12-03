@@ -42,6 +42,20 @@ async function chooseOption(page, name, value) {
   assert.equal(submitted, value, 'option picker "' + name + '" must submit ' + value);
 }
 
+// Every remaining native <select> (filters, time pickers, domain entry, notification
+// priority) is upgraded in place by app.js: the original element stays as the value
+// store, hidden, and a button + listbox pair is inserted right after it. Drive the
+// visible control, then assert the value landed on the original element so the change
+// listeners the views rely on still fire.
+async function pickNative(page, selector, value) {
+  const root = page.locator(selector + ' + .ui-select');
+  const trigger = root.locator('.select-trigger');
+  await trigger.scrollIntoViewIfNeeded();
+  await trigger.click();
+  await root.locator('.select-menu:not([hidden]) [role="option"][data-value="' + value + '"]').click();
+  assert.equal(await page.locator(selector).inputValue(), value, 'picker for ' + selector + ' must submit ' + value);
+}
+
 async function assertNavigationSynced(page, view) {
   const current = page.locator('[data-view][aria-current="page"]');
   assert.equal(await current.count(), 2, 'both navigation surfaces must expose one current destination');
@@ -262,8 +276,8 @@ async function auditStoredXss(page) {
     // Record a typed, dated DomainEntry and verify it survives reload.
     const domainEntryDate = await desktop.evaluate(() => { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); });
     await desktop.locator('#domainEntryRecordedAt').fill(domainEntryDate);
-    await desktop.locator('#domainEntrySourceType').selectOption('objective_metric');
-    await desktop.locator('#domainEntryValueType').selectOption('number');
+    await pickNative(desktop, '#domainEntrySourceType', 'objective_metric');
+    await pickNative(desktop, '#domainEntryValueType', 'number');
     await desktop.locator('#domainEntryValue').fill('87.2');
     await desktop.locator('#domainEntryUnit').fill('kg');
     await desktop.locator('#domainEntryNote').fill('اندازه‌گیری ثبت‌شده در تست مرورگر');
@@ -274,7 +288,7 @@ async function auditStoredXss(page) {
     assert.ok((await desktop.locator('.domain-entry-history').innerText()).includes(domainEntryDate), 'domain detail must show the recorded date');
 
     // Weekly and monthly reviews are independent and every supplied field remains visible.
-    await desktop.locator('#domainReviewPeriod').selectOption('weekly');
+    await pickNative(desktop, '#domainReviewPeriod', 'weekly');
     await desktop.locator('#domainReviewWins').fill('دستاورد واقعی E2E');
     await desktop.locator('#domainReviewBlocks').fill('مانع واقعی E2E');
     await desktop.locator('#domainReviewDecision').fill('تصمیم واقعی E2E');
@@ -282,7 +296,7 @@ async function auditStoredXss(page) {
     await desktop.locator('#domainReviewEvidence').fill('شاهد واقعی E2E');
     await desktop.locator('#saveDomainReview').click();
     await desktop.waitForFunction(id => window.K18OS.getState().reviews.some(item => item.domainId===id && item.period==='weekly'), domainId);
-    await desktop.locator('#domainReviewPeriod').selectOption('monthly');
+    await pickNative(desktop, '#domainReviewPeriod', 'monthly');
     await desktop.locator('#domainReviewDecision').fill('تصمیم ماهانه E2E');
     await desktop.locator('#saveDomainReview').click();
     await desktop.waitForFunction(id => window.K18OS.getState().reviews.filter(item => item.domainId===id).length===2, domainId);
@@ -342,10 +356,10 @@ async function auditStoredXss(page) {
     await desktop.locator('#sideNav [data-view="execution"]').click();
     await desktop.locator('#taskSearch').fill('کار تکرارشونده E2E');
     assert.equal(await desktop.locator('#taskCount').innerText(),'۱ مورد');
-    await desktop.locator('#taskStatusFilter').selectOption('blocked');
+    await pickNative(desktop, '#taskStatusFilter', 'blocked');
     assert.equal(await desktop.locator('#taskCount').innerText(),'۰ مورد');
-    await desktop.locator('#taskStatusFilter').selectOption('all');
-    await desktop.locator('#taskSort').selectOption('priority_desc');
+    await pickNative(desktop, '#taskStatusFilter', 'all');
+    await pickNative(desktop, '#taskSort', 'priority_desc');
     await desktop.locator('#taskSearch').fill('');
     const taskId = task.id;
 
@@ -452,11 +466,11 @@ async function auditStoredXss(page) {
     assert.ok((await desktop.locator('#timeZoneStatus').innerText()).includes('معتبر نیست'), 'invalid IANA timezone must be rejected');
     assert.equal(await desktop.locator('#timeZoneSelect').inputValue(), 'Asia/Tehran');
     await desktop.locator('#notificationsEnabled').uncheck();
-    await desktop.locator('#weeklyReviewDay').selectOption('1');
+    await pickNative(desktop, '#weeklyReviewDay', '1');
     const setTime = async (id, hour, minute) => {
-      const picker = desktop.locator('[data-time-picker="' + id + '"]');
-      await picker.locator('[data-time-part="hour"]').selectOption(hour);
-      await picker.locator('[data-time-part="minute"]').selectOption(minute);
+      const picker = '[data-time-picker="' + id + '"] [data-time-part=';
+      await pickNative(desktop, picker + '"hour"]', hour);
+      await pickNative(desktop, picker + '"minute"]', minute);
     };
     await setTime('dailyCheckinTime', '19', '15');
     await desktop.locator('#quietHoursEnabled').check();
@@ -465,7 +479,7 @@ async function auditStoredXss(page) {
     assert.equal(await desktop.locator('#dailyCheckinTime').inputValue(), '19:15', '24-hour picker must write back the canonical time value');
     await desktop.locator('#inAppNotificationsEnabled').uncheck();
     await desktop.locator('#notificationCategories [data-notification-category="critical"]').uncheck();
-    await desktop.locator('#notificationCategories [data-notification-priority="reminders"]').selectOption('80');
+    await pickNative(desktop, '#notificationCategories [data-notification-priority="reminders"]', '80');
     // Browser-owned permission is granted only through an explicit user action in a secure context.
     await desktop.context().grantPermissions(['notifications'], { origin: new URL(BASE_URL).origin });
     await desktop.locator('#enableNotifications').click();
@@ -656,7 +670,7 @@ async function auditStoredXss(page) {
     await mobile.locator('#formFields [name="status"]').fill('در حال اجرا');
     await mobile.locator('#entityForm button[type="submit"]').click();
     await mobile.locator('#modal').waitFor({ state: 'hidden' });
-    await mobile.locator('#domainEntrySourceType').selectOption('self_assessment');
+    await pickNative(mobile, '#domainEntrySourceType', 'self_assessment');
     assert.equal(await mobile.locator('#domainEntryValueType').inputValue(),'text','qualitative self-assessment must not expose numeric scoring');
     // Playwright's isDisabled() inspects the element itself; <option> disabled state is a
     // DOM property, so read it directly instead of relying on actionability heuristics.

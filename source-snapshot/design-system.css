@@ -572,3 +572,298 @@ input[type="checkbox"]:focus-visible,input[type="radio"]:focus-visible{outline:2
   .form-section-grid{grid-template-columns:1fr}
   .select-menu{max-block-size:min(240px,45dvh)}
 }
+
+/* ==========================================================================
+   V6.2 — one scale, one surface, glass icons
+   --------------------------------------------------------------------------
+   The UI grew through many small passes; each one picked the size that looked
+   right in that spot, so the product ended up with ~20 font sizes (8-29 px),
+   nine radii and paddings from 5 to 38 px. Everything below is the single
+   scale the whole product now follows. It is the last stylesheet rule set on
+   purpose: the numbers replace the ad-hoc ones, they are not another layer of
+   exceptions. Type sizes use !important because several older selectors are
+   more specific; no state changes a font size, so this cannot break a state.
+
+   Type   11 / 12 / 13 / 15 / 17 / 24 / 28      (desktop)
+   Space  4 / 8 / 12 / 16 / 24 / 32             (4 px base)
+   Radius 8 / 12 / 16 / 20 / 999
+   Control 36 (compact) / 44 (default)
+   Icon   18 / 20 / 22 inside a 32-44 px glass tile
+   ========================================================================== */
+:root{
+  --fs-caption:11px; --fs-meta:12px; --fs-body:13px; --fs-title:15px;
+  --fs-section:17px; --fs-page:24px; --fs-metric:28px;
+  --lh-caption:1.45; --lh-body:1.75;
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px; --sp-6:32px;
+  --r-1:8px; --r-2:10px; --r-3:12px; --r-4:16px; --r-5:20px;
+  --ctl-compact:36px; --ctl-default:44px;
+  --icon-sm:18px; --icon-md:20px; --icon-lg:22px; --icon-tile:32px;
+}
+
+/* --- 1. Type ------------------------------------------------------------ */
+body{font-size:var(--fs-body)!important;line-height:var(--lh-body)}
+.heading h1{font-size:var(--fs-page)!important;line-height:1.35}
+.heading p{font-size:var(--fs-body)!important}
+.heading h2,.panel-head h2,.project-card h3,.setting-card h3,.hub-card-copy b,
+.week-agenda-copy b,.exam-hero h2,.calendar-side h3{font-size:var(--fs-title)!important;line-height:1.55}
+.modal-head h2,.section-title,.form-section-title{font-size:var(--fs-section)!important;line-height:1.5}
+.stat-value,.countdown-value,.hero-value{font-size:var(--fs-metric)!important;line-height:1.2}
+
+/* Caption: eyebrows, badges, meta, chart labels, hints. Nothing is 8-10 px any
+   more: at that size Persian text loses its dots and the hierarchy is carried
+   by colour and weight instead. */
+small,.eyebrow,.stat-label,.stat-note,.pill,.tag,.task-tag,.task-status,.task-meta,
+.nav-label,.nav-subsection-label,.hub-card-code,.hub-version,.chart-legend button,
+.week-hour-label,.week-event strong,.week-event small,.week-task-deadline,
+.field-hint,.panel-head small,.checkin-home-summary,.project-foot,.project-next,
+.milestone-row small,.milestone-row b,.task-history-list li b,.task-history-list li time,
+.notification-pref small,.completion-bar small,.muted-chip,.calendar-hint,
+.week-agenda-day>header small,.week-agenda-day>header>span,.week-agenda-copy small,
+.project-phase-dates,.project-phase-dependencies,.project-phase-alert,
+.domain-registry-head small,.domain-registry-item small,.domain-registry-item span,
+.domain-review-note,.formula-list small{font-size:var(--fs-caption)!important;line-height:var(--lh-caption)}
+
+/* Meta: labels and secondary copy. */
+.field label,.field .field-label,.field-legend,.execution-controls label>span,
+.select-menu [role="option"],.notification-timing-grid label,.weekly-review-setting,
+.setting-label,.time-setting,.notification-setting-heading,.theme-settings .setting-label,
+.formula-list p,.week-agenda-copy p,.task-history-list li small,.task-history-empty,
+.domain-entry-form label,.domain-review-form label,.domain-entry-history p,
+.domain-review-history p,.notification-pref b{font-size:var(--fs-meta)!important;line-height:var(--lh-body)}
+
+/* Body: rows, controls, buttons, prose. */
+.btn,.filter,.nav-btn,.nav-domain-link,.task-title,.project-card p,.task-row,
+.field input,.field textarea,.field select,.select-trigger,.exam-fields input,
+.study-log-form input,.exam-note-panel textarea,.search-input,.modal p,
+.hub-card-copy small,.donut-legend,.upcoming-row,.domain-priority-row,
+.week-agenda-item,.week-agenda-time,.notification-pref span b{font-size:var(--fs-body)!important;line-height:1.6}
+.btn.small{font-size:var(--fs-meta)!important;padding:var(--sp-1) var(--sp-3)}
+
+/* --- 2. Space ----------------------------------------------------------- */
+.content{max-width:1280px;padding:var(--sp-6) var(--sp-6) 72px}
+.heading{margin-bottom:var(--sp-5)!important;gap:var(--sp-4)}
+.heading h1{margin:var(--sp-1) 0 var(--sp-2)}
+.heading-actions{gap:var(--sp-2)}
+.panel,.stat,.setting-card,.review-box,.area-detail,.project-card,.hub-directory-card,
+.note-card,.focus-card,.calendar,.calendar-side,.exam-note-panel,.analytics-panel,
+.visualization-panel,.notification-dialog,.search-dialog{padding:var(--sp-4);border-radius:var(--r-4)}
+.panel+.panel,.stack>.panel,.dashboard-grid{gap:var(--sp-4)}
+.panel-head{margin-bottom:var(--sp-3);gap:var(--sp-3)}
+.stats,.dashboard-grid,.project-grid,.domain-grid,.settings-grid,.exam-columns,
+.home-period-grid,.form-section-grid,.notification-pref-list{gap:var(--sp-4)}
+.toolbar{gap:var(--sp-2);margin-bottom:var(--sp-4)}
+.project-grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.toolbar .filters,.filters{gap:var(--sp-1)}
+.task-list,.milestone-progress-list,.study-log-list,.exam-subject-list,
+.domain-review-history,.domain-entry-history,.project-phase-list{gap:var(--sp-2)}
+.task-row,.exam-subject-row,.study-log-row{padding:var(--sp-3);border-radius:var(--r-3)}
+.modal{padding:0;border-radius:var(--r-5)}
+.modal-head{padding:var(--sp-4) var(--sp-5) var(--sp-3)}
+#formFields.form-grid{padding:var(--sp-4) var(--sp-5)}
+.modal-actions{padding:var(--sp-3) var(--sp-5)}
+.form-section{padding-bottom:var(--sp-4)}
+.form-section+.form-section{padding-top:var(--sp-4);margin-top:var(--sp-1)}
+.field{gap:var(--sp-2)}
+
+/* --- 3. Controls -------------------------------------------------------- */
+.btn,.icon-btn{min-height:var(--ctl-default);border-radius:var(--r-3)}
+.btn.small{min-height:var(--ctl-compact)}
+.filter{min-height:var(--ctl-compact);padding:var(--sp-1) var(--sp-3);border-radius:var(--r-1)}
+.field input,.field textarea,.field select,.select-trigger,.exam-fields input,
+.study-log-form input,.exam-note-panel textarea{min-height:var(--ctl-default);border-radius:var(--r-2);padding:10px var(--sp-3)}
+.execution-controls{grid-template-columns:minmax(200px,2fr) repeat(3,minmax(140px,1fr));gap:var(--sp-3);padding:var(--sp-3)}
+.execution-controls label{gap:var(--sp-1)}
+.execution-controls input,.execution-controls select,.execution-controls .select-trigger{height:var(--ctl-default);min-height:var(--ctl-default);border-radius:var(--r-2)}
+.time-picker{min-height:var(--ctl-default);border-radius:var(--r-2);padding:var(--sp-1) var(--sp-2)}
+.notification-timing-grid,.theme-swatches{gap:var(--sp-2)}
+
+/* --- 4. One flat, minimal surface --------------------------------------- */
+/* The cards carried a four-stop translucent gradient, an inset highlight and a
+   coloured glow; over the flat page it read as a smudge rather than depth.
+   Cards are now one opaque fill, one hairline, no shadow. Depth is reserved for
+   the things that really float: menus, dialogs and the sticky bars. */
+.panel,.stat,.setting-card,.review-box,.area-detail,.project-card,.hub-directory-card,
+.hub-card,.note-card,.focus-card,.calendar,.calendar-side,.exam-hero,.exam-countdown,
+.exam-note-panel,.analytics-panel,.visualization-panel,.notification-dialog,
+.search-dialog,.domain-review-panel,.domain-entry-panel,.project-phase-item,
+.week-sidebar .panel,.task-history-list li,.exam-stat,.notification-pref{
+  background:var(--surface)!important;background-image:none!important;
+  border:1px solid var(--line);box-shadow:none!important
+}
+.project-card{border-radius:var(--r-4);padding:var(--sp-4)}
+.project-card:hover{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.project-top{padding-bottom:var(--sp-3);border-bottom:1px solid var(--line);margin-bottom:var(--sp-3);gap:var(--sp-3)}
+.project-phase-item{background:var(--surface2)!important;border-radius:var(--r-3);padding:var(--sp-3)}
+.project-phase-dependencies select[multiple]{min-height:64px;border-radius:var(--r-1);background:var(--surface2);border:1px solid var(--line)}
+.btn{background:var(--surface2);background-image:none;border-color:var(--line);box-shadow:none}
+.btn:hover{background:var(--surface3);border-color:var(--accent)}
+.btn.primary{background:var(--accent);background-image:none;color:#0b1820;border-color:var(--accent)}
+.btn.primary:hover{background:var(--accent2);background-image:none;color:#0b1820;border-color:var(--accent2)}
+:root[data-theme="light"] .btn.primary,:root[data-theme="light"] .btn.primary:hover{color:#fff}
+.btn.ghost{background:transparent}
+.icon-btn,.filter{background:var(--surface2);background-image:none}
+.hero-card,.exam-countdown{background:var(--surface)!important}
+
+/* --- 5. Glass icons ----------------------------------------------------- */
+/* 21st.dev's glass primitives, translated to theme tokens: a translucent tile,
+   a one-pixel light edge, an inset specular line and a soft drop shadow. The
+   glyph stays one-tone currentColor so the icon set keeps its rules. */
+.glass-icon,.nav-btn svg,.mobile-nav button svg,.hub-card-icon{
+  --glass-top:color-mix(in srgb,var(--text) 13%,transparent);
+  --glass-edge:color-mix(in srgb,var(--text) 16%,transparent);
+  background:
+    linear-gradient(145deg,var(--glass-top),transparent 48%,color-mix(in srgb,var(--text) 5%,transparent)),
+    color-mix(in srgb,var(--surface2) 88%,var(--surface));
+  border:1px solid var(--glass-edge);
+  border-radius:var(--r-3);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--text) 18%,transparent),0 6px 16px #00000024;
+  -webkit-backdrop-filter:blur(10px) saturate(1.25);
+  backdrop-filter:blur(10px) saturate(1.25);
+}
+.nav-btn svg{width:var(--icon-tile);height:var(--icon-tile);padding:7px;flex:none;border-radius:var(--r-2);color:var(--muted);box-sizing:border-box}
+.nav-btn:hover svg{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--text)}
+.nav-btn[aria-current="page"] svg,.nav-btn.active svg{
+  color:var(--accent);border-color:color-mix(in srgb,var(--accent) 55%,var(--line));
+  background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 20%,transparent),color-mix(in srgb,var(--surface2) 92%,transparent));
+}
+.nav-btn{gap:var(--sp-2);padding:var(--sp-1) var(--sp-2);border-radius:var(--r-3)}
+.mobile-nav button svg{width:38px;height:38px;padding:9px;border-radius:var(--r-3);box-sizing:border-box}
+.hub-card-icon{width:44px;height:44px;border-radius:var(--r-3);color:var(--accent)}
+.hub-card-icon svg{width:var(--icon-lg);height:var(--icon-lg);stroke-width:1.9}
+.hub-card:hover .hub-card-icon{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+@media(prefers-reduced-transparency:reduce){
+  .nav-btn svg,.mobile-nav button svg,.hub-card-icon{-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+
+/* --- 6. Native selects, upgraded (app.js) ------------------------------- */
+.ui-select{display:block;min-width:0;position:relative}
+.ui-select-native{display:none!important}
+.ui-select .select-trigger{min-height:var(--ctl-default)}
+.execution-controls .ui-select{width:100%}
+.notification-pref-controls .ui-select{max-width:112px}
+.notification-pref-controls .select-trigger{min-height:var(--ctl-compact);padding:4px var(--sp-2);font-size:var(--fs-meta)}
+.time-picker .ui-select{max-width:64px}
+.time-picker .select-trigger{min-height:var(--ctl-compact);padding:var(--sp-1) 6px;gap:2px;font-size:var(--fs-body);font-variant-numeric:tabular-nums;justify-content:center}
+.time-picker .select-chevron{width:12px;height:12px}
+.project-phase-head .ui-select{max-width:170px}
+.project-phase-head .select-trigger{min-height:var(--ctl-compact)}
+.domain-entry-form .ui-select,.domain-review-form .ui-select,.study-log-form .ui-select{width:100%}
+
+/* --- 7. Responsive: density changes, the scale does not ------------------ */
+@media(max-width:1100px){
+  .content{padding-inline:var(--sp-5)}
+}
+@media(max-width:760px){
+  .content{padding:var(--sp-4) var(--sp-4) calc(104px + env(safe-area-inset-bottom))}
+  .heading h1{font-size:22px!important}
+  .heading{margin-bottom:var(--sp-4)!important}
+  .panel,.stat,.project-card,.setting-card{padding:var(--sp-3)}
+  .stats,.dashboard-grid,.project-grid,.settings-grid,.exam-columns,.home-period-grid{gap:var(--sp-3)}
+  .project-grid{grid-template-columns:1fr}
+  .execution-controls{grid-template-columns:1fr 1fr;gap:var(--sp-2);padding:var(--sp-3)}
+  .modal-head,#formFields.form-grid,.modal-actions{padding-inline:var(--sp-4)}
+}
+
+/* --- 8. Second pass on the components the audit flagged ------------------- */
+:root{
+  --border:var(--line); --surface-soft:var(--surface2); --text-secondary:var(--muted);
+  --warning:var(--orange); --fs-hero:20px; --fs-brand:20px;
+}
+.brand-name{font-size:var(--fs-brand)!important;letter-spacing:-.4px}
+.brand-caption,.rule-kicker,.sidebar-foot{font-size:var(--fs-caption)!important}
+.rule-meta{font-size:var(--fs-caption)!important}
+.rule-meta span{font-size:var(--fs-caption)!important}
+.rule-text{font-size:var(--fs-body)!important}
+.sidebar-rule{padding:var(--sp-3);border-radius:var(--r-4);margin:var(--sp-3) var(--sp-1)}
+.nav-domain-grid{gap:var(--sp-1)}
+.nav-domain-link{font-size:var(--fs-caption)!important;gap:5px;padding:var(--sp-1) 6px;border-radius:var(--r-1);min-height:var(--ctl-compact)}
+.nav-domain-link svg{width:16px;height:16px}
+.hero-card h2{font-size:var(--fs-hero)!important;line-height:1.4;margin:var(--sp-2) 0 var(--sp-1)}
+.hero-card p{font-size:var(--fs-body)!important}
+.hero-card{padding:var(--sp-5);min-height:0;border-radius:var(--r-4)}
+.focus-card{padding:var(--sp-4);border-radius:var(--r-4);justify-content:flex-start;gap:var(--sp-2)}
+.focus-card h3{font-size:var(--fs-title)!important}
+.focus-number{font-size:var(--fs-metric)!important;margin:var(--sp-2) 0}
+.hero-metric span{font-size:var(--fs-caption)!important}
+.notification-check{font-size:var(--fs-body)!important;gap:var(--sp-2)}
+.setting-heading-mark{font-size:var(--fs-title)!important}
+.time-separator{font-size:var(--fs-body)!important}
+.setting-hint{display:block;margin-top:var(--sp-2);font-size:var(--fs-caption)!important;line-height:1.7}
+.setting-label{display:block;margin:var(--sp-3) 0 var(--sp-1);font-size:var(--fs-meta)!important}
+.setting-select{width:100%;min-height:var(--ctl-default);padding:10px var(--sp-3);border:1px solid var(--line);border-radius:var(--r-2);background:var(--surface2);color:var(--text);font-size:var(--fs-body);direction:ltr;text-align:left}
+.notification-pref-controls{display:flex!important;align-items:center;gap:var(--sp-2);flex:none}
+.notification-pref{padding:var(--sp-2) var(--sp-3);border-radius:var(--r-3)}
+.notification-pref b{font-size:var(--fs-meta)!important}
+.notification-pref small{font-size:var(--fs-caption)!important}
+.execution-search{grid-column:span 2}
+.status-chip{font-size:var(--fs-caption)!important;padding:var(--sp-1) var(--sp-3)}
+.exam-stat strong{font-size:var(--fs-hero)!important}
+.domain-header h2,.domain-detail h2,.review-hero h2,.section-title{font-size:var(--fs-section)!important}
+.donut-legend-name{font-size:var(--fs-meta)!important}
+.donut-legend-row>b{font-size:var(--fs-body)!important}
+.donut-legend-row>small{font-size:var(--fs-caption)!important}
+.donut-center small{font-size:var(--fs-caption)!important}
+.donut-center b{font-size:var(--fs-metric)!important}
+.donut-footnote{font-size:var(--fs-meta)!important}
+.week-corner,.week-day-head span,.week-day-head b{font-size:var(--fs-caption)!important}
+.chart-legend-step{font-size:var(--fs-caption)!important}
+.task-tag{padding:2px var(--sp-2);border-radius:999px}
+.project-goal{font-size:var(--fs-meta)!important;color:var(--muted);margin:var(--sp-2) 0 0}
+.project-description{min-height:0;margin:var(--sp-2) 0 0;font-size:var(--fs-body)!important;line-height:1.7;color:var(--text)}
+.project-progress-summary{margin:var(--sp-3) 0;padding:var(--sp-2) var(--sp-3);border-color:var(--line);border-radius:var(--r-2);background:var(--surface2);gap:var(--sp-1)}
+.project-progress-summary>div span,.project-progress-summary small{font-size:var(--fs-caption)!important}
+.project-progress-summary>div b{font-size:var(--fs-body)!important}
+.project-tags{margin:var(--sp-2) 0}
+.project-resource-links{margin:var(--sp-2) 0}
+.project-engine-details{margin-top:var(--sp-3);padding-top:var(--sp-2);border-color:var(--line)}
+.project-engine-details>summary{font-size:var(--fs-meta)!important}
+.project-next{margin-top:var(--sp-2)}
+.project-foot{padding-top:var(--sp-2)}
+@media(max-width:760px){
+  .hero-card{padding:var(--sp-4);min-height:0}
+  .hero-card h2{font-size:var(--fs-section)!important}
+  .brand-name{font-size:19px!important}
+  .execution-search{grid-column:1/-1}
+}
+.task-count{font-size:var(--fs-caption)!important;color:var(--muted)}
+
+.sankey-footnote{font-size:var(--fs-meta)!important}
+
+
+/* --- 9. Mobile bar and empty containers ---------------------------------- */
+.mobile-nav button{min-height:58px;gap:2px}
+.mobile-nav button svg{width:32px;height:32px;padding:7px}
+.mobile-nav{padding-top:6px}
+.project-tags:empty,.project-resource-links:empty{display:none}
+@media(max-width:760px){
+  .toolbar .filters,.filters{flex-wrap:wrap}
+  .toolbar{gap:var(--sp-2)}
+  .filter{padding:var(--sp-1) var(--sp-2)}
+}
+
+/* --- 10. Settings page: no half-width holes ------------------------------ */
+/* The two feature cards (appearance, notification engine) and the destructive
+   reset card need the full row; with nine cards in two columns, an odd card
+   count left an empty column beside the appearance card and under the pairs.
+   Full-width rows at the start and end make the two-column middle exact. */
+.settings-grid > .settings-feature,
+.settings-grid > .setting-card:last-child{grid-column:1/-1}
+.theme-swatches{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+@media(max-width:760px){
+  .theme-swatches{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* --- 11. Mobile bar: the 32px tile needs a 32px row ---------------------- */
+/* styles.css sizes the tab row for a 22px glyph. The glass tile is 32px, so
+   the label row was pushed under the tile and the span's overflow:hidden cut
+   the Persian descenders. Give the grid its real rows and let the label sit. */
+.mobile-nav{min-height:calc(76px + env(safe-area-inset-bottom));padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+.mobile-nav button{grid-template-rows:32px auto;gap:4px;min-height:60px;padding:4px 2px}
+.mobile-nav button svg{width:32px;height:32px;padding:7px;border-radius:var(--r-2);box-sizing:border-box}
+.mobile-nav button span{overflow:visible;text-overflow:clip;line-height:1.6;white-space:nowrap}
+@media(max-width:760px){.content{padding-bottom:calc(108px + env(safe-area-inset-bottom))}}
+
+/* Quiet hours is a section, not a sixth field: spanning the row keeps the
+   two-column grid paired (daily + weekly, then start + end). */
+.notification-timing-grid .quiet-hours-toggle{grid-column:1/-1;min-height:56px}
+.notification-timing-grid .quiet-hours-toggle{grid-column:1/-1;min-height:0;padding:var(--sp-2) 0;border:0;background:none}
