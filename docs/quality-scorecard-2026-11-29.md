@@ -73,3 +73,25 @@ The icon set is now self-documenting: a later session can add a symbol from `ICO
 the flask is the one deliberate metaphor change — the microscope was unreadable at the sizes the
 sidebar and hub cards use, not merely plain.
 
+
+## UI pass — 2026-12-03
+
+This pass answered five concrete complaints about the interface. Each was measured before and after
+in the same browser build, not estimated from the CSS.
+
+| Area | Before | After |
+|---|---|---|
+| Selection controls | 20 native `<select>`s still opened the OS popup: other font, other radius, no theme, unreadable chevron in RTL | Every select is a button + `role="listbox"` combobox; the native element stays as the value store, so `.value`, `.options` and `change` listeners are untouched. 0 visible native selects, 20 upgraded. Arrow keys, Home/End, Enter, Space and Escape work; the list closes on pick and focus returns to the trigger |
+| Label wiring | A combobox inside a `<label>` forwarded the option click back to the trigger, so the list reopened right after a choice; a sibling `<label for>` pointed at the hidden select and did nothing | The option click is cancelled before the label's activation behaviour, and every associated label is retargeted to `ui-trigger-*`. Trigger accessible names now come from `aria-label`, the wrapper caption or the sibling label, so axe reports no unnamed buttons |
+| Project cards | Four-stop translucent gradient, inset highlight and a coloured glow per card | One opaque `--surface` fill, one hairline, no shadow; the hover state is a single accent hairline. The phase block is the only nested surface, on `--surface2` |
+| Glass icons | Flat stroked glyphs; 1.7 stroke read as a hairline next to 13 px Persian text | A translucent tile with a light edge, an inset specular line and a 1 px stroke at 1.9. 32 px tiles in the sidebar and mobile bar, 44 px in hub cards, 17→1.9 renders ~1.43 px of ink; `prefers-reduced-transparency` drops the blur |
+| One scale | 20 distinct font sizes (8–29 px), nine radii, paddings from 5 to 38 px | Type 11 / 12 / 13 / 15 / 20 / 24, space on a 4 px base, radii 8 / 10 / 12 / 16 / 20, controls 36 / 44. A browser sweep of every text node now returns exactly `{11, 12, 13, 15, 20, 24}` — no other size renders |
+| Icons | 1.7 stroke, a 17/18/19/21 px size list that no longer existed | 1.9 stroke inherited by the whole set, `i-inbox` redrawn on the shared 2–22 live area, sizes 18 / 20 / 22 documented in `ICONS.md` |
+| Mobile tab bar | 22 px row for a 32 px tile pushed the label under the glyph; `overflow:hidden` cut the Persian descenders | 32 px grid row, 4 px gap, 64 px targets, labels at `overflow:visible`; the bar is 81 px and the content reserves 108 px above it |
+| Settings layout | Two-column grid with an odd card count: half a row empty beside the appearance card and again at the bottom | Appearance, notification centre and the reset card span the full row; the theme swatches flow five across on desktop and two on phones |
+| Notification engine | Six timing items in a two-column grid left one cell empty; the quiet-hours toggle sat inside a bordered box | Quiet hours spans the row as a section toggle; daily + weekly, then start + end, pair exactly |
+
+Evidence: `npm run verify` 175/175, `tests/browser-acceptance.cjs` PASS on desktop 1440×960 and mobile
+390×844 (axe 0 violations, 0 contrast failures in 5 themes, 0 uncaught errors), and the browser sweep
+above. The acceptance test was updated to drive the upgraded pickers through the real button +
+listbox path and to assert the value lands on the native element.
