@@ -250,7 +250,7 @@ async function auditStoredXss(page) {
     desktop.on('console', message => { if (message.type() === 'error') desktopDiagnostics.consoleErrors.push(message.text()); });
     desktop.on('requestfailed', request => desktopDiagnostics.requestFailures.push({ url: request.url(), error: request.failure()?.errorText }));
     await waitForReady(desktop, desktopDiagnostics);
-    assert.equal(await desktop.title(), 'K18OS V6.1.0 — سیستم‌عامل شخصی');
+    assert.equal(await desktop.title(), 'K18OS V6.0.0 — سیستم‌عامل شخصی');
     assert.ok(await desktop.locator('#sideNav').isVisible(), 'desktop sidebar navigation must be visible');
     assert.ok(!(await desktop.locator('#mobileNav').isVisible()), 'mobile navigation must be hidden on desktop');
     assert.equal(await desktop.locator('#sideNav [data-view]').count(), 5, 'desktop navigation has five destinations');

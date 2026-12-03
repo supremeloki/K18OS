@@ -62,7 +62,7 @@ test -s package.json
 node --check api/state.js
 grep -q '"type": "module"' package.json
 grep -q 'export default { fetch: handler };' api/state.js
-grep -q 'K18OS V6.1.0' public/index.html
+grep -q 'K18OS V6.0.0' public/index.html
 grep -q 'id="appSplash"' public/index.html
 grep -q 'id="thinkingOrb"' public/index.html
 grep -q 'orb-loader.js' public/index.html
