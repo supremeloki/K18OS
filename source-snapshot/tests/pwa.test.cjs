@@ -155,7 +155,7 @@ test('initial splash uses the ThinkingOrbs Composing canvas and clears as soon a
   assert.ok(buildScript.includes("grep -q 'id=") && buildScript.includes("thinkingOrb"), 'production build must assert the orb canvas is shipped');
   assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 250' public/orb-loader.js"));
 
-  assert.match(sw, /k18os-v6-1-0-release-\d+/, 'shell cache must be versioned so updates purge stale assets');
+  assert.match(sw, /k18os-v6-0-0-release-\d+/, 'shell cache must be versioned so updates purge stale assets');
   assert.match(orbLoader, /MIN_VISIBLE_MS = 250/);
   assert.match(orbLoader, /BOOT_TIMEOUT_MS = 8000/);
   assert.match(orbLoader, /splashRecovery/);
@@ -435,7 +435,7 @@ test('Phase 6 execution workflows are integrated and history is durable', () => 
 test('phase 8–10 engines are shipped and wired before the app modules',()=>{assert.match(html,/time-engine\.js/);assert.match(html,/life-domain-engine\.js/);assert.ok(html.indexOf('time-engine.js')<html.indexOf('app.js'));assert.ok(html.indexOf('life-domain-engine.js')<html.indexOf('app.js'));assert.match(buildScript,/public\/time-engine\.js/);assert.match(buildScript,/public\/life-domain-engine\.js/);});
 test('twelve-domain registry and review UI plus settings controls are present',()=>{assert.match(app,/window\.K18LifeDomains/);assert.match(app,/data-domain-template/);assert.match(app,/saveDomainReview/);assert.match(html,/id="timeZoneSelect"/);assert.match(html,/id="notificationsEnabled"/);assert.match(html,/id="weeklyReviewDay"/);assert.match(html,/id="settingsDiagnostics"/);});
 
-test('Phase 8 TimeBlock is included in the versioned offline shell',()=>{const dataLayer=read('data-layer.js');assert.match(sw,/k18os-v6-1-0-release-\d+/);assert.match(sw,/\.\/time-engine\.js/);assert.match(sw,/\.\/life-domain-engine\.js/);assert.match(html,/id="calendarAddTimeBlock"/);assert.match(html,/id="timeAllocationSummary"/);assert.match(app,/Time\.normalizeTimeBlock/);assert.match(dataLayer,/CURRENT_SCHEMA_VERSION = 8/);});
+test('Phase 8 TimeBlock is included in the versioned offline shell',()=>{const dataLayer=read('data-layer.js');assert.match(sw,/k18os-v6-0-0-release-\d+/);assert.match(sw,/\.\/time-engine\.js/);assert.match(sw,/\.\/life-domain-engine\.js/);assert.match(html,/id="calendarAddTimeBlock"/);assert.match(html,/id="timeAllocationSummary"/);assert.match(app,/Time\.normalizeTimeBlock/);assert.match(dataLayer,/CURRENT_SCHEMA_VERSION = 8/);});
 
 test('Phase 9 domain review saves are upserts by domain, cadence and date',()=>{const dataLayer=read('data-layer.js');assert.match(app,/state\.reviews\.find\(item=>item\.domainId===review\.domainId&&item\.period===review\.period&&item\.date===review\.date\)/);assert.match(dataLayer,/duplicate domain review for the same domain, period and date/);});
 
@@ -452,7 +452,7 @@ test('Phase 9 DomainEntry is versioned, offline-safe and separates objective fro
   assert.match(app,/getLatestDomainEntry/);
   assert.match(lifeDomains,/getDomainEntryHistory/);
   assert.match(api,/schemaVersion \|\| 0\) >= 8/);
-  assert.match(sw,/k18os-v6-1-0-release-\d+/);
+  assert.match(sw,/k18os-v6-0-0-release-\d+/);
   assert.match(designSystem,/domain-entry-form/);
   assert.match(browser,/DomainEntry must persist across a full reload/);
   assert.match(browser,/mobile 390px with Phase 9 domain entry form/);
@@ -529,7 +529,7 @@ test('deployment applies baseline browser security headers without an unsafe bla
 });
 
 test('PWA update uses a distinct cache namespace and retires the old cache only on activation', () => {
-  assert.match(sw, /k18os-v6-1-0-release-\d+/);
+  assert.match(sw, /k18os-v6-0-0-release-\d+/);
   assert.match(sw, /keys\.filter\(key => key !== CACHE_NAME\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
 });
@@ -959,8 +959,8 @@ test('the production build collapses the deferred modules into one ordered kerne
     for (const source of sources) {
       assert.ok(!artifactSw.includes("'./" + source + "'"), 'the precache list must drop ' + source);
     }
-    const release = Number(sw.match(/k18os-v6-1-0-release-(\d+)/)[1]);
-    assert.ok(artifactSw.includes('k18os-v6-1-0-release-' + (release + 1)),
+    const release = Number(sw.match(/k18os-v6-0-0-release-(\d+)/)[1]);
+    assert.ok(artifactSw.includes('k18os-v6-0-0-release-' + (release + 1)),
       'a new bundle needs a fresh cache namespace so stale modules cannot be reused');
     const precached = [...artifactSw.matchAll(/'(\.\/[^']+)'/g)].map(match => match[1]);
     assert.ok(precached.length >= 15, 'the precache list must stay complete');
