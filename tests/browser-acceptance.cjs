@@ -261,8 +261,33 @@ async function auditStoredXss(page) {
     await desktop.locator('#sideNav [data-view="home"]').click();
     await assertNavigationSynced(desktop, 'home');
 
+    // A hub is a scoped workspace: its page takes the hub's name and every creation
+    // action there is bound to that hub, not to a generic free-form picker.
+    await desktop.locator('#sideNav [data-view="hub"]').click();
+    await desktop.locator('[data-hub-category="finance"]').click();
+    assert.ok(await desktop.locator('#view-domains').evaluate(node => node.classList.contains('active')), 'hub entry opens the domains workspace');
+    assert.equal(await desktop.locator('#domainsTitle').innerText(), 'مالی و دارایی');
+    assert.equal(await desktop.locator('#crumb').innerText(), 'هاب مرکزی › مالی و دارایی');
+    assert.equal(await desktop.locator('#newDomain').innerText(), 'افزودن حوزه به این هاب');
+    assert.ok(await desktop.locator('#hubNewTask').isVisible(), 'hub exposes a scoped task action');
+    await desktop.locator('#newDomain').click();
+    assert.equal(await desktop.locator('#formFields input[name="category"]').inputValue(), 'finance', 'a domain created in a hub carries that hub');
+    assert.equal(await desktop.locator('#formFields [data-select-trigger="category"]').count(), 0, 'the hub category is locked, not a free picker');
+    await desktop.locator('#formFields [name="name"]').fill('مالی خانگی');
+    await desktop.locator('#entityForm button[type="submit"]').click();
+    await desktop.locator('#modal').waitFor({ state: 'hidden' });
+    assert.ok(await desktop.evaluate(() => window.K18OS.getState().domains.some(item => item.name === 'مالی خانگی' && item.category === 'finance')), 'hub-created domain must keep its category');
+    await desktop.locator('#hubNewTask').click();
+    const scopedAreaId = await desktop.locator('#formFields input[name="area"]').inputValue();
+    assert.ok(scopedAreaId, 'a task created from a hub must preselect one of its domains');
+    assert.ok(await desktop.evaluate(id => window.K18OS.getState().domains.some(item => item.id === id && item.category === 'finance'), scopedAreaId), 'the preselected area must belong to the same hub');
+    await desktop.locator('#cancelModal').click();
+    // Leaving the hub must drop the filter; the generic domains page shows everything again.
+    await desktop.evaluate(() => window.K18OS.navigate('domains'));
+    assert.equal(await desktop.locator('#domainsTitle').innerText(), 'حوزه‌های شخصی', 'leaving a hub clears its scope');
+
     // Create a real Life Domain through the UI.
-    await desktop.locator('#view-home [data-go="domains"]').click();
+    await desktop.evaluate(() => window.K18OS.navigate('domains'));
     await desktop.locator('#newDomain').click();
     await desktop.locator('#formFields [name="name"]').fill('حوزه E2E');
     await chooseOption(desktop, 'category', 'technology');

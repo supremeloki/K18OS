@@ -52,7 +52,8 @@ test('hub categories filter user-created domains without seeding sample records'
   assert.match(app, /data-hub-category/);
   assert.match(app, /data-domain-all/);
   assert.match(html, /id="domainContext"/);
-  assert.ok(app.includes("'category',object.category || domainCategoryFor(object)"), 'domain dialog keeps a hub category picker');
+  assert.ok(app.includes("object.category || domainCategoryFor(object)"), 'domain dialog keeps a hub category picker');
+  assert.ok(app.includes('name="category" value="${escapeHTML(hub.id)}"'), 'a domain created inside a hub carries that hub, locked');
   assert.ok(app.includes("const domainsSeed = []"));
 });
 
@@ -260,9 +261,18 @@ test('Home doughnut charts and empty activity states are data-driven', () => {
 
 test('V4.6 domain create, edit and delete actions are wired', () => {
   assert.match(html, /id="newDomain"/);
-  assert.match(app, /openModal\('domain'\)/);
+  assert.match(app, /openModal\('domain'/);
   assert.match(app, /data-edit-domain/);
   assert.match(app, /data-delete-domain/);
+});
+
+test('Hub entry scopes every creation action to the same hub', () => {
+  assert.match(app, /function openHubScopedForm/);
+  assert.match(app, /hubCategory: selectedHubCategory \|\| undefined/);
+  assert.match(app, /domainsInHub/);
+  assert.match(html, /id="hubNewProject"/);
+  assert.match(html, /id="hubNewTask"/);
+  assert.match(html, /id="domainsTitle"/);
 });
 
 

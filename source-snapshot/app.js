@@ -549,9 +549,18 @@
     }
   }
 
-  function navigate(view) {
+  function navigate(view, options = {}) {
     const valid = ['home','execution','hub','projects','domains','calendar','exam','review','settings'];
     if (!valid.includes(view)) return;
+    // Hub scoping lasts only while the user is on that hub's page. Any other
+    // destination — including the all-domains page — resets it, so a stale hub
+    // never silently filters a later form.
+    if (view === 'domains' && Object.prototype.hasOwnProperty.call(options, 'hubCategory')) {
+      selectedHubCategory = options.hubCategory || '';
+      selectedDomain = state.domains.find(item => domainCategoryFor(item) === selectedHubCategory)?.id || '';
+    } else {
+      selectedHubCategory = '';
+    }
     activeView = view;
     $$('.view').forEach(section => section.classList.toggle('active', section.id === `view-${view}`));
     $$('[data-view]').forEach(button => {
@@ -564,8 +573,8 @@
     const names = {home:'نمای کلی',execution:'میز اجرا',hub:'هاب اصلی',projects:'پروژه‌ها و سیستم‌ها',domains:'حوزه‌های زندگی',calendar:'تقویم و زمان',exam:'کنکور کارشناسی ارشد',review:'مرور و یادداشت‌ها',settings:'تنظیمات و داده‌ها'};
     // A hub category filter changes what the domains view shows, so the breadcrumb
     // has to name it; otherwise the user cannot tell why only a few domains appear.
-    const hubCategory = view === 'domains' ? HUB_CATEGORIES.find(item => item.id === selectedHubCategory) : null;
-    $('#crumb').textContent = hubCategory ? `${names.domains} › ${hubCategory.title}` : names[view];
+    const hubCategory = view === 'domains' ? activeHubCategory() : null;
+    $('#crumb').textContent = hubCategory ? `هاب مرکزی › ${hubCategory.title}` : names[view];
     render();
     window.scrollTo({top:0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
   }
@@ -585,6 +594,18 @@
   function domainCategoryFor(domain) {
     if (HUB_CATEGORIES.some(category => category.id === domain?.category)) return domain.category;
     return LEGACY_DOMAIN_CATEGORIES[domain?.id] || '';
+  }
+
+  function activeHubCategory() {
+    return HUB_CATEGORIES.find(category => category.id === selectedHubCategory) || null;
+  }
+
+  function hubCategoryById(id) {
+    return HUB_CATEGORIES.find(category => category.id === id) || null;
+  }
+
+  function domainsInHub(hub) {
+    return hub ? state.domains.filter(domain => domainCategoryFor(domain) === hub.id) : state.domains;
   }
 
   function projectCard(project) {
@@ -1389,13 +1410,43 @@
     $('#projectBoard').innerHTML = projects.length ? projects.map(projectCard).join('') : empty('پروژه‌ای در این وضعیت نیست');
   }
 
+  function openHubScopedForm(type) {
+    const hub = activeHubCategory();
+    if (!hub) return;
+    const scopedDomains = domainsInHub(hub);
+    if (!scopedDomains.length) {
+      toast('این هاب هنوز حوزه‌ای ندارد؛ اول یک حوزه در همین هاب بساز.', 'error');
+      openModal('domain', null, null, { hubCategory: hub.id });
+      return;
+    }
+    openModal(type, null, { area: scopedDomains.length === 1 ? scopedDomains[0].id : '' }, { hubCategory: hub.id });
+  }
+
   function renderDomains() {
-    const category = HUB_CATEGORIES.find(item => item.id === selectedHubCategory) || null;
+    const category = activeHubCategory();
     const visibleDomains = category
       ? state.domains.filter(item => domainCategoryFor(item) === category.id)
       : state.domains;
     const domain = visibleDomains.find(item => item.id === selectedDomain) || visibleDomains[0] || null;
     selectedDomain = domain?.id || '';
+
+    // A hub is a workspace, not a filter chip: the page title, its description and
+    // every add action on it must belong to the hub the user walked into.
+    const hubOrder = category ? String(HUB_CATEGORIES.indexOf(category) + 1).padStart(2, '0') : '';
+    const eyebrowNode = $('#domainsEyebrow');
+    const titleNode = $('#domainsTitle');
+    const subtitleNode = $('#domainsSubtitle');
+    if (eyebrowNode) eyebrowNode.textContent = category ? `HUB ${hubOrder} / ${category.title}` : 'PERSONAL DOMAINS';
+    if (titleNode) titleNode.textContent = category ? category.title : 'حوزه‌های شخصی';
+    if (subtitleNode) subtitleNode.textContent = category
+      ? `${category.description}؛ هر چیزی که از این صفحه اضافه کنی به همین هاب وصل می‌شود.`
+      : 'فقط حوزه‌هایی که خودت ثبت می‌کنی در این فهرست و تحلیل‌ها دیده می‌شوند.';
+    const addDomainButton = $('#newDomain');
+    if (addDomainButton) addDomainButton.textContent = category ? 'افزودن حوزه به این هاب' : 'افزودن حوزه';
+    for (const id of ['hubNewProject','hubNewTask']) {
+      const node = $('#' + id);
+      if (node) node.hidden = !category;
+    }
 
     const context = $('#domainContext');
     if (context) {
@@ -1418,13 +1469,13 @@
       const latestEntryLabel = latestEntry ? escapeHTML(domainEntrySourceLabel(latestEntry.sourceType)) + ' · ' + escapeHTML(formatDomainEntryValue(latestEntry)) + ' · ' + escapeHTML(latestEntry.recordedAt) : 'داده ثبت نشده';
       return '<button type="button" class="domain-registry-item" data-domain-template="' + escapeHTML(item.id) + '"><b>' + escapeHTML(item.name) + '</b><small>' + escapeHTML(item.scope) + '</small><span>' + (existing ? 'حوزه تعریف‌شده' : 'حوزه ساخته‌نشده') + ' · آخرین داده: ' + latestEntryLabel + ' · هفتگی: ' + weeklyLabel + ' · ماهانه: ' + monthlyLabel + '</span></button>';
     }).join('');
-    if (context) context.insertAdjacentHTML('beforeend','<div class="domain-registry"><div class="domain-registry-head"><b>۱۲ حوزه مرجع</b><small>تعریف حوزه با داده واقعی یکی نیست؛ تا وقتی خودت ثبت نکنی وضعیت Unknown می‌ماند.</small></div><div class="domain-registry-grid">' + cards + '</div></div>');
+    if (context) context.insertAdjacentHTML('beforeend','<div class="domain-registry"><div class="domain-registry-head"><b>' + fa(visibleRegistry.length) + ' حوزهٔ مرجع' + (category ? ' در این هاب' : '') + '</b><small>تعریف حوزه با داده واقعی یکی نیست؛ تا وقتی خودت ثبت نکنی وضعیت نامعلوم می‌ماند.</small></div><div class="domain-registry-grid">' + cards + '</div></div>');
 
     const domainList = $('#domainList');
     if (!domain) {
       domainList.innerHTML = '';
       domainList.hidden = true;
-      $('#domainDetail').innerHTML = `<div class="domain-empty"><div class="eyebrow">PERSONAL DOMAIN / EMPTY STATE</div><h2>${escapeHTML(category?.title || 'معماری حوزه‌های شخصی')}</h2><p>${category ? 'برای این بخش هنوز داده‌ای ثبت نشده است. با افزودن حوزه، اطلاعات واقعی خودت را اینجا نگه دار.' : 'هیچ حوزه‌ای از قبل به‌صورت نمونه ساخته نشده است؛ حوزه‌های مرجع بالا فقط قالب پیشنهادی‌اند.'}</p><button class="btn primary" type="button" data-add-domain>افزودن حوزه</button></div>`;
+      $('#domainDetail').innerHTML = `<div class="domain-empty"><div class="eyebrow">PERSONAL DOMAIN / EMPTY STATE</div><h2>${escapeHTML(category?.title || 'معماری حوزه‌های شخصی')}</h2><p>${category ? 'این هاب هنوز حوزه‌ای ندارد. با «افزودن حوزه به این هاب» اولین حوزه را بساز؛ کار و پروژهٔ این هاب بعد از آن قابل ثبت است.' : 'هیچ حوزه‌ای از قبل به‌صورت نمونه ساخته نشده است؛ حوزه‌های مرجع بالا فقط قالب پیشنهادی‌اند.'}</p><button class="btn primary" type="button" data-add-domain>${category ? 'افزودن حوزه به این هاب' : 'افزودن حوزه'}</button></div>`;
       return;
     }
 
@@ -1741,15 +1792,33 @@
     return `<section class="form-section"><h3 class="form-section-title">${title}</h3><div class="form-section-grid">${body}</div></section>`;
   }
 
-  function field(label, name, value = '', type = 'text', options = null, full = false, required = false, hint = '') {
+  function jalaliDateHint(value) {
+    if (!value) return 'تاریخ میلادی را وارد کن؛ معادل شمسی خودکار نمایش داده می‌شود.';
+    const parsed = Core.fromISO(value);
+    if (!parsed) return 'تاریخ معتبر نیست؛ قالب باید YYYY-MM-DD باشد.';
+    try { return 'معادل شمسی: ' + jalaliDate(parsed); } catch { return ''; }
+  }
+
+  function field(label, name, value = '', type = 'text', options = null, full = false, required = false, hint = '', placeholder = '') {
     if (type === 'select') return selectMarkup(label, name, value, options, full, required, hint);
-    let control;
+    const placeholderAttr = placeholder ? ` placeholder="${escapeHTML(placeholder)}"` : '';
+    const requiredAttr = required ? ' required' : '';
+    let control, extra = '';
     if (type === 'textarea') {
-      control = `<textarea id="${name}" name="${name}" ${required ? 'required' : ''}>${escapeHTML(value || '')}</textarea>`;
+      control = `<textarea id="${name}" name="${name}"${requiredAttr}${placeholderAttr}>${escapeHTML(value || '')}</textarea>`;
+    } else if (type === 'date') {
+      control = `<input id="${name}" name="${name}" type="date" dir="ltr" lang="en-CA" value="${escapeHTML(value || '')}"${requiredAttr}>`;
+      extra = `<small class="field-hint date-hint" data-date-hint="${escapeHTML(name)}">${jalaliDateHint(value)}</small>`;
+    } else if (type === 'time') {
+      control = `<input id="${name}" name="${name}" type="time" dir="ltr" value="${escapeHTML(value || '')}"${requiredAttr}>`;
+    } else if (type === 'number') {
+      control = `<input id="${name}" name="${name}" type="number" inputmode="numeric" dir="ltr" value="${escapeHTML(value || '')}"${requiredAttr}${placeholderAttr}>`;
+    } else if (type === 'url') {
+      control = `<input id="${name}" name="${name}" type="url" dir="ltr" inputmode="url" maxlength="2048" value="${escapeHTML(value || '')}"${requiredAttr}${placeholderAttr}>`;
     } else {
-      control = `<input id="${name}" name="${name}" type="${type}" value="${escapeHTML(value || '')}" ${required ? 'required' : ''} ${type === 'text' ? 'maxlength="180"' : ''}>`;
+      control = `<input id="${name}" name="${name}" type="${type}" value="${escapeHTML(value || '')}"${requiredAttr}${placeholderAttr}${type === 'text' ? ' maxlength="180"' : ''}>`;
     }
-    return `<div class="field${full ? ' full' : ''}" data-field="${escapeHTML(name)}"><label for="${name}">${label}${required ? ' <span class="field-required" aria-hidden="true">*</span>' : ''}</label>${control}${hint ? `<small class="field-hint" data-hint="${escapeHTML(name)}">${hint}</small>` : ''}</div>`;
+    return `<div class="field${full ? ' full' : ''}" data-field="${escapeHTML(name)}"><label for="${name}">${label}${required ? ' <span class="field-required" aria-hidden="true">*</span>' : ''}</label>${control}${extra}${hint ? `<small class="field-hint" data-hint="${escapeHTML(name)}">${hint}</small>` : ''}</div>`;
   }
 
   const formField = name => $('#formFields .field[data-field="' + name + '"]');
@@ -2245,6 +2314,17 @@
       if (event.target?.type === 'hidden' && selectField(name)) syncFormDependencies(name);
     }, true);
 
+    // A native date picker shows the browser's own format; the Persian equivalent under
+    // the field is the only place the user can confirm which Jalali day they picked.
+    document.addEventListener('input', event => {
+      const target = event.target;
+      if (target?.type !== 'date' || !target.name) return;
+      const hint = $('#formFields [data-date-hint="' + target.name + '"]');
+      if (!hint) return;
+      hint.textContent = jalaliDateHint(target.value);
+      target.closest('.field')?.classList.toggle('is-invalid', Boolean(target.value) && !Core.fromISO(target.value));
+    });
+
     // Keep the popup attached to its trigger when the dialog scrolls or the
     // viewport changes, instead of letting it drift away from the field.
     const repositionOpenSelect = () => {
@@ -2255,9 +2335,18 @@
     window.addEventListener('resize', repositionOpenSelect);
   }
 
-  function openModal(type, id = null, template = null) {
+  function openModal(type, id = null, template = null, context = null) {
     formType = type;
     editId = id;
+    // `context.hubCategory` binds a creation dialog to the hub the user came from:
+    // the area list is limited to that hub and a new domain cannot be filed elsewhere.
+    const hub = !id && context?.hubCategory ? hubCategoryById(context.hubCategory) : null;
+    const hubScopedDomains = hub ? domainsInHub(hub) : state.domains;
+    const areaOptions = [['','بدون حوزه'], ...hubScopedDomains.map(domain => [domain.id, domain.name])];
+    const pickArea = () => {
+      if (hub && hubScopedDomains.length === 1) return hubScopedDomains[0].id;
+      return '';
+    };
     modalReturnFocus = document.activeElement;
     const list = type === 'task' ? state.tasks : type === 'project' ? state.projects : type === 'event' ? state.events : type === 'timeBlock' ? state.timeBlocks : type === 'domain' ? state.domains : type === 'subject' ? (state.exam?.subjects || []) : state.notes;
     const object = template || (id ? list.find(item => item.id === id) : {});
@@ -2279,7 +2368,9 @@
       subject: 'نام درس و ضریبش را مطابق دفترچهٔ آزمون ثبت کن.'
     };
     $('#modalTitle').textContent = headings[type] || 'آیتم تازه';
-    $('#modalHelp').textContent = helpTexts[type] || 'فیلدهای موردنیاز را کامل کن و ذخیره را بزن.';
+    $('#modalHelp').textContent = hub
+      ? `این مورد به هاب «${hub.title}» اضافه می‌شود؛ فهرست‌های همین صفحه هم فقط چیزهای همین هاب را نشان می‌دهند.`
+      : (helpTexts[type] || 'فیلدهای موردنیاز را کامل کن و ذخیره را بزن.');
     let html = '';
 
     if (isTask) {
@@ -2287,7 +2378,7 @@
         field('عنوان کار','title',object.title,'text',null,true,true) +
         field('توضیح','description',object.description,'textarea',null,true));
       html += formSection('جایگاه و ارتباط',
-        field('حوزهٔ زندگی','area',object.area || '','select',[['','بدون حوزه'],...state.domains.map(domain => [domain.id,domain.name])],false,false,'کار را به یکی از حوزه‌های زندگی وصل کن.') +
+        field('حوزهٔ زندگی','area',object.area || pickArea(),'select',areaOptions,false,false,hub ? (hubScopedDomains.length ? `فقط حوزه‌های هاب «${hub.title}».` : `این هاب هنوز حوزه‌ای ندارد؛ اول از صفحهٔ هاب یک حوزه بساز.`) : 'کار را به یکی از حوزه‌های زندگی وصل کن.') +
         field('پروژهٔ مرتبط','projectId',object.projectId || '','select',[['','بدون پروژه'],...state.projects.map(project => [project.id,project.name])],false,false,'با انتخاب حوزه، فهرست پروژه‌ها فیلتر می‌شود.') +
         field('فاز','phaseId',object.phaseId || '','select',[['','بدون فاز'],...(state.projects.find(project => project.id === object.projectId)?.phases || []).map(phase => [phase.id,phase.title])],false,false,'اول پروژه را انتخاب کن تا فازهایش بیاید.') +
         field('اولویت','priority',object.priority || 'متوسط','select',[['بالا','بالا'],['متوسط','متوسط'],['پایین','پایین']],false,false,'اولویت اجرا در صفحهٔ امروز.') +
@@ -2307,7 +2398,7 @@
         field('نام پروژه','name',object.name,'text',null,true,true) +
         field('نوع','kind',object.kind || 'محصول','text') +
         field('وضعیت','status',object.status || 'idea','select',[['active','فعال'],['paused','متوقف'],['idea','ایده'],['done','تمام‌شده']]) +
-        field('حوزه','area',object.area || '','select',[['','بدون حوزه'],...state.domains.map(domain => [domain.id,domain.name])],false,false,'مشخص کن این پروژه به کدام حوزهٔ زندگی وصل است.') +
+        field('حوزه','area',object.area || pickArea(),'select',areaOptions,false,false,hub ? (hubScopedDomains.length ? `فقط حوزه‌های هاب «${hub.title}».` : `این هاب هنوز حوزه‌ای ندارد؛ اول یک حوزه بساز.`) : 'مشخص کن این پروژه به کدام حوزهٔ زندگی وصل است.') +
         field('توضیح','desc',object.desc,'textarea',null,true));
       html += formSection('اجرا و اولویت',
         field('اولویت','priority',object.priority || 'normal','select',[['critical','بحرانی'],['high','بالا'],['normal','معمولی'],['low','پایین']]) +
@@ -2362,14 +2453,20 @@
       html += formSection('یادداشت',
         field('یادداشت','notes',object.notes||'','textarea',null,true));
     } else if (isDomain) {
+      const categoryValue = object.category || domainCategoryFor(object) || (template ? domainCategoryFor({id:template.id}) : '') || hub?.id || (id ? '' : selectedHubCategory);
+      const registryOptions = (hub ? Data.DOMAIN_REGISTRY.filter(item => domainCategoryFor({id:item.id}) === hub.id) : Data.DOMAIN_REGISTRY).map(item => [item.id,item.name]);
+      const taxonomyValue = object.taxonomyId || (Data.DOMAIN_REGISTRY.some(item=>item.id===object.id)?object.id:'');
       html += formSection('شناسنامهٔ حوزه',
-        field('نام حوزه','name',object.name,'text',null,true,true) +
-        field('حوزهٔ مرجع','taxonomyId',object.taxonomyId || (Data.DOMAIN_REGISTRY.some(item=>item.id===object.id)?object.id:''),'select',[['','بدون مرجع'],...Data.DOMAIN_REGISTRY.map(item=>[item.id,item.name])],true) +
-        field('دستهٔ هاب','category',object.category || domainCategoryFor(object) || (id ? '' : (template ? domainCategoryFor({id:template.id}) : selectedHubCategory)),'select',[['','بدون دسته'],...HUB_CATEGORIES.map(category=>[category.id,category.title])]) +
+        field('نام حوزه','name',object.name,'text',null,true,true, 'نامی که خودت این حوزه را با آن می‌شناسی.','مثلاً مالی شخصی') +
+        field('حوزهٔ مرجع', 'taxonomyId', taxonomyValue, 'select', [['','بدون مرجع'],...registryOptions], true, false,
+          hub ? `فقط حوزه‌های مرجع همین هاب فهرست شده‌اند.` : 'اختیاری؛ اگر این حوزه معادل یکی از حوزه‌های مرجع است، همان را انتخاب کن.') +
+        (hub
+          ? `<div class="field" data-field="category"><span class="field-label">دستهٔ هاب</span><div class="field-static"><b>${escapeHTML(hub.title)}</b><small>این حوزه به همین هاب وصل می‌شود و از این‌جا تغییر نمی‌کند.</small></div><input type="hidden" name="category" value="${escapeHTML(hub.id)}"></div>`
+          : field('دستهٔ هاب','category',categoryValue,'select',[['','بدون دسته'],...HUB_CATEGORIES.map(item=>[item.id,item.title])],false,false,'دسته‌ای که این حوزه در هاب مرکزی زیر آن دیده می‌شود.')) +
         field('اولویت','priority',object.priority || '','select',[['','بدون اولویت'],['بالا','بالا'],['متوسط','متوسط'],['پایین','پایین']]) +
-        field('توضیح کوتاه','desc',object.desc,'text',null,true) +
-        field('محدودهٔ کار','scope',object.scope,'text',null,true) +
-        field('وضعیت','status',object.status,'text',null,true));
+        field('توضیح کوتاه','desc',object.desc,'text',null,true,false,'یک جملهٔ روشن؛ این حوزه دقیقاً چه چیزی را پوشش می‌دهد؟','مثلاً جریان نقدی، بدهی و بودجهٔ شخصی') +
+        field('محدودهٔ کار','scope',object.scope,'text',null,true,false,'مرز کار را مشخص کن تا همه‌چیز داخل این حوزه نریزد.','مثلاً درآمد، هزینه و پس‌انداز') +
+        field('وضعیت','status',object.status,'text',null,true,false,'وضعیت واقعی همین امروز؛ عدد و درصد خودکار ساخته نمی‌شود.','مثلاً در حال بازسازی'));
       html += formSection('پیوند و یادداشت',
         field('پیوند مرتبط','url',object.url,'url',null,true) +
         field('یادداشت','notes',object.notes,'textarea',null,true));
@@ -2385,7 +2482,7 @@
         field('نویسنده / منبع','authors',object.authors,'text',null,true) +
         field('لینک / DOI','url',object.url,'url',null,true));
       html += formSection('دسته‌بندی',
-        field('حوزهٔ زندگی','area',object.area || '','select',[['','بدون حوزه'],...state.domains.map(domain => [domain.id,domain.name])]) +
+        field('حوزهٔ زندگی','area',object.area || pickArea(),'select',areaOptions,false,false,hub ? `فقط حوزه‌های هاب «${hub.title}».` : '') +
         field('برچسب‌ها','tags',object.tags,'text',null,true,false,'با ویرگول جدا کن.'));
       html += formSection('متن',
         field('خلاصه / یادداشت','content',object.content,'textarea',null,true,true));
@@ -2465,12 +2562,32 @@
 
   function saveForm(event) {
     event.preventDefault();
-    const data = Object.fromEntries(new FormData(event.currentTarget).entries());
+    const form = event.currentTarget;
+    const data = Object.fromEntries(new FormData(form).entries());
     const now = new Date().toISOString();
     if (!String(data.title || data.name || '').trim()) { toast('عنوان را وارد کن.', 'error'); return; }
-    if (!safeLinkFields(data, event.currentTarget)) return;
+    // The form is `novalidate` so the browser never answers in its own language:
+    // every required field is checked here and reported with the app's own label.
+    const missing = [...form.querySelectorAll('[required]')]
+      .find(element => !['radio','hidden','checkbox'].includes(element.type) && !String(element.value || '').trim());
+    if (missing) {
+      const label = missing.closest('.field')?.querySelector('label')?.textContent?.replace('*', '').trim() || 'فیلد';
+      toast(`«${label}» را کامل کن.`, 'error');
+      missing.focus();
+      return;
+    }
+    if (!safeLinkFields(data, form)) return;
     if (formType === 'event') {
-      data.duration = Math.max(15, Math.min(720, Math.round((Number(data.duration) || 60) / 15) * 15));
+      if (!form.querySelector('input[name="teamId"]:checked')) { toast('تیم رویداد را انتخاب کن.', 'error'); return; }
+      if (!Core.fromISO(data.date)) { toast('تاریخ رویداد معتبر نیست.', 'error'); return; }
+      if (!/^\d{2}:\d{2}$/.test(String(data.time || ''))) { toast('ساعت شروع را کامل وارد کن.', 'error'); return; }
+      const duration = Number(data.duration);
+      if (!Number.isFinite(duration) || duration < 15 || duration > 720 || duration % 15 !== 0) {
+        toast('مدت رویداد باید مضربی از ۱۵ دقیقه، بین ۱۵ تا ۷۲۰ باشد.', 'error'); return;
+      }
+      data.duration = duration;
+    }
+    if (formType === 'event') {
       data.repeat = data.repeat === 'weekly' ? 'weekly' : 'none';
       if (data.repeat === 'weekly' && data.repeatUntil && data.repeatUntil < data.date) {
         toast('تاریخ پایان تکرار نمی‌تواند قبل از شروع رویداد باشد.', 'error'); return;
@@ -2583,6 +2700,14 @@
       const existing = editId ? state.domains.find(item => item.id === editId) : null;
       if (data.taxonomyId && !Data.DOMAIN_REGISTRY.some(item=>item.id===data.taxonomyId)) { toast('شناسه حوزه مادر معتبر نیست.', 'error'); return; }
       data.taxonomyId = data.taxonomyId || '';
+      data.category = String(data.category || '').trim();
+      if (data.category && !HUB_CATEGORIES.some(category => category.id === data.category)) { toast('دستهٔ هاب معتبر نیست.', 'error'); return; }
+      for (const key of ['name','desc','scope','status','notes']) data[key] = String(data[key] || '').trim();
+      if (!data.name) { toast('نام حوزه را کامل بنویس.', 'error'); return; }
+      const duplicateName = state.domains.find(item => item.id !== existing?.id
+        && domainCategoryFor(item) === data.category
+        && item.name.trim().toLocaleLowerCase('fa') === data.name.toLocaleLowerCase('fa'));
+      if (duplicateName) { toast('در همین هاب حوزه‌ای با همین نام هست؛ همان رکورد را ویرایش کن.', 'error'); return; }
       if (existing) {
         const duplicate=data.taxonomyId && state.domains.find(item=>item.id!==existing.id&&(item.taxonomyId===data.taxonomyId||item.id===data.taxonomyId));
         if(duplicate){toast('این حوزه مادر قبلاً ثبت شده است؛ همان رکورد را ویرایش کن.','error');return;}
@@ -2953,19 +3078,14 @@
     $$('[data-view]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.view)));
     $$('[data-go]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.go)));
     $$('[data-hub-nav]').forEach(button => button.addEventListener('click', () => {
-      selectedHubCategory = button.dataset.hubNav;
-      selectedDomain = state.domains.find(item => domainCategoryFor(item) === selectedHubCategory)?.id || '';
-      navigate('domains');
-    }));
-    $$('[data-hub-category]').forEach(button => button.addEventListener('click', () => {
-      selectedHubCategory = button.dataset.hubCategory;
-      selectedDomain = state.domains.find(item => domainCategoryFor(item) === selectedHubCategory)?.id || '';
-      navigate('domains');
+      navigate('domains', { hubCategory: button.dataset.hubNav });
     }));
 
     ['newTask','newTask2','quickBtn'].forEach(id => { const element = $('#'+id); if (element) element.addEventListener('click', () => openModal('task')); });
     $('#newProject').addEventListener('click', () => openModal('project'));
-    $('#newDomain')?.addEventListener('click', () => openModal('domain'));
+    $('#newDomain')?.addEventListener('click', () => openModal('domain', null, null, { hubCategory: selectedHubCategory || undefined }));
+    $('#hubNewProject')?.addEventListener('click', () => openHubScopedForm('project'));
+    $('#hubNewTask')?.addEventListener('click', () => openHubScopedForm('task'));
     $('#domainContext')?.addEventListener('click', event => { const button=event.target.closest('[data-domain-template]'); if(!button)return; const id=button.dataset.domainTemplate; const existing=state.domains.find(item=>item.taxonomyId===id||item.id===id); if(existing){selectedDomain=existing.id;selectedHubCategory='';renderDomains();return;} const template=Data.DOMAIN_REGISTRY.find(item=>item.id===id); if(template)openModal('domain',null,template); });
     $('#saveExamConfig').addEventListener('click', saveExamConfig);
     $('#examCountdownCta')?.addEventListener('click', () => { $('#examDate').focus(); $('#examDate').scrollIntoView({block:'center',behavior:'smooth'}); });
@@ -3092,9 +3212,7 @@
       if (homeDrill) { openHomeDrill(homeDrill.dataset.homeDrill,homeDrill.dataset.value || ''); return; }
       const hubCategoryButton = event.target.closest('[data-hub-category]');
       if (hubCategoryButton) {
-        selectedHubCategory = hubCategoryButton.dataset.hubCategory;
-        selectedDomain = state.domains.find(domain => domainCategoryFor(domain) === selectedHubCategory)?.id || '';
-        navigate('domains');
+        navigate('domains', { hubCategory: hubCategoryButton.dataset.hubCategory });
         return;
       }
       const allDomainsButton = event.target.closest('[data-domain-all], [data-hub-all-domains]');
@@ -3206,7 +3324,7 @@
       const editDomain = event.target.closest('[data-edit-domain]');
       if (editDomain) { openModal('domain',editDomain.dataset.editDomain); return; }
       const addDomain = event.target.closest('[data-add-domain]');
-      if (addDomain) { openModal('domain'); return; }
+      if (addDomain) { openModal('domain', null, null, { hubCategory: selectedHubCategory || undefined }); return; }
       const domainButton = event.target.closest('[data-domain]');
       if (domainButton) { selectedDomain = domainButton.dataset.domain; renderDomains(); return; }
       const dayButton = event.target.closest('[data-day]');
