@@ -38,6 +38,8 @@ Local-first use needs no configuration. Cloud sync needs one deployment secret, 
 
 Without the variable the endpoint answers `503` instead of exposing the workspace. A wrong key answers `401`.
 
+**Rotating or losing the key.** Changing `K18OS_SYNC_KEY` takes effect after the next deployment; the stored workspace is not re-encrypted or deleted, but every device must paste the new key again. If a device lost its key, do not wipe the browser: set a new value, redeploy, then enter it in Settings › Storage and run **تست اتصال**. A deployment without the variable serves nobody, so removing it is a safe way to close cloud sync immediately.
+
 ## Data, privacy and notifications
 - Tasks, projects, events, reviews, notes, exam progress, notification history/preferences, daily check-ins and theme preferences are cached locally and synchronized through a private Vercel Blob store.
 - The static app shell is public so it can load without a Vercel login. The `/api/state` endpoint is protected by a deployment sync key (`K18OS_SYNC_KEY`), entered once per device in Settings › Storage; requests without the key receive `401`, and a deployment without a configured key fails closed with `503`.
