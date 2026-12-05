@@ -51,9 +51,9 @@ jobs:
           /tmp/k18os-browser/node_modules/.bin/playwright install chromium
           /tmp/k18os-browser/node_modules/.bin/playwright install-deps chromium
 
-      - name: Start local production artifact server
+      - name: Serve the built artifact with the production header set
         run: |
-          nohup python3 -m http.server 4173 --directory public >/tmp/k18os-http.log 2>&1 &
+          K18OS_CSP_PORT=4173 nohup node tests/csp-server.cjs >/tmp/k18os-http.log 2>&1 &
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:4173/ >/dev/null; then exit 0; fi
             sleep 1

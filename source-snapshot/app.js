@@ -361,7 +361,9 @@
     const message = String(event.message || 'unknown error');
     // ResizeObserver loop warnings are harmless browser noise emitted while the charts are
     // re-measured; surfacing them as "unexpected error" toast scares people into reloading.
-    if (/ResizeObserver loop/.test(message)) { console.error('K18OS resize observer warning:', message); return; }
+    // The browser already reports this as a console warning; logging it again as an
+    // error would make a harmless re-measure look like a defect in diagnostics.
+    if (/ResizeObserver loop/.test(message)) { console.debug('K18OS resize observer warning:', message); return; }
     console.error('K18OS runtime error:', message);
     toast('خطای غیرمنتظره رخ داد؛ داده‌های ذخیره‌شده حفظ شده‌اند. صفحه را تازه‌سازی کن.', 'error');
   });
@@ -548,14 +550,21 @@
     });
     if (response.status === 409 && attempt < 2) {
       const latest = await readCloudState();
-      if (latest.state && Date.parse(latest.state.updatedAt || 0) > Date.parse(snapshot.updatedAt || 0)) {
+      if (!latest.state) {
         cloudEtag = latest.etag;
-        applyCloudState(latest.state);
-        setCloudStatus('آخرین نسخهٔ ابری دریافت شد', 'تغییر جدید دستگاه دیگر دریافت شد.');
-        return true;
+        return writeCloudState(snapshot, cloudEtag, attempt + 1);
       }
+      // A concurrent write from another device is not a reason to drop this
+      // device's edits: union both snapshots, apply the result, and retry only
+      // while the merge still carries data the server does not have.
+      const merged = Data.mergeWorkspaceStates(snapshot, latest.state);
+      const mergedHasNewData = snapshotFingerprint(merged) !== snapshotFingerprint(latest.state);
+      if (mergedHasNewData) merged.updatedAt = new Date().toISOString();
       cloudEtag = latest.etag;
-      return writeCloudState(snapshot, cloudEtag, attempt + 1);
+      applyCloudState(merged);
+      if (mergedHasNewData) return writeCloudState(cloudSnapshot(), cloudEtag, attempt + 1);
+      setCloudStatus('اطلاعات دو دستگاه ادغام شد', 'تغییر هم‌زمان دستگاه دیگر بدون از دست رفتن کار این دستگاه اعمال شد.');
+      return true;
     }
     if (!response.ok) throw new Error('Cloud write failed: HTTP ' + response.status);
     const result = await response.json();
