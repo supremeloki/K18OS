@@ -123,6 +123,23 @@
     return result.plan;
   }
 
+  // A phase list is a sequence the owner controls, so reordering must be an
+  // explicit operation that renumbers `order` for every phase afterwards.
+  function movePhase(plan, phaseId, direction) {
+    const step = direction === 'up' ? -1 : direction === 'down' ? 1 : 0;
+    if (!step) throw new Error('جهت جابه‌جایی فاز نامعتبر است.');
+    const normalized = normalizePlan(plan);
+    const index = normalized.phases.findIndex(item => item.id === phaseId);
+    if (index < 0) throw new Error('فاز پیدا نشد.');
+    const target = index + step;
+    if (target < 0 || target >= normalized.phases.length) return normalized;
+    const phases = normalized.phases.slice();
+    [phases[index], phases[target]] = [phases[target], phases[index]];
+    const result = validatePlan({ ...normalized, phases: phases.map((item, order) => ({ ...item, order })) });
+    if (!result.valid) throw new Error(result.errors.join('؛ '));
+    return result.plan;
+  }
+
   function removePhase(plan, phaseId) {
     const normalized = normalizePlan(plan);
     return validatePlan({ ...normalized, phases: normalized.phases.filter(item => item.id !== phaseId).map((item, index) => ({ ...item, order: index })) }).plan;
@@ -197,6 +214,7 @@
     validatePlan,
     addPhase,
     setPhaseStatus,
+    movePhase,
     removePhase,
     linkedItems,
     phaseItemCounts,

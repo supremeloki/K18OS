@@ -22,11 +22,21 @@ This is a real web PWA, not an APK or a standalone HTML file. After successful H
 
 The Vercel native build pipeline is the active build-time verification path for Git-triggered deployments. `vercel.json` keeps dependency installation separate from the build and runs `bash vercel-build.sh` as the build command.
 
-The build script runs the canonical source checks (`npm run check`) and automated tests (`npm test`) in `source-snapshot`, validates the API entry point, copies the verified PWA files into `public/`, and checks the resulting deployment artifact. A deployment reaches **READY** only after this build command succeeds. The verified build currently reports **188 tests passed, 0 failed**.
+The build script runs the canonical source checks (`npm run check`) and automated tests (`npm test`) in `source-snapshot`, validates the API entry point, copies the verified PWA files into `public/`, and checks the resulting deployment artifact. A deployment reaches **READY** only after this build command succeeds. The verified build currently reports **189 tests passed, 0 failed**.
 
 GitHub Actions remains a separate workflow; its status is not represented as successful by a green Vercel deployment. A Vercel Preview marked READY proves that this commit passed the Vercel build pipeline, but it is not a Production release and does not by itself prove that GitHub branch-protection checks are configured. Verify the exact commit and preview before any separately approved Production promotion.
 
 This project is on Vercel Hobby and its GitHub repository is public for source review. Under Vercel's current Hobby collaboration rules, Git deployments are accepted only when Vercel can associate the commit author with the owner of the Hobby team. Keep commits authored by the GitHub identity connected to the Vercel account that owns this project. Never promote a deployment to Production until the approved commit and its build verification have been confirmed.
+
+## Cloud sync setup
+Local-first use needs no configuration. Cloud sync needs one deployment secret, set once by the owner:
+
+1. Generate a key of at least 24 characters, for example `openssl rand -base64 36`.
+2. In the Vercel project, open **Settings › Environment Variables**, add `K18OS_SYNC_KEY` with that value for **All Environments**, and save.
+3. Redeploy, because a deployment reads its environment at build/invocation time.
+4. On each device, open **تنظیمات › ذخیره‌سازی**, paste the key and press **ذخیرهٔ کلید**. The key is written only to that browser's `localStorage` and sent as an `X-K18OS-Key` header.
+
+Without the variable the endpoint answers `503` instead of exposing the workspace. A wrong key answers `401`.
 
 ## Data, privacy and notifications
 - Tasks, projects, events, reviews, notes, exam progress, notification history/preferences, daily check-ins and theme preferences are cached locally and synchronized through a private Vercel Blob store.

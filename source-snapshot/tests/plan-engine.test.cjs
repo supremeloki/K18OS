@@ -66,6 +66,20 @@ test('phases are added, reordered and removed without touching other phases', ()
   assert.equal(removed.phases.length, 0);
 });
 
+test('a phase moves up and down and every order field follows', () => {
+  const two = Plans.addPhase(Plans.addPhase(base, { id: 'a', title: 'اول' }), { id: 'b', title: 'دوم' });
+  const moved = Plans.movePhase(two, 'b', 'up');
+  assert.deepEqual(moved.phases.map(phase => phase.id), ['b', 'a']);
+  assert.deepEqual(moved.phases.map(phase => phase.order), [0, 1]);
+  const back = Plans.movePhase(moved, 'b', 'down');
+  assert.deepEqual(back.phases.map(phase => phase.id), ['a', 'b']);
+  // Moving past either edge is a no-op, not an error, so a double tap is safe.
+  assert.deepEqual(Plans.movePhase(back, 'a', 'up').phases.map(phase => phase.id), ['a', 'b']);
+  assert.deepEqual(Plans.movePhase(back, 'b', 'down').phases.map(phase => phase.id), ['a', 'b']);
+  assert.throws(() => Plans.movePhase(back, 'a', 'sideways'), /نامعتبر/);
+  assert.throws(() => Plans.movePhase(back, 'missing', 'up'), /پیدا نشد/);
+});
+
 test('linked work keeps its own identity and only carries the label', () => {
   const linked = Plans.linkedItems(workspace, 'plan-1');
   assert.deepEqual(linked.tasks.map(task => task.id), ['t1', 't2']);

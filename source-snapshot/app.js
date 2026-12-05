@@ -1550,7 +1550,7 @@
     const current = PlanEngine.currentPhase(plan);
     const dateRange = planDateRange([plan.startDate, plan.endDate]);
     const progressValue = progress.value === null ? 0 : progress.value;
-    const phases = plan.phases.map(phase => {
+    const phases = plan.phases.map((phase, phaseIndex) => {
       const count = phaseCounts.get(phase.id) || 0;
       const range = planDateRange([phase.startDate, phase.endDate]);
       return `<li class="plan-phase" data-phase-status="${escapeHTML(phase.status)}">
@@ -1564,6 +1564,8 @@
         <div class="plan-phase-actions">
           ${phase.status === 'active' ? '' : `<button type="button" class="btn ghost small" data-plan-phase-status="active" data-plan="${escapeHTML(plan.id)}" data-phase="${escapeHTML(phase.id)}">فعال</button>`}
           ${phase.status === 'done' ? '' : `<button type="button" class="btn ghost small" data-plan-phase-status="done" data-plan="${escapeHTML(plan.id)}" data-phase="${escapeHTML(phase.id)}">انجام شد</button>`}
+          ${phaseIndex === 0 ? '' : `<button type="button" class="btn ghost small icon-only" data-plan-phase-move="up" data-plan="${escapeHTML(plan.id)}" data-phase="${escapeHTML(phase.id)}" aria-label="جابه‌جایی فاز «${escapeHTML(phase.title)}» به بالا" title="به بالا"><span aria-hidden="true">▲</span></button>`}
+          ${phaseIndex === plan.phases.length - 1 ? '' : `<button type="button" class="btn ghost small icon-only" data-plan-phase-move="down" data-plan="${escapeHTML(plan.id)}" data-phase="${escapeHTML(phase.id)}" aria-label="جابه‌جایی فاز «${escapeHTML(phase.title)}» به پایین" title="به پایین"><span aria-hidden="true">▼</span></button>`}
           <button type="button" class="btn ghost small" data-plan-edit-phase="1" data-plan="${escapeHTML(plan.id)}" data-phase="${escapeHTML(phase.id)}">ویرایش</button>
           <button type="button" class="btn ghost small danger-text" data-plan-delete-phase="1" data-plan="${escapeHTML(plan.id)}" data-phase="${escapeHTML(phase.id)}">حذف</button>
         </div>
@@ -3616,6 +3618,16 @@
       if (planAddPhase) { openModal('planPhase', null, null, { planId: planAddPhase.dataset.plan }); return; }
       const planEditPhase = event.target.closest('[data-plan-edit-phase]');
       if (planEditPhase) { openModal('planPhase', planEditPhase.dataset.phase, null, { planId: planEditPhase.dataset.plan }); return; }
+      const planMovePhase = event.target.closest('[data-plan-phase-move]');
+      if (planMovePhase) {
+        const plan = planById(planMovePhase.dataset.plan);
+        if (!plan) return;
+        try {
+          Object.assign(plan, PlanEngine.movePhase(plan, planMovePhase.dataset.phase, planMovePhase.dataset.planPhaseMove));
+          persist(); render();
+        } catch (error) { toast(error.message || 'جابه‌جایی فاز انجام نشد.', 'error'); }
+        return;
+      }
       const planPhaseStatus = event.target.closest('[data-plan-phase-status]');
       if (planPhaseStatus) {
         const plan = planById(planPhaseStatus.dataset.plan);
