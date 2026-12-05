@@ -52,8 +52,12 @@ Without the variable the endpoint answers `503` instead of exposing the workspac
 
 ## Verify locally
 ```bash
-npm run verify
+npm run verify          # source checks + 189 Node tests + artifact build
+node tests/csp-server.cjs &   # serves public/ with the vercel.json header set
+K18OS_BASE_URL=http://127.0.0.1:4175 node tests/browser-acceptance.cjs
 ```
+
+`tests/csp-server.cjs` serves the built artifact with the same headers `vercel.json` declares, and promotes the report-only policy to an enforcing one, so the browser suite proves that enforcement causes no refused script, console error or failed request. The suite also fails on any unexpected console error or failed request, audits the plans view (WCAG, five themes, stored XSS), and reproduces a 409 write conflict to prove the client merges instead of dropping the local edit.
 
 ## Product and data contracts
 - Phase 1 product contract: docs/phase-1-product-contract.md

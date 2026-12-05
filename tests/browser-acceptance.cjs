@@ -8,6 +8,9 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const BASE_URL = process.env.K18OS_BASE_URL || 'http://127.0.0.1:4173';
 const OUTPUT_DIR = path.join(process.cwd(), 'artifacts', 'browser');
 const PAGE_TIMEOUT_MS = 20_000;
+// axe is served same-origin by tests/csp-server.cjs: a Content-Security-Policy that
+// forbids inline scripts must not be bypassed just to run the accessibility audit.
+const AXE_URL = new URL('/__tests/axe.min.js', BASE_URL).href;
 
 async function waitForReady(page, diagnostics) {
   await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: PAGE_TIMEOUT_MS });
@@ -82,7 +85,7 @@ async function auditAccessibility(page, view) {
   await page.evaluate(target => window.K18OS.navigate(target), view);
   // Let theme/background transitions settle so contrast is measured on final colors.
   await page.waitForTimeout(400);
-  await page.addScriptTag({ path: AXE_PATH });
+  await page.addScriptTag({ url: AXE_URL });
   const violations = await page.evaluate(async () => {
     const report = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } });
     return report.violations.map(violation => ({
@@ -147,13 +150,13 @@ async function auditThemeContrast(page) {
   await page.evaluate(() => window.K18OS.navigate('home'));
   await page.evaluate(() => window.K18OS.navigate('settings'));
   for (const theme of themes) {
-    for (const view of ['home', 'settings']) {
+    for (const view of ['home', 'settings', 'plans']) {
       await page.evaluate(([target, name]) => {
         document.documentElement.dataset.theme = name;
         window.K18OS.navigate(target);
       }, [view, theme]);
       await settle();
-      await page.addScriptTag({ path: AXE_PATH });
+      await page.addScriptTag({ url: AXE_URL });
       const violations = await page.evaluate(async () => {
         const report = await window.axe.run(document, { runOnly: { type: 'rule', values: ['color-contrast'] } });
         return report.violations.map(violation => ({
@@ -201,6 +204,14 @@ async function auditStoredXss(page) {
     if (!state.exam.subjects.length) state.exam.subjects.push({ id: 'xss-subject', name: payload, coefficient: 1 });
     if (!state.notes.length) state.notes.push({ id: 'xss-note', title: payload, body: payload, createdAt: now });
     for (const note of state.notes) { note.title = payload; note.body = payload; }
+    // Plans are rendered by their own view, so their free text is poisoned too.
+    state.plans = state.plans || [];
+    if (!state.plans.length) state.plans.push({ id: 'xss-plan', title: payload, vision: payload, status: 'active', phases: [] });
+    for (const plan of state.plans) {
+      plan.title = payload;
+      plan.vision = payload;
+      for (const phase of plan.phases || []) { phase.title = payload; phase.outcome = payload; }
+    }
     // Only free-text fields are poisoned, so the workspace must still pass validation
     // and survive a reload. Validate first so a bad probe fails with the exact rule.
     const validation = window.K18Data.validateWorkspace(state);
@@ -211,7 +222,7 @@ async function auditStoredXss(page) {
   await waitForReady(page);
   await page.waitForTimeout(500);
 
-  for (const view of ['home', 'execution', 'calendar', 'hub', 'settings', 'domains', 'projects']) {
+  for (const view of ['home', 'execution', 'calendar', 'hub', 'settings', 'domains', 'projects', 'plans']) {
     await page.evaluate(target => window.K18OS.navigate(target), view);
     await page.waitForTimeout(200);
     await assertNoXssInView(page, view);
@@ -797,7 +808,7 @@ async function auditStoredXss(page) {
     await mobile.screenshot({ path: path.join(OUTPUT_DIR, 'mobile-390x844.png'), fullPage: true });
     await mobileContext.close();
 
-    for (const view of ['home', 'execution', 'calendar', 'hub', 'settings', 'domains', 'projects']) {
+    for (const view of ['home', 'execution', 'calendar', 'hub', 'settings', 'domains', 'projects', 'plans']) {
       await auditAccessibility(desktop, view);
     }
 
@@ -805,11 +816,83 @@ async function auditStoredXss(page) {
     await auditThemeContrast(desktop);
     await auditStoredXss(desktop);
 
+    // Two devices write at the same moment: the server rejects the stale write with
+    // 409. The client must merge both snapshots and retry, never drop this device's
+    // edit. The route below serves one realistic conflict and records the retry.
+    await addTask('کار دستگاه اول', { lane: 'next', status: 'todo' });
+    const localTask = await desktop.evaluate(() => window.K18OS.getState().tasks.find(task => task.title === 'کار دستگاه اول'));
+    assert.ok(localTask?.id, 'the local task must exist before the conflict test');
+    const remoteState = await desktop.evaluate(() => JSON.parse(JSON.stringify(window.K18OS.getState())));
+    remoteState.tasks.push({
+      id: 'remote-only-task',
+      title: 'کار دستگاه دوم',
+      description: '',
+      date: '',
+      lane: 'next',
+      status: 'todo',
+      done: false,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    });
+    // The other device never saw this device's newest task, which is exactly why
+    // the union has to be written back instead of the remote snapshot winning.
+    remoteState.tasks = remoteState.tasks.filter(task => task.id !== localTask.id);
+    remoteState.updatedAt = new Date(Date.now() + 60_000).toISOString();
+    let putCount = 0, conflictServed = false, lastWritten = null;
+    await desktop.route('**/api/state', async route => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({ status: 200, contentType: 'application/json', headers: { ETag: 'W/"remote-1"' }, body: JSON.stringify({ state: remoteState, etag: 'W/"remote-1"' }) });
+        return;
+      }
+      putCount += 1;
+      if (putCount === 1) {
+        conflictServed = true;
+        await route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'Workspace changed on another device; reload before writing' }) });
+        return;
+      }
+      lastWritten = JSON.parse(route.request().postData()).state;
+      await route.fulfill({ status: 200, contentType: 'application/json', headers: { ETag: 'W/"merged-2"' }, body: JSON.stringify({ ok: true, etag: 'W/"merged-2"' }) });
+    });
+    await desktop.evaluate(() => localStorage.setItem('k18os.cloud-key.v1', 'e2e-sync-key-0123456789abcdef'));
+    await waitForReady(desktop);
+    await desktop.waitForFunction(() => window.K18OS.getState().tasks.some(task => task.id === 'remote-only-task'), null, { timeout: 15_000 });
+    // The write is chained behind the fetch and the merge, so poll the recorded
+    // response instead of assuming it already happened when the view updates.
+    for (let attempt = 0; attempt < 100 && !lastWritten; attempt += 1) await desktop.waitForTimeout(100);
+    const conflictDiagnostics = await desktop.evaluate(() => ({
+      controller: Boolean(navigator.serviceWorker?.controller),
+      storageStatus: document.querySelector('#storageStatus')?.textContent || '',
+      detail: document.querySelector('#cloudSyncDetail')?.textContent || '',
+      hasKey: Boolean(localStorage.getItem('k18os.cloud-key.v1')),
+      remoteTask: window.K18OS.getState().tasks.some(task => task.id === 'remote-only-task')
+    }));
+    assert.ok(conflictServed, 'the conflict scenario must really receive a 409; ' + JSON.stringify({ putCount, ...conflictDiagnostics }));
+    assert.ok(lastWritten, 'the client must retry the write after merging');
+    const writtenIds = lastWritten.tasks.map(task => task.id);
+    assert.ok(writtenIds.includes(localTask.id), 'the retried write must still contain the local edit');
+    assert.ok(writtenIds.includes('remote-only-task'), 'the retried write must include the other device record');
+    await desktop.unroute('**/api/state');
+    await desktop.evaluate(() => localStorage.removeItem('k18os.cloud-key.v1'));
+
     assert.deepEqual(runtimeErrors, [], 'no uncaught browser runtime errors');
+    // Collected diagnostics only mean something when they are asserted: a console
+    // error or a failed request is exactly how a CSP refusal, a 404 or a broken
+    // fetch would surface, so the claim "no console errors" must be enforced.
+    // The single allowed entry is the browser's own log for the 409 that the
+    // conflict scenario above provokes on purpose.
+    const expectedConflictNoise = message => /status of 409 \(Conflict\)/.test(message);
+    const unexpectedDesktopErrors = desktopDiagnostics.consoleErrors.filter(message => !expectedConflictNoise(message));
+    assert.deepEqual(unexpectedDesktopErrors, [], 'desktop console errors: ' + unexpectedDesktopErrors.join(' | '));
+    // Chrome re-requests the favicon on every navigation and aborts the duplicate;
+    // that is the only tolerated abort, and no hard failure is allowed at all.
+    const toleratedAbort = failure => failure.error === 'net::ERR_ABORTED' && /\/icon\.(svg|webp|png)$/.test(failure.url);
+    assert.deepEqual(desktopDiagnostics.requestFailures.filter(failure => !toleratedAbort(failure)), [], 'desktop failed requests: ' + JSON.stringify(desktopDiagnostics.requestFailures));
+    assert.deepEqual(mobileDiagnostics.consoleErrors, [], 'mobile console errors: ' + mobileDiagnostics.consoleErrors.join(' | '));
+    assert.deepEqual(mobileDiagnostics.requestFailures.filter(failure => !toleratedAbort(failure)), [], 'mobile failed requests: ' + JSON.stringify(mobileDiagnostics.requestFailures));
     console.log(JSON.stringify({
       result: 'PASS',
       viewports: ['1440x960 desktop', '390x844 mobile'],
-      checks: ['app boot/splash exit', 'six-item navigation', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', 'safe-area layout baseline', 'no horizontal overflow', 'zero WCAG 2.1 A/AA violations on every view', 'keyboard-only flow: skip link first, dialog focus moves in and back out', 'no contrast violation in any of the five themes', 'stored-XSS payload stays inert in every view, the edit form and search', 'master plan: create, add phase, reorder phases, link work, search, delete label without losing work', 'no uncaught runtime errors'],
+      checks: ['app boot/splash exit', 'six-item navigation', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', 'safe-area layout baseline', 'no horizontal overflow', 'zero WCAG 2.1 A/AA violations on every view', 'keyboard-only flow: skip link first, dialog focus moves in and back out', 'no contrast violation in any of the five themes', 'stored-XSS payload stays inert in every view, the edit form and search', 'master plan: create, add phase, reorder phases, link work, search, delete label without losing work', 'concurrent 409 write merges both devices instead of dropping the local edit', 'enforcing Content-Security-Policy causes no refusals, console errors or failed requests', 'no uncaught runtime errors'],
       mobileMetrics,
       screenshots: ['artifacts/browser/desktop-1440x960.png', 'artifacts/browser/mobile-390x844.png']
     }, null, 2));
