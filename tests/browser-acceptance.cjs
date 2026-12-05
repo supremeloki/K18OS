@@ -427,6 +427,21 @@ async function auditStoredXss(page) {
     await desktop.locator('[data-plan-phase-status="active"]').first().click();
     await desktop.waitForFunction(id => window.K18OS.getState().plans.find(item => item.id === id)?.phases?.[0]?.status === 'active', plan.id);
 
+    // The phase sequence belongs to the owner: the arrow buttons reorder it, and
+    // every phase keeps a contiguous order field afterwards.
+    await desktop.locator('[data-plan-add-phase]').first().click();
+    await desktop.locator('#formFields [name="title"]').fill('فاز دوم E2E');
+    await desktop.locator('#entityForm button[type="submit"]').click();
+    await desktop.locator('#modal').waitFor({ state: 'hidden' });
+    const appendedOrder = await desktop.evaluate(id => window.K18OS.getState().plans.find(item => item.id === id).phases.map(phase => phase.title), plan.id);
+    assert.deepEqual(appendedOrder.slice(0, 2), ['فاز E2E', 'فاز دوم E2E'], 'a new phase must be appended last');
+    await desktop.locator('.plan-card [data-plan-phase-move="up"]').first().click();
+    await desktop.waitForFunction(id => window.K18OS.getState().plans.find(item => item.id === id).phases[0].title === 'فاز دوم E2E', plan.id);
+    const reordered = await desktop.evaluate(id => window.K18OS.getState().plans.find(item => item.id === id).phases.map(phase => phase.order), plan.id);
+    assert.deepEqual(reordered.slice(0, 2), [0, 1], 'reordering must renumber every phase order');
+    await desktop.locator('.plan-card [data-plan-phase-move="down"]').first().click();
+    await desktop.waitForFunction(id => window.K18OS.getState().plans.find(item => item.id === id).phases[0].title === 'فاز E2E', plan.id);
+
     // Search must find plans and deep-link to the plan editor.
     await desktop.locator('#searchBtn').click();
     await desktop.locator('#searchInput').fill('پلن E2E');
@@ -794,7 +809,7 @@ async function auditStoredXss(page) {
     console.log(JSON.stringify({
       result: 'PASS',
       viewports: ['1440x960 desktop', '390x844 mobile'],
-      checks: ['app boot/splash exit', 'six-item navigation', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', 'safe-area layout baseline', 'no horizontal overflow', 'zero WCAG 2.1 A/AA violations on every view', 'keyboard-only flow: skip link first, dialog focus moves in and back out', 'no contrast violation in any of the five themes', 'stored-XSS payload stays inert in every view, the edit form and search', 'master plan: create, add phase, link work, search, delete label without losing work', 'no uncaught runtime errors'],
+      checks: ['app boot/splash exit', 'six-item navigation', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', 'safe-area layout baseline', 'no horizontal overflow', 'zero WCAG 2.1 A/AA violations on every view', 'keyboard-only flow: skip link first, dialog focus moves in and back out', 'no contrast violation in any of the five themes', 'stored-XSS payload stays inert in every view, the edit form and search', 'master plan: create, add phase, reorder phases, link work, search, delete label without losing work', 'no uncaught runtime errors'],
       mobileMetrics,
       screenshots: ['artifacts/browser/desktop-1440x960.png', 'artifacts/browser/mobile-390x844.png']
     }, null, 2));
