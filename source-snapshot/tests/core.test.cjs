@@ -103,7 +103,7 @@ test('normalised events retain explicit IANA timezone and DST fold policy',()=>{
 test('legacy workspace normalization preserves TimeBlock records and defaults missing collection to empty',()=>{const defaults={schemaVersion:7,tasks:[],projects:[],domains:[],events:[],timeBlocks:[],reviews:[],notes:[],taskHistory:[],teams:[{id:'personal'}]};const block={id:'tb1',title:'Study',startAt:'2026-11-23T09:00:00Z',endAt:'2026-11-23T10:00:00Z',timeZone:'UTC'};assert.deepEqual(Core.normaliseState({timeBlocks:[block]},defaults).timeBlocks,[block]);assert.deepEqual(Core.normaliseState({},defaults).timeBlocks,[]);});
 
 test('workspace normalization preserves DomainEntry history and defaults the additive collection',()=>{
-  const defaults={schemaVersion:8,tasks:[],projects:[],domains:[],domainEntries:[],events:[],timeBlocks:[],reviews:[],notes:[],taskHistory:[],teams:[{id:'personal'}]};
+  const defaults={schemaVersion:9,tasks:[],projects:[],domains:[],domainEntries:[],events:[],timeBlocks:[],reviews:[],notes:[],taskHistory:[],teams:[{id:'personal'}]};
   const entry={id:'de1',domainId:'career',recordedAt:'2026-11-23',valueType:'text',value:'واقعیت ثبت‌شده'};
   assert.deepEqual(Core.normaliseState({domainEntries:[entry]},defaults).domainEntries,[entry]);
   assert.deepEqual(Core.normaliseState({},defaults).domainEntries,[]);

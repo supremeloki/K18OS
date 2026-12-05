@@ -1,7 +1,38 @@
 import { get, put } from '@vercel/blob';
+import { createHash, timingSafeEqual } from 'node:crypto';
 
 const STATE_PATH = 'k18os/workspace-state.json';
 const MAX_BYTES = 2 * 1024 * 1024;
+const SYNC_KEY_HEADER = 'x-k18os-key';
+const MIN_KEY_LENGTH = 24;
+
+// The public deployment is readable by anyone who knows the URL, so the data
+// endpoint carries its own authentication. The key never reaches the client
+// bundle; it lives in the deployment's environment variables and is entered
+// once per device in Settings.
+function hashKey(value) {
+  return createHash('sha256').update(String(value ?? ''), 'utf8').digest();
+}
+
+function keyMatches(supplied, configured) {
+  if (typeof supplied !== 'string' || typeof configured !== 'string') return false;
+  const left = hashKey(supplied);
+  const right = hashKey(configured);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+function configuredSyncKey() {
+  const key = String(process.env.K18OS_SYNC_KEY || '').trim();
+  return key.length >= MIN_KEY_LENGTH ? key : '';
+}
+
+function suppliedSyncKey(request) {
+  const header = request.headers.get(SYNC_KEY_HEADER);
+  if (header && header.trim()) return header.trim();
+  const authorization = request.headers.get('authorization') || '';
+  const match = /^Bearer\s+(.+)$/i.exec(authorization.trim());
+  return match ? match[1].trim() : '';
+}
 
 // A CDN or proxy may downgrade our validator to a weak ETag (W/"..."), and RFC 9110
 // forbids weak validators in If-Match. Always compare with the strong form.
@@ -49,18 +80,35 @@ function validState(state) {
   if (Number(state.schemaVersion || 0) >= 7 && !Array.isArray(state.timeBlocks)) return false;
   if (state.timeBlocks !== undefined && !Array.isArray(state.timeBlocks)) return false;
   if (Number(state.schemaVersion || 0) >= 8 && !Array.isArray(state.domainEntries)) return false;
-  if (state.domainEntries !== undefined && !Array.isArray(state.domainEntries)) return false;
+  if (Number(state.schemaVersion || 0) >= 9 && !Array.isArray(state.plans)) return false;
+  if (state.plans !== undefined && !Array.isArray(state.plans)) return false;
   return typeof state.updatedAt === 'string' && Number.isFinite(Date.parse(state.updatedAt));
 }
 
 async function handler(request) {
+  const configuredKey = configuredSyncKey();
+  if (!configuredKey) {
+    // Fail closed: never serve the workspace just because the environment was
+    // misconfigured. A deploy without the key must be fixed, not opened.
+    return json({ error: 'Sync API is not configured' }, 503);
+  }
+  if (!keyMatches(suppliedSyncKey(request), configuredKey)) {
+    return json({ error: 'A valid sync key is required' }, 401, { 'WWW-Authenticate': 'K18OS-Key' });
+  }
   if (request.method !== 'GET' && request.method !== 'PUT') {
     return json({ error: 'Method not allowed' }, 405, { Allow: 'GET, PUT' });
   }
   if (request.method === 'PUT') {
     const origin = request.headers.get('origin');
-    if (origin && new URL(origin).host !== new URL(request.url).host) {
-      return json({ error: 'Cross-origin writes are not allowed' }, 403);
+    if (origin) {
+      let crossOrigin = true;
+      try {
+        crossOrigin = new URL(origin).host !== new URL(request.url).host;
+      } catch {
+        // An unparseable Origin is never a same-origin browser write.
+        crossOrigin = true;
+      }
+      if (crossOrigin) return json({ error: 'Cross-origin writes are not allowed' }, 403);
     }
   }
 

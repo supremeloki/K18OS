@@ -1,6 +1,6 @@
 # K18OS — Personal Operating System
 
-**Release:** 6.0.0 · Persian RTL · Mobile-first · Installable PWA
+**Release:** 6.1.5 · Persian RTL · Mobile-first · Installable PWA
 
 K18OS is a local-first personal operating system with private cross-device cloud sync for daily execution, study, projects and life tracking.
 
@@ -9,6 +9,7 @@ K18OS is a local-first personal operating system with private cross-device cloud
 - **پروژه‌ها:** فازها، milestoneها، خروجی‌های قابل تحویل، وابستگی‌های بدون چرخه، ریسک/مانع/تصمیم و پیشرفت محاسبه‌شده فقط از خروجی‌های تکمیل‌شده.
 - **اجرا:** inbox, NOW (maximum 3 active items), NEXT (maximum 5 active items), SOMEDAY and completed work; status, recurrence, tags, history, search, filters and sorting.
 - **هاب:** ten core domains, with direct desktop shortcuts and a complete mobile directory.
+- **مسترپلن:** یک فاز از زندگی را زیر یک پلن نام‌گذاری می‌کند؛ کارها، پروژه‌ها، رویدادها و یادداشت‌ها برچسب پلن و فاز می‌گیرند، بدون اینکه هویت مستقلشان از دست برود.
 - **تقویم:** 24-hour Jalali weekly planner, detailed seven-day agenda, recurring weekly events and task deadlines.
 - **تنظیمات:** theme selection, JSON backup/restore, PWA installation guidance and seven independent notification categories.
 - **پروژه‌ها و منابع:** links to repositories, demos, articles, papers, authors, publication year and abstracts.
@@ -21,21 +22,21 @@ This is a real web PWA, not an APK or a standalone HTML file. After successful H
 
 The Vercel native build pipeline is the active build-time verification path for Git-triggered deployments. `vercel.json` keeps dependency installation separate from the build and runs `bash vercel-build.sh` as the build command.
 
-The build script runs the canonical source checks (`npm run check`) and automated tests (`npm test`) in `source-snapshot`, validates the API entry point, copies the verified PWA files into `public/`, and checks the resulting deployment artifact. A deployment reaches **READY** only after this build command succeeds. The verified build currently reports **159 tests passed, 0 failed**.
+The build script runs the canonical source checks (`npm run check`) and automated tests (`npm test`) in `source-snapshot`, validates the API entry point, copies the verified PWA files into `public/`, and checks the resulting deployment artifact. A deployment reaches **READY** only after this build command succeeds. The verified build currently reports **188 tests passed, 0 failed**.
 
 GitHub Actions remains a separate workflow; its status is not represented as successful by a green Vercel deployment. A Vercel Preview marked READY proves that this commit passed the Vercel build pipeline, but it is not a Production release and does not by itself prove that GitHub branch-protection checks are configured. Verify the exact commit and preview before any separately approved Production promotion.
 
-This project is on Vercel Hobby and uses a private GitHub repository. Under Vercel's current Hobby collaboration rules, Git deployments are accepted only when Vercel can associate the commit author with the owner of the Hobby team. Keep commits authored by the GitHub identity connected to the Vercel account that owns this project. Never promote a deployment to Production until the approved commit and its build verification have been confirmed.
+This project is on Vercel Hobby and its GitHub repository is public for source review. Under Vercel's current Hobby collaboration rules, Git deployments are accepted only when Vercel can associate the commit author with the owner of the Hobby team. Keep commits authored by the GitHub identity connected to the Vercel account that owns this project. Never promote a deployment to Production until the approved commit and its build verification have been confirmed.
 
 ## Data, privacy and notifications
 - Tasks, projects, events, reviews, notes, exam progress, notification history/preferences, daily check-ins and theme preferences are cached locally and synchronized through a private Vercel Blob store.
-- The production app is protected by Vercel SSO. Only an authenticated account with access to the private Vercel team can reach the app/API; anonymous API requests are redirected to the Vercel login wall.
+- The static app shell is public so it can load without a Vercel login. The `/api/state` endpoint is protected by a deployment sync key (`K18OS_SYNC_KEY`), entered once per device in Settings › Storage; requests without the key receive `401`, and a deployment without a configured key fails closed with `503`.
 - Writes use ETag preconditions to detect concurrent changes. Local-first writes continue while offline and are retried on reconnect/focus. JSON backup/restore remains available as an independent backup path.
-- The server-side private Blob API enforces a 2 MiB payload cap and validates the workspace schema. Do not treat SSO as a substitute for a dedicated multi-user identity model; this deployment is intentionally single-owner.
+- The server-side private Blob API enforces a 2 MiB payload cap and validates the workspace schema. Do not treat the sync key as a multi-user identity model; this deployment is intentionally single-owner.
 - The seven-category notification engine evaluates actual local task, calendar, study and review data while the app is open. Daily Check-in defaults to 20:30 and is configurable.
 - Browser notifications require explicit permission. True background push while the app is fully closed is **not implemented**; it requires a push service and backend.
 - Notification history, preferences and daily check-ins are stored locally in this browser.
-- A deployed static site may be publicly reachable even when its source repository is private. Do not enter highly sensitive information unless site access control has been configured.
+- The deployed site is publicly reachable and deliberately kept out of search indexes with `X-Robots-Tag: noindex, nofollow, noarchive`; only the sync endpoint is key-protected. Treat the UI as private-by-obscurity, not as a hardened secret store, and keep highly sensitive material out of it.
 
 ## Verify locally
 ```bash

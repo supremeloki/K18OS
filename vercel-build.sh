@@ -23,6 +23,7 @@ cp source-snapshot/index.html \
    source-snapshot/core.js \
    source-snapshot/execution-engine.js \
    source-snapshot/project-engine.js \
+   source-snapshot/plan-engine.js \
    source-snapshot/data-layer.js \
    source-snapshot/life-domain-engine.js \
    source-snapshot/charts.js \
@@ -62,7 +63,7 @@ test -s package.json
 node --check api/state.js
 grep -q '"type": "module"' package.json
 grep -q 'export default { fetch: handler };' api/state.js
-grep -q 'K18OS V6.0.0' public/index.html
+grep -q 'K18OS V6.1.5' public/index.html
 grep -q 'id="appSplash"' public/index.html
 grep -q 'id="thinkingOrb"' public/index.html
 grep -q 'orb-loader.js' public/index.html
@@ -71,6 +72,7 @@ test "$(grep -o 'src="kernel.js"' public/index.html | wc -l | tr -d ' ')" = 1
 test ! -e public/app.js
 test ! -e public/execution-engine.js
 test ! -e public/project-engine.js
+test ! -e public/plan-engine.js
 test ! -e public/data-layer.js
 test ! -e public/time-engine.js
 test ! -e public/life-domain-engine.js
