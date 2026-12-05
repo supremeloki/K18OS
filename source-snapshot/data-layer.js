@@ -1,17 +1,18 @@
 (function (root, factory) {
   const core = root.K18Core || (typeof module === 'object' && module.exports ? require('./core.js') : null);
   const projectEngine = root.K18ProjectEngine || (typeof module === 'object' && module.exports ? require('./project-engine.js') : null);
-  const api = factory(core, projectEngine);
+  const planEngine = root.K18Plans || (typeof module === 'object' && module.exports ? require('./plan-engine.js') : null);
+  const api = factory(core, projectEngine, planEngine);
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.K18Data = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (Core, ProjectEngine) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (Core, ProjectEngine, PlanEngine) {
   'use strict';
   if (!Core || typeof Core.normaliseState !== 'function') throw new Error('K18OS Core must load before Data Layer');
 
-  const CURRENT_SCHEMA_VERSION = 8;
+  const CURRENT_SCHEMA_VERSION = 9;
   const SETTINGS_SCHEMA_VERSION = 1;
   const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
-  const COLLECTIONS = ['tasks','projects','domains','domainEntries','events','timeBlocks','reviews','notes','teams','taskHistory'];
+  const COLLECTIONS = ['tasks','projects','domains','domainEntries','events','timeBlocks','reviews','notes','teams','taskHistory','plans'];
   const REQUIRED = ['tasks','projects','domains','taskHistory'];
   const TASK_LANES = ['inbox','now','next','someday','done'];
   const PROJECT_STATUSES = ['active','paused','idea','done'];
@@ -157,7 +158,7 @@
     const strict=version>=CURRENT_SCHEMA_VERSION;
     for(const key of COLLECTIONS) if(value[key]!==undefined&&!Array.isArray(value[key])) errors.push(key+' must be an array');
     for(const key of REQUIRED) if(!Array.isArray(value[key])) errors.push(key+' is required and must be an array');
-    if(strict) for(const key of COLLECTIONS) if(!Array.isArray(value[key])) errors.push(key+' is required for schema v8');
+    if(strict) for(const key of COLLECTIONS) if(!Array.isArray(value[key])) errors.push(key+' is required for schema v9');
     for(const key of COLLECTIONS) if(Array.isArray(value[key])){
       const seen=new Set();
       value[key].forEach((item,index)=>{
@@ -166,7 +167,7 @@
         if(id&&seen.has(id)) errors.push(key+' contains duplicate id: '+id);
         if(id) seen.add(id);
         if(!strict)return;
-        if(['tasks','projects','domains','domainEntries','events','timeBlocks','teams','taskHistory'].includes(key)&&!id) errors.push(key+'['+index+'] requires a stable id');
+        if(['tasks','projects','domains','domainEntries','events','timeBlocks','teams','taskHistory','plans'].includes(key)&&!id) errors.push(key+'['+index+'] requires a stable id');
         if(key==='tasks'){
           if(!String(item.title||'').trim()) errors.push('tasks['+index+'] requires a title');
           if(!TASK_LANES.includes(item.lane)) errors.push('tasks['+index+'] has an invalid lane');
@@ -261,6 +262,22 @@
           for(const field of fields) if(item[field]!==undefined&&(typeof item[field]!=='string'||item[field].length>2000)) errors.push('reviews['+index+'].'+field+' must be at most 2000 characters');
           if(!fields.some(field=>String(item[field]||'').trim())) errors.push('reviews['+index+'] requires real evidence or a decision');
         }
+        if(key==='plans'){
+          if(!String(item.title||'').trim()) errors.push('plans['+index+'] requires a title');
+          if(!['active','paused','done','archived'].includes(item.status)) errors.push('plans['+index+'] has an invalid status');
+          if(item.startDate&&!validDate(item.startDate)) errors.push('plans['+index+'].startDate must be a valid ISO date');
+          if(item.endDate&&!validDate(item.endDate)) errors.push('plans['+index+'].endDate must be a valid ISO date');
+          if(item.startDate&&item.endDate&&item.endDate<item.startDate) errors.push('plans['+index+'] ends before it starts');
+          if(item.phases!==undefined&&!Array.isArray(item.phases)) errors.push('plans['+index+'].phases must be an array');
+          if(Array.isArray(item.phases)) item.phases.forEach((phase,pIndex)=>{
+            if(!isRecord(phase)||!String(phase.id||'').trim()||!String(phase.title||'').trim()) errors.push('plans['+index+'].phases['+pIndex+'] requires id and title');
+            if(isRecord(phase)&&!['planned','active','blocked','done'].includes(phase.status)) errors.push('plan phase status must be planned/active/blocked/done');
+            if(isRecord(phase)&&!Number.isInteger(phase.order)) errors.push('plan phase order must be an integer');
+            if(isRecord(phase)&&phase.startDate&&!validDate(phase.startDate)) errors.push('plan phase startDate must be a valid ISO date');
+            if(isRecord(phase)&&phase.endDate&&!validDate(phase.endDate)) errors.push('plan phase endDate must be a valid ISO date');
+            if(isRecord(phase)&&phase.startDate&&phase.endDate&&phase.endDate<phase.startDate) errors.push('plan phase ends before it starts');
+          });
+        }
         if(key==='teams'&&!String(item.name||'').trim()) errors.push('teams['+index+'] requires a name');
       });
     }
@@ -280,6 +297,18 @@
       const taskIds=new Set(value.tasks.map(task=>task.id));
       value.timeBlocks.forEach((block,index)=>{if(block.taskId&&!taskIds.has(block.taskId))errors.push('timeBlocks['+index+'].taskId references a missing task');if(block.projectId&&!projects.has(block.projectId))errors.push('timeBlocks['+index+'].projectId references a missing project');});
       value.tasks.forEach((task,index)=>{if(task.phaseId){const project=projects.get(task.projectId);if(!project||!Array.isArray(project.phases)||!project.phases.some(phase=>phase.id===task.phaseId))errors.push('tasks['+index+'].phaseId must reference a phase in its linked project');}});
+      // A plan label is only meaningful when the plan still exists. Records
+      // without a label are valid; dangling labels are not.
+      const plans=new Map((Array.isArray(value.plans)?value.plans:[]).map(plan=>[plan.id,plan]));
+      for(const collection of ['tasks','projects','domains','events','notes','timeBlocks']){
+        const records=Array.isArray(value[collection])?value[collection]:[];
+        records.forEach((record,index)=>{
+          if(!record.planId) return;
+          const plan=plans.get(record.planId);
+          if(!plan) { errors.push(collection+'['+index+'].planId references a missing plan'); return; }
+          if(record.planPhaseId && !(Array.isArray(plan.phases)?plan.phases:[]).some(phase=>phase.id===record.planPhaseId)) errors.push(collection+'['+index+'].planPhaseId references a missing plan phase');
+        });
+      }
     }
     if(value.__k18osLocalData!==undefined){
       if(!isRecord(value.__k18osLocalData)) errors.push('__k18osLocalData must be an object');
@@ -297,9 +326,15 @@
     const version=Number(raw.schemaVersion||0);
     if(!Number.isInteger(version)||version<0) throw new TypeError('Unsupported workspace schema version');
     if(version>CURRENT_SCHEMA_VERSION) throw new Error('Backup was created by a newer K18OS schema');
-    const schemaV7Collections=COLLECTIONS.filter(key=>key!=='domainEntries');
+    // Each schema gate lists exactly the collections that schema introduced.
+    // Deriving them from COLLECTIONS would make every later addition retroactively
+    // mandatory for old snapshots and break their migration.
+    const schemaV7Collections=['tasks','projects','domains','events','timeBlocks','reviews','notes','teams','taskHistory'];
+    const schemaV8Collections=schemaV7Collections.concat('domainEntries');
+    const schemaV9Collections=schemaV8Collections.concat('plans');
     if(version>=7) for(const key of schemaV7Collections) if(!Array.isArray(raw[key])) throw new Error('Schema-v7 workspace requires '+key+' to be an array');
-    if(version>=8) for(const key of COLLECTIONS) if(!Array.isArray(raw[key])) throw new Error('Schema-v8 workspace requires '+key+' to be an array');
+    if(version>=8) for(const key of schemaV8Collections) if(!Array.isArray(raw[key])) throw new Error('Schema-v8 workspace requires '+key+' to be an array');
+    if(version>=9) for(const key of schemaV9Collections) if(!Array.isArray(raw[key])) throw new Error('Schema-v9 workspace requires '+key+' to be an array');
     const normalized=Core.normaliseState(raw,defaults);
     normalized.schemaVersion=CURRENT_SCHEMA_VERSION;
     normalized.projects=normalized.projects.map(project=>{
@@ -310,6 +345,11 @@
     });
     normalized.timeBlocks=(Array.isArray(raw.timeBlocks)?raw.timeBlocks:[]).map(item=>isRecord(item)?{...item,id:String(item.id||''),title:String(item.title||''),taskId:String(item.taskId||''),projectId:String(item.projectId||''),actualMinutesRecorded:item.actualMinutesRecorded===true,actualMinutes:item.actualMinutesRecorded===true?item.actualMinutes:null,notes:String(item.notes||'')}:item);
     normalized.domainEntries=(Array.isArray(raw.domainEntries)?raw.domainEntries:[]).map(item=>isRecord(item)?{...item,id:String(item.id||''),domainId:String(item.domainId||''),recordedAt:String(item.recordedAt||''),valueType:String(item.valueType||''),sourceType:String(item.sourceType||''),value:String(item.value??''),unit:String(item.unit||''),note:String(item.note||''),evidenceUri:String(item.evidenceUri||''),createdAt:String(item.createdAt||'')}:item);
+    const planList=Array.isArray(raw.plans)?raw.plans:[];
+    normalized.plans=planList.map((item,index)=>PlanEngine?PlanEngine.normalizePlan(item,index):item);
+    // Removed plans must not resurrect from a stale device snapshot, so every
+    // plan keeps a stable string identity before it reaches the validator.
+    normalized.plans=normalized.plans.map(plan=>({...plan,id:String(plan?.id||''),title:String(plan?.title||''),createdAt:String(plan?.createdAt||''),updatedAt:String(plan?.updatedAt||'')}));
     normalized.tasks=normalized.tasks.map(task=>({
       ...Core.normaliseTask(task),
       status:task.done||task.lane==='done'?'done':TASK_STATUSES.includes(task.status)?task.status:'todo'
@@ -465,7 +505,7 @@
   function applyDeletionTombstones(workspace, tombstones = []) {
     const latest = new Map();
     const add = (collection, recordId, deletedAt) => {
-      if (!['tasks','projects','events','timeBlocks','notes','domains'].includes(collection) || !recordId) return;
+      if (!['tasks','projects','events','timeBlocks','notes','domains','plans'].includes(collection) || !recordId) return;
       if (typeof deletedAt !== 'string' || !deletedAt.trim()) return;
       const timestamp = Date.parse(deletedAt);
       if (!Number.isFinite(timestamp)) return;
@@ -477,7 +517,7 @@
       if (item.action === 'deleted') add('tasks', item.taskId, item.at);
     }
     const result = { ...workspace };
-    for (const collection of ['tasks','projects','events','timeBlocks','notes','domains']) {
+    for (const collection of ['tasks','projects','events','timeBlocks','notes','domains','plans']) {
       if (!Array.isArray(workspace?.[collection])) continue;
       result[collection] = workspace[collection].filter(record => {
         const deletedAt = latest.get(collection + ':' + String(record.id)) || 0;
@@ -494,7 +534,7 @@
     const preferred = localIsNewer ? local : remote;
     const secondary = localIsNewer ? remote : local;
     const merged = { ...secondary, ...preferred };
-    for (const key of ['tasks','projects','domains','domainEntries','events','timeBlocks','reviews','notes','teams','taskHistory']) {
+    for (const key of ['tasks','projects','domains','domainEntries','events','timeBlocks','reviews','notes','teams','taskHistory','plans']) {
       merged[key] = mergeRecords(preferred[key] || [], secondary[key] || []);
     }
     // Task deletion is represented by an immutable taskHistory tombstone; honor it

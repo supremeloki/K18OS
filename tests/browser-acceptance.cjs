@@ -250,10 +250,10 @@ async function auditStoredXss(page) {
     desktop.on('console', message => { if (message.type() === 'error') desktopDiagnostics.consoleErrors.push(message.text()); });
     desktop.on('requestfailed', request => desktopDiagnostics.requestFailures.push({ url: request.url(), error: request.failure()?.errorText }));
     await waitForReady(desktop, desktopDiagnostics);
-    assert.equal(await desktop.title(), 'K18OS V6.0.0 — سیستم‌عامل شخصی');
+    assert.equal(await desktop.title(), 'K18OS V6.1.5 — سیستم‌عامل شخصی');
     assert.ok(await desktop.locator('#sideNav').isVisible(), 'desktop sidebar navigation must be visible');
     assert.ok(!(await desktop.locator('#mobileNav').isVisible()), 'mobile navigation must be hidden on desktop');
-    assert.equal(await desktop.locator('#sideNav [data-view]').count(), 5, 'desktop navigation has five destinations');
+    assert.equal(await desktop.locator('#sideNav [data-view]').count(), 6, 'desktop navigation has six destinations');
     await desktop.locator('#sideNav [data-view="execution"]').click();
     await assertNavigationSynced(desktop, 'execution');
     await desktop.locator('#sideNav [data-view="hub"]').click();
@@ -359,6 +359,8 @@ async function auditStoredXss(page) {
       if (options.repeat) await chooseOption(desktop, 'repeat', options.repeat);
       if (options.tags) await form.locator('[name="tags"]').fill(options.tags);
       if (options.description) await form.locator('[name="description"]').fill(options.description);
+      if (options.plan) await chooseOption(desktop, 'planId', options.plan);
+      if (options.planPhase) await chooseOption(desktop, 'planPhaseId', options.planPhase);
       await desktop.locator('#entityForm button[type="submit"]').click();
       return desktop.locator('#modal').waitFor({ state: 'hidden' }).catch(() => null);
     };
@@ -387,6 +389,64 @@ async function auditStoredXss(page) {
     await pickNative(desktop, '#taskSort', 'priority_desc');
     await desktop.locator('#taskSearch').fill('');
     const taskId = task.id;
+
+    // Master plan: a life phase is filed under one label, and the work keeps its
+    // own identity. Create the plan and its first phase through the real UI.
+    await desktop.evaluate(() => window.K18OS.navigate('plans'));
+    await desktop.locator('#newPlan').click();
+    await desktop.locator('#formFields [name="title"]').fill('پلن E2E');
+    await desktop.locator('#formFields [name="vision"]').fill('فاز زندگی که در تست مرورگر ثبت شد');
+    await desktop.locator('#formFields [name="startDate"]').fill(today);
+    await desktop.locator('#entityForm button[type="submit"]').click();
+    await desktop.locator('#modal').waitFor({ state: 'hidden' });
+    const plan = await desktop.evaluate(() => window.K18OS.getState().plans.find(item => item.title === 'پلن E2E'));
+    assert.ok(plan?.id, 'plan must persist after create');
+    assert.equal(await desktop.locator('.plan-card h2').filter({ hasText: 'پلن E2E' }).count(), 1, 'the plan board must render the new plan');
+
+    await desktop.locator('[data-plan-add-phase]').click();
+    await desktop.locator('#formFields [name="title"]').fill('فاز E2E');
+    await desktop.locator('#formFields [name="outcome"]').fill('خروجی قابل سنجش فاز');
+    await desktop.locator('#entityForm button[type="submit"]').click();
+    await desktop.locator('#modal').waitFor({ state: 'hidden' });
+    const phaseId = await desktop.evaluate(id => window.K18OS.getState().plans.find(item => item.id === id)?.phases?.[0]?.id, plan.id);
+    assert.ok(phaseId, 'a plan phase must persist after create');
+    assert.ok((await desktop.locator('.plan-card').innerText()).includes('فاز E2E'), 'the plan card must list its phase');
+
+    // A task filed under the plan and its phase keeps its own record but gains the label.
+    await addTask('کار پلن E2E', { area: domainId, projectId, plan: plan.id, planPhase: phaseId, lane: 'someday', status: 'todo' });
+    const planTask = await desktop.evaluate(() => window.K18OS.getState().tasks.find(item => item.title === 'کار پلن E2E'));
+    assert.equal(planTask.planId, plan.id);
+    assert.equal(planTask.planPhaseId, phaseId);
+
+    await desktop.evaluate(() => window.K18OS.navigate('plans'));
+    const planCardText = await desktop.locator('.plan-card').filter({ hasText: 'پلن E2E' }).innerText();
+    assert.ok(planCardText.includes('کار'), 'the plan card must summarise its linked work');
+    assert.ok(planCardText.includes('۰٪'), 'a plan with no completed tasks must report zero progress');
+
+    // Phase status is an explicit action from the card.
+    await desktop.locator('[data-plan-phase-status="active"]').first().click();
+    await desktop.waitForFunction(id => window.K18OS.getState().plans.find(item => item.id === id)?.phases?.[0]?.status === 'active', plan.id);
+
+    // Search must find plans and deep-link to the plan editor.
+    await desktop.locator('#searchBtn').click();
+    await desktop.locator('#searchInput').fill('پلن E2E');
+    await desktop.locator('#searchResults .search-result[data-search-type="plan"]').first().click();
+    await desktop.locator('#modal').waitFor({ state: 'visible' });
+    assert.equal(await desktop.locator('#modalTitle').innerText(), 'ویرایش مسترپلن');
+    await desktop.locator('#cancelModal').click();
+
+    // A plan is only a label: deleting it drops the label but never the work.
+    await desktop.evaluate(() => window.K18OS.navigate('plans'));
+    await desktop.locator('.plan-card').filter({ hasText: 'پلن E2E' }).locator('[data-plan-delete]').click();
+    await desktop.locator('#confirmAccept').click();
+    await desktop.waitForFunction(id => !window.K18OS.getState().plans.some(item => item.id === id), plan.id);
+    const survived = await desktop.evaluate(() => window.K18OS.getState().tasks.find(item => item.title === 'کار پلن E2E'));
+    assert.ok(survived, 'deleting a plan must never delete the work filed under it');
+    assert.equal(survived.planId, '', 'deleting a plan must clear its stale label');
+    assert.equal(survived.planPhaseId, '');
+
+    // Reload persistence is checked after the plan workflow below.
+    await desktop.evaluate(() => window.K18OS.navigate('execution'));
 
     // Edit the task and verify a durable change-history event.
     await desktop.locator('#view-execution [data-edit-task="' + taskId + '"]').click();
@@ -661,12 +721,12 @@ async function auditStoredXss(page) {
     await waitForReady(mobile, mobileDiagnostics);
     assert.ok(!(await mobile.locator('#sideNav').isVisible()), 'desktop sidebar must be hidden on mobile');
     assert.ok(await mobile.locator('#mobileNav').isVisible(), 'bottom navigation must be visible on mobile');
-    assert.equal(await mobile.locator('#mobileNav [data-view]').count(), 5, 'mobile navigation has five destinations');
+    assert.equal(await mobile.locator('#mobileNav [data-view]').count(), 6, 'mobile navigation has six destinations');
     const touchTargets = await mobile.locator('#mobileNav button').evaluateAll(nodes => nodes.map(node => {
       const rect = node.getBoundingClientRect();
       return { width: Math.round(rect.width), height: Math.round(rect.height) };
     }));
-    assert.equal(touchTargets.length, 5);
+    assert.equal(touchTargets.length, 6);
     for (const [index, rect] of touchTargets.entries()) {
       assert.ok(rect.height >= 48, 'mobile navigation item ' + index + ' is shorter than 48px: ' + JSON.stringify(rect));
       assert.ok(rect.width >= 48, 'mobile navigation item ' + index + ' is narrower than 48px: ' + JSON.stringify(rect));
@@ -734,7 +794,7 @@ async function auditStoredXss(page) {
     console.log(JSON.stringify({
       result: 'PASS',
       viewports: ['1440x960 desktop', '390x844 mobile'],
-      checks: ['app boot/splash exit', 'five-item navigation', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', 'safe-area layout baseline', 'no horizontal overflow', 'zero WCAG 2.1 A/AA violations on every view', 'keyboard-only flow: skip link first, dialog focus moves in and back out', 'no contrast violation in any of the five themes', 'stored-XSS payload stays inert in every view, the edit form and search', 'no uncaught runtime errors'],
+      checks: ['app boot/splash exit', 'six-item navigation', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', 'safe-area layout baseline', 'no horizontal overflow', 'zero WCAG 2.1 A/AA violations on every view', 'keyboard-only flow: skip link first, dialog focus moves in and back out', 'no contrast violation in any of the five themes', 'stored-XSS payload stays inert in every view, the edit form and search', 'master plan: create, add phase, link work, search, delete label without losing work', 'no uncaught runtime errors'],
       mobileMetrics,
       screenshots: ['artifacts/browser/desktop-1440x960.png', 'artifacts/browser/mobile-390x844.png']
     }, null, 2));

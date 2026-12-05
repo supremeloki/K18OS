@@ -210,6 +210,9 @@
     merged.domainEntries = Array.isArray(source.domainEntries) ? source.domainEntries : (Array.isArray(defaults.domainEntries) ? defaults.domainEntries : []);
     merged.notes = Array.isArray(source.notes) ? source.notes : [];
     merged.taskHistory = Array.isArray(source.taskHistory) ? source.taskHistory : [];
+    // Master plans are additive: a workspace written by an older schema simply
+    // has no plans and must not fail to load because of the missing collection.
+    merged.plans = Array.isArray(source.plans) ? source.plans : (Array.isArray(defaults.plans) ? defaults.plans : []);
     return merged;
   }
 

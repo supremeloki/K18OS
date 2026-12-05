@@ -5,7 +5,9 @@
   const Data = window.K18Data;
   const Time = window.K18Time;
   const Execution = window.K18Execution;
+  const PlanEngine = window.K18Plans;
   if (!Execution) throw new Error('K18OS Execution Engine must load before the app');
+  if (!PlanEngine) throw new Error('K18OS Plan Engine must load before the app');
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const fa = value => new Intl.NumberFormat('fa-IR').format(Number(value) || 0);
@@ -13,6 +15,8 @@
   const localISO = Core.localISO;
   const STORAGE_KEY = 'k18os.v4';
   const RECOVERY_KEY = 'k18os.recovery.raw.v1';
+  const CLOUD_KEY_STORAGE = 'k18os.cloud-key.v1';
+  const CLOUD_KEY_MIN_LENGTH = 24;
   let storageRecoveryBlocked = false;
   let storageRecoveryAvailable = false;
   const localStore = Data.createLocalStore({
@@ -62,7 +66,7 @@
   const defaultState = {
     schemaVersion: Data.CURRENT_SCHEMA_VERSION,
     tasks: [], projects: projectSeed.map(x => ({...x})), domains: domainsSeed.map(x => ({...x})),
-    events: [], timeBlocks: [], reviews: [], domainEntries: [], notes: [], taskHistory: [], exam: {target:'',track:'',date:'',rank:'',notes:'',subjects:[],studyLogs:[]}, teams: DEFAULT_TEAMS.map(x => ({...x})),
+    events: [], timeBlocks: [], reviews: [], domainEntries: [], notes: [], taskHistory: [], plans: [], exam: {target:'',track:'',date:'',rank:'',notes:'',subjects:[],studyLogs:[]}, teams: DEFAULT_TEAMS.map(x => ({...x})),
     createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
   };
 
@@ -165,6 +169,7 @@
   let calendarViewMode = 'week';
   let formType = null;
   let editId = null;
+  let planPhasePlanId = '';
   let eventDraftTime = '';
   let modalReturnFocus = null;
   let modalFocusTimer = 0;
@@ -372,11 +377,93 @@
     if (info) info.textContent = detail;
   }
 
+  // The workspace endpoint is authenticated with a per-deployment sync key.
+  // It is stored only in this browser and sent as a header, never in the URL.
+  function cloudSyncKey() {
+    try { return (localStorage.getItem(CLOUD_KEY_STORAGE) || '').trim(); } catch { return ''; }
+  }
+
+  function storeCloudSyncKey(value) {
+    const key = String(value || '').trim();
+    try {
+      if (key) localStorage.setItem(CLOUD_KEY_STORAGE, key);
+      else localStorage.removeItem(CLOUD_KEY_STORAGE);
+      return true;
+    } catch { return false; }
+  }
+
+  function cloudAuthError(error) {
+    return /HTTP 401|HTTP 503/.test(String(error?.message || ''));
+  }
+
+  function cloudOfflineForAuth() {
+    cloudReady = false;
+    cloudEtag = null;
+    setCloudStatus('کلید همگام‌سازی لازم است', 'برای همگام‌سازی با فضای ابری، کلید را در تنظیمات › ذخیره‌سازی وارد کن. داده‌ها روی همین دستگاه محفوظ‌اند.');
+  }
+
+  function setCloudKeyStatus(message, tone = '') {
+    const element = $('#cloudKeyStatus');
+    if (!element) return;
+    element.textContent = message;
+    element.dataset.tone = tone;
+  }
+
+  function refreshCloudKeyField() {
+    const input = $('#cloudSyncKey');
+    if (!input) return;
+    const saved = cloudSyncKey();
+    if (!input.value && saved) input.value = saved;
+    setCloudKeyStatus(saved
+      ? 'کلید روی همین دستگاه ذخیره شده است؛ در خروجی پشتیبان نوشته نمی‌شود.'
+      : 'هنوز کلیدی روی این دستگاه ذخیره نشده است؛ بدون کلید، همگام‌سازی ابری کار نمی‌کند.', saved ? 'ok' : 'warn');
+  }
+
+  $('#saveCloudKey')?.addEventListener('click', () => {
+    const input = $('#cloudSyncKey');
+    const key = String(input?.value || '').trim();
+    if (!key) { setCloudKeyStatus('کلید خالی است.', 'error'); input?.focus(); return; }
+    if (key.length < CLOUD_KEY_MIN_LENGTH) { setCloudKeyStatus('کلید باید حداقل ' + CLOUD_KEY_MIN_LENGTH + ' نویسه باشد.', 'error'); input?.focus(); return; }
+    if (!storeCloudSyncKey(key)) { setCloudKeyStatus('ذخیرهٔ کلید در این مرورگر ممکن نشد.', 'error'); return; }
+    cloudReady = false;
+    cloudEtag = null;
+    setCloudKeyStatus('کلید ذخیره شد؛ در حال همگام‌سازی…', 'ok');
+    syncCloudState();
+  });
+
+  $('#testCloudKey')?.addEventListener('click', async () => {
+    const input = $('#cloudSyncKey');
+    const key = String(input?.value || '').trim() || cloudSyncKey();
+    if (!key) { setCloudKeyStatus('اول کلید را وارد کن.', 'error'); return; }
+    setCloudKeyStatus('در حال تست اتصال…');
+    try {
+      const response = await fetch('/api/state', { method: 'GET', cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-K18OS-Key': key }, signal: AbortSignal.timeout(10000) });
+      if (response.status === 401) { setCloudKeyStatus('کلید درست نیست یا با این استقرار هم‌خوان نیست.', 'error'); return; }
+      if (response.status === 503) { setCloudKeyStatus('سرور کلید همگام‌سازی را تنظیم نکرده است.', 'error'); return; }
+      if (!response.ok) { setCloudKeyStatus('اتصال برقرار نشد (HTTP ' + response.status + ').', 'error'); return; }
+      setCloudKeyStatus('اتصال و کلید تأیید شد.', 'ok');
+    } catch (error) {
+      setCloudKeyStatus('تست اتصال ناموفق بود؛ شبکه را بررسی کن.', 'error');
+    }
+  });
+
+  $('#clearCloudKey')?.addEventListener('click', () => {
+    storeCloudSyncKey('');
+    cloudReady = false;
+    cloudEtag = null;
+    const input = $('#cloudSyncKey');
+    if (input) input.value = '';
+    setCloudKeyStatus('کلید از این دستگاه حذف شد.', 'warn');
+    setCloudStatus('کلید همگام‌سازی لازم است', 'کلید از دستگاه حذف شد؛ دادهٔ محلی دست‌نخورده است.');
+  });
+
+  document.addEventListener('DOMContentLoaded', refreshCloudKeyField, { once: true });
+
   function hasUserData(value) {
     const exam = value?.exam || {};
     const teamsDifferFromDefaults = Array.isArray(value?.teams) && JSON.stringify(value.teams) !== JSON.stringify(DEFAULT_TEAMS);
     return Object.keys(value?.__k18osLocalData || {}).length > 0 ||
-      ['tasks','projects','domains','domainEntries','events','timeBlocks','reviews','notes','taskHistory'].some(key => Array.isArray(value?.[key]) && value[key].length > 0) ||
+      ['tasks','projects','domains','domainEntries','events','timeBlocks','reviews','notes','taskHistory','plans'].some(key => Array.isArray(value?.[key]) && value[key].length > 0) ||
       teamsDifferFromDefaults ||
       Boolean(exam.target || exam.track || exam.date || exam.rank || exam.notes || exam.subjects?.length || exam.studyLogs?.length);
   }
@@ -425,7 +512,9 @@
   }
 
   async function readCloudState() {
-    const response = await fetch('/api/state', { method: 'GET', cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+    const key = cloudSyncKey();
+    if (!key) { const auth = new Error('Cloud read failed: HTTP 401'); throw auth; }
+    const response = await fetch('/api/state', { method: 'GET', cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-K18OS-Key': key }, signal: AbortSignal.timeout(10000) });
     if (response.status === 404) return { state: null, etag: null };
     if (!response.ok) throw new Error('Cloud read failed: HTTP ' + response.status);
     const payload = await response.json();
@@ -447,7 +536,9 @@
   }
 
   async function writeCloudState(snapshot, etag, attempt = 0) {
-    const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
+    const key = cloudSyncKey();
+    if (!key) throw new Error('Cloud write failed: HTTP 401');
+    const headers = { 'Content-Type': 'application/json', Accept: 'application/json', 'X-K18OS-Key': key };
     const validator = strongEtag(etag);
     if (validator) headers['If-Match'] = validator;
     else headers['If-None-Match'] = '*';
@@ -507,6 +598,7 @@
       }
     } catch (error) {
       console.warn('K18OS: cloud sync unavailable; local data remains safe.', error);
+      if (cloudAuthError(error)) { cloudOfflineForAuth(); return; }
       setCloudStatus('ذخیرهٔ محلی فعال', 'اتصال ابری برقرار نشد؛ اطلاعات روی همین دستگاه محفوظ است و با اتصال دوباره تلاش می‌شود.');
     } finally {
       cloudSyncBusy = false;
@@ -524,7 +616,8 @@
         setCloudStatus('همگام‌سازی فعال', 'آخرین تغییرات با فضای ابری خصوصی همگام شد.');
       } catch (error) {
         console.warn('K18OS: cloud write queued for retry.', error);
-        setCloudStatus('ذخیرهٔ محلی فعال', 'ارسال ابری ناموفق بود؛ با اتصال بعدی دوباره تلاش می‌شود.');
+        if (cloudAuthError(error)) cloudOfflineForAuth();
+        else setCloudStatus('ذخیرهٔ محلی فعال', 'ارسال ابری ناموفق بود؛ با اتصال بعدی دوباره تلاش می‌شود.');
       }
     }, 650);
   }
@@ -550,7 +643,7 @@
   }
 
   function navigate(view, options = {}) {
-    const valid = ['home','execution','hub','projects','domains','calendar','exam','review','settings'];
+    const valid = ['home','execution','hub','projects','plans','domains','calendar','exam','review','settings'];
     if (!valid.includes(view)) return;
     // Hub scoping lasts only while the user is on that hub's page. Any other
     // destination — including the all-domains page — resets it, so a stale hub
@@ -570,7 +663,7 @@
       if (active) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     });
-    const names = {home:'نمای کلی',execution:'میز اجرا',hub:'هاب اصلی',projects:'پروژه‌ها و سیستم‌ها',domains:'حوزه‌های زندگی',calendar:'تقویم و زمان',exam:'کنکور کارشناسی ارشد',review:'مرور و یادداشت‌ها',settings:'تنظیمات و داده‌ها'};
+    const names = {home:'نمای کلی',execution:'میز اجرا',hub:'هاب اصلی',projects:'پروژه‌ها و سیستم‌ها',plans:'مسترپلن',domains:'حوزه‌های زندگی',calendar:'تقویم و زمان',exam:'کنکور کارشناسی ارشد',review:'مرور و یادداشت‌ها',settings:'تنظیمات و داده‌ها'};
     // A hub category filter changes what the domains view shows, so the breadcrumb
     // has to name it; otherwise the user cannot tell why only a few domains appear.
     const hubCategory = view === 'domains' ? activeHubCategory() : null;
@@ -1410,6 +1503,104 @@
     $('#projectBoard').innerHTML = projects.length ? projects.map(projectCard).join('') : empty('پروژه‌ای در این وضعیت نیست');
   }
 
+  const PLAN_STATUS_LABELS = { active:'فعال', paused:'متوقف', done:'تمام‌شده', archived:'بایگانی' };
+  const PLAN_PHASE_STATUS_LABELS = { planned:'برنامه‌ریزی‌شده', active:'در جریان', blocked:'مسدود', done:'انجام‌شده' };
+
+  function planById(id) {
+    return (Array.isArray(state.plans) ? state.plans : []).find(plan => plan.id === id) || null;
+  }
+
+  function planStatusChip(status) {
+    const key = PLAN_STATUS_LABELS[status] ? status : 'active';
+    return `<span class="plan-chip plan-chip--${escapeHTML(key)}">${escapeHTML(PLAN_STATUS_LABELS[key])}</span>`;
+  }
+
+  function renderPlans() {
+    const plans = (Array.isArray(state.plans) ? state.plans : []).map((plan, index) => PlanEngine.normalizePlan(plan, index));
+    const summary = $('#planSummary');
+    if (summary) {
+      const active = PlanEngine.activePlan(plans);
+      const linkedTaskCount = plans.reduce((total, plan) => total + PlanEngine.linkedItems(state, plan.id).tasks.filter(task => !task.done).length, 0);
+      const phaseCount = plans.reduce((total, plan) => total + plan.phases.length, 0);
+      summary.innerHTML = [
+        `<div class="plan-summary-cell"><small>پلن‌های ثبت‌شده</small><b>${fa(plans.length)}</b></div>`,
+        `<div class="plan-summary-cell"><small>پلن فعال</small><b>${active ? escapeHTML(active.title) : '—'}</b></div>`,
+        `<div class="plan-summary-cell"><small>فازها</small><b>${fa(phaseCount)}</b></div>`,
+        `<div class="plan-summary-cell"><small>کارهای باز زیر پلن‌ها</small><b>${fa(linkedTaskCount)}</b></div>`
+      ].join('');
+    }
+    const board = $('#planBoard');
+    if (!board) return;
+    board.innerHTML = plans.length ? plans.map(planCard).join('') : empty('هنوز مسترپلنی نساخته‌ای', 'یک فاز از زندگی را نام‌گذاری کن و کارها و پروژه‌هایش را زیر همان پلن بیاور.');
+  }
+
+  function planDateRange(values) {
+    const dates = (Array.isArray(values) ? values : []).filter(Boolean);
+    const display = dates.map(value => {
+      const parsed = Core.fromISO(value);
+      return parsed ? jalaliDate(parsed) : value;
+    });
+    return { iso: dates.join(' → '), display: display.join(' → ') };
+  }
+
+  function planCard(plan) {
+    const progress = PlanEngine.planProgress(state, plan);
+    const linked = PlanEngine.linkedItems(state, plan.id);
+    const phaseCounts = PlanEngine.phaseItemCounts(state, plan);
+    const current = PlanEngine.currentPhase(plan);
+    const dateRange = planDateRange([plan.startDate, plan.endDate]);
+    const progressValue = progress.value === null ? 0 : progress.value;
+    const phases = plan.phases.map(phase => {
+      const count = phaseCounts.get(phase.id) || 0;
+      const range = planDateRange([phase.startDate, phase.endDate]);
+      return `<li class="plan-phase" data-phase-status="${escapeHTML(phase.status)}">
+        <div class="plan-phase-head">
+          <span class="plan-phase-dot" aria-hidden="true"></span>
+          <b>${escapeHTML(phase.title)}</b>
+          <span class="plan-phase-status">${escapeHTML(PLAN_PHASE_STATUS_LABELS[phase.status] || phase.status)}</span>
+        </div>
+        ${phase.outcome ? `<p class="plan-phase-outcome">${escapeHTML(phase.outcome)}</p>` : ''}
+        <div class="plan-phase-meta">${range.display ? `<span>${escapeHTML(range.display)}</span>` : ''}<span>${fa(count)} مورد</span></div>
+        <div class="plan-phase-actions">
+          ${phase.status === 'active' ? '' : `<button type="button" class="btn ghost small" data-plan-phase-status="active" data-plan="${escapeHTML(plan.id)}" data-phase="${escapeHTML(phase.id)}">فعال</button>`}
+          ${phase.status === 'done' ? '' : `<button type="button" class="btn ghost small" data-plan-phase-status="done" data-plan="${escapeHTML(plan.id)}" data-phase="${escapeHTML(phase.id)}">انجام شد</button>`}
+          <button type="button" class="btn ghost small" data-plan-edit-phase="1" data-plan="${escapeHTML(plan.id)}" data-phase="${escapeHTML(phase.id)}">ویرایش</button>
+          <button type="button" class="btn ghost small danger-text" data-plan-delete-phase="1" data-plan="${escapeHTML(plan.id)}" data-phase="${escapeHTML(phase.id)}">حذف</button>
+        </div>
+      </li>`;
+    }).join('');
+
+    return `<article class="plan-card" data-plan-card="${escapeHTML(plan.id)}">
+      <header class="plan-card-head">
+        <div>
+          <div class="plan-card-kicker">${planStatusChip(plan.status)}${current ? `<span class="plan-current">فاز جاری: ${escapeHTML(current.title)}</span>` : ''}</div>
+          <h2>${escapeHTML(plan.title)}</h2>
+          ${plan.vision ? `<p>${escapeHTML(plan.vision)}</p>` : ''}
+          ${dateRange.length ? `<small class="plan-dates">${escapeHTML(dateRange.join(' → '))}</small>` : ''}
+        </div>
+        <div class="plan-progress" role="img" aria-label="پیشرفت پلن ${progressValue} درصد">
+          <span class="plan-progress-value">${progress.value === null ? '—' : fa(progress.value) + '٪'}</span>
+          <span class="plan-progress-bar"><i style="width:${progressValue}%"></i></span>
+          <small>${escapeHTML(progress.label)}</small>
+        </div>
+      </header>
+      <div class="plan-linked">
+        <span><b>${fa(linked.tasks.length)}</b> کار</span>
+        <span><b>${fa(linked.projects.length)}</b> پروژه</span>
+        <span><b>${fa(linked.events.length)}</b> رویداد</span>
+        <span><b>${fa(linked.notes.length)}</b> یادداشت</span>
+      </div>
+      ${plan.phases.length ? `<ul class="plan-phases">${phases}</ul>` : '<p class="plan-empty-phases">هنوز فازی تعریف نشده؛ پلن را به فازهای کوچک‌تر بشکن.</p>'}
+      <footer class="plan-card-actions">
+        <button type="button" class="btn primary small" data-plan-new-task="1" data-plan="${escapeHTML(plan.id)}">+ کار زیر این پلن</button>
+        <button type="button" class="btn ghost small" data-plan-new-project="1" data-plan="${escapeHTML(plan.id)}">+ پروژه زیر این پلن</button>
+        <button type="button" class="btn ghost small" data-plan-add-phase="1" data-plan="${escapeHTML(plan.id)}">+ فاز</button>
+        <button type="button" class="btn ghost small" data-plan-edit="1" data-plan="${escapeHTML(plan.id)}">ویرایش</button>
+        <button type="button" class="btn ghost small danger-text" data-plan-delete="1" data-plan="${escapeHTML(plan.id)}">حذف</button>
+      </footer>
+    </article>`;
+  }
+
   function openHubScopedForm(type) {
     const hub = activeHubCategory();
     if (!hub) return;
@@ -1757,6 +1948,7 @@
     if (activeView === 'execution') renderTasks();
     if (activeView === 'hub') renderHub();
     if (activeView === 'projects') renderProjects();
+    if (activeView === 'plans') renderPlans();
     if (activeView === 'domains') renderDomains();
     if (activeView === 'calendar') {
       renderWeekCalendar(); renderMonthCalendar(); setCalendarMode(calendarViewMode);
@@ -2212,6 +2404,19 @@
         : 'اول پروژه را انتخاب کن تا فازهایش بیاید.');
   }
 
+  function refreshPlanPhaseOptions() {
+    if (!selectField('planId')) return;
+    const planId = selectValueOf('planId');
+    const plan = planById(planId);
+    const phases = plan?.phases || [];
+    const current = selectValueOf('planPhaseId');
+    setSelectOptions('planPhaseId',
+      [['', 'بدون فاز'], ...phases.map(phase => [phase.id, phase.title])],
+      phases.some(phase => phase.id === current) ? current : '');
+    setFieldDisabled('planPhaseId', !phases.length);
+    setFieldHint('planPhaseId', phases.length ? 'فازهای همین پلن.' : plan ? 'این پلن هنوز فازی ندارد؛ از صفحهٔ مسترپلن اضافه کن.' : 'اول پلن را انتخاب کن تا فازهایش بیاید.');
+  }
+
   function refreshRepeatFields() {
     if (!selectField('repeat')) return;
     const recurring = selectValueOf('repeat') !== 'none';
@@ -2239,6 +2444,8 @@
         refreshPhaseOptions();
       } else if (changed === 'projectId' && formType === 'task') {
         refreshPhaseOptions();
+      } else if (changed === 'planId') {
+        refreshPlanPhaseOptions();
       } else if (changed === 'repeat') {
         refreshRepeatFields();
       } else if (changed === 'status' && formType === 'task') {
@@ -2255,6 +2462,7 @@
       refreshPhaseOptions();
       refreshLaneField();
     }
+    if (['task','project','event','note'].includes(formType)) refreshPlanPhaseOptions();
     refreshRepeatFields();
   }
 
@@ -2348,7 +2556,7 @@
       return '';
     };
     modalReturnFocus = document.activeElement;
-    const list = type === 'task' ? state.tasks : type === 'project' ? state.projects : type === 'event' ? state.events : type === 'timeBlock' ? state.timeBlocks : type === 'domain' ? state.domains : type === 'subject' ? (state.exam?.subjects || []) : state.notes;
+    const list = type === 'task' ? state.tasks : type === 'project' ? state.projects : type === 'event' ? state.events : type === 'timeBlock' ? state.timeBlocks : type === 'domain' ? state.domains : type === 'subject' ? (state.exam?.subjects || []) : type === 'plan' ? (state.plans || []) : type === 'planPhase' ? (planById(context?.planId)?.phases || []) : state.notes;
     const object = template || (id ? list.find(item => item.id === id) : {});
     if (id && !object) { toast('آیتم انتخابی پیدا نشد.', 'error'); return; }
     const isTask = type === 'task';
@@ -2357,7 +2565,10 @@
     const isTimeBlock = type === 'timeBlock';
     const isNote = type === 'note';
     const isDomain = type === 'domain';
-    const headings = {task:id?'ویرایش کار':'کار تازه',project:id?'ویرایش پروژه':'پروژهٔ تازه',event:id?'ویرایش رویداد':'رویداد تازه',timeBlock:id?'ویرایش Time Block':'Time Block تازه',note:id?'ویرایش منبع':'منبع تازه',domain:id?'ویرایش حوزه':'حوزهٔ تازه',subject:id?'ویرایش درس':'درس تازه'};
+    const isPlan = type === 'plan';
+    const isPlanPhase = type === 'planPhase';
+    if (isPlanPhase) planPhasePlanId = context?.planId || '';
+    const headings = {task:id?'ویرایش کار':'کار تازه',project:id?'ویرایش پروژه':'پروژهٔ تازه',event:id?'ویرایش رویداد':'رویداد تازه',timeBlock:id?'ویرایش Time Block':'Time Block تازه',note:id?'ویرایش منبع':'منبع تازه',domain:id?'ویرایش حوزه':'حوزهٔ تازه',subject:id?'ویرایش درس':'درس تازه',plan:id?'ویرایش مسترپلن':'مسترپلن تازه',planPhase:id?'ویرایش فاز':'فاز تازه'};
     const helpTexts = {
       task: 'فقط عنوان لازم است؛ بقیه را هر وقت خواستی کامل کن.',
       project: 'نام و حوزه را مشخص کن؛ بقیه در طول کار جا می‌افتد.',
@@ -2365,13 +2576,20 @@
       timeBlock: 'بازهٔ زمانی واقعی را ثبت کن تا گزارش‌ها دقیق شوند.',
       note: 'منبع یا یادداشتت را با دسته‌بندی روشن ذخیره کن.',
       domain: 'حوزهای که می‌خواهی در آن رشد کنی را تعریف کن.',
-      subject: 'نام درس و ضریبش را مطابق دفترچهٔ آزمون ثبت کن.'
+      subject: 'نام درس و ضریبش را مطابق دفترچهٔ آزمون ثبت کن.',
+      plan: 'یک فاز از زندگی را نام‌گذاری کن؛ بعد کارها و پروژه‌ها را زیر همین پلن بیاور.',
+      planPhase: 'فاز، بخش قابل‌اجرای پلن است؛ خروجی روشن و بازهٔ زمانی مشخص داشته باشد.'
     };
     $('#modalTitle').textContent = headings[type] || 'آیتم تازه';
     $('#modalHelp').textContent = hub
       ? `این مورد به هاب «${hub.title}» اضافه می‌شود؛ فهرست‌های همین صفحه هم فقط چیزهای همین هاب را نشان می‌دهند.`
       : (helpTexts[type] || 'فیلدهای موردنیاز را کامل کن و ذخیره را بزن.');
     let html = '';
+    const planOptions = [['','بدون پلن'], ...(Array.isArray(state.plans) ? state.plans : []).map(plan => [plan.id, plan.title])];
+    const initialPlanId = object.planId || context?.planId || '';
+    const planField = value => field('مسترپلن','planId',value,'select',planOptions,false,false,'این رکورد زیر کدام پلن زندگی دیده شود؟');
+    const planPhaseOptions = planId => [['','بدون فاز'], ...((planById(planId)?.phases) || []).map(phase => [phase.id, phase.title])];
+    const planPhaseField = (planId, value) => field('فاز پلن','planPhaseId',value,'select',planPhaseOptions(planId),false,false,'فازهای همان پلن انتخاب‌شده.');
 
     if (isTask) {
       html += formSection('ماهیت کار',
@@ -2381,6 +2599,8 @@
         field('حوزهٔ زندگی','area',object.area || pickArea(),'select',areaOptions,false,false,hub ? (hubScopedDomains.length ? `فقط حوزه‌های هاب «${hub.title}».` : `این هاب هنوز حوزه‌ای ندارد؛ اول از صفحهٔ هاب یک حوزه بساز.`) : 'کار را به یکی از حوزه‌های زندگی وصل کن.') +
         field('پروژهٔ مرتبط','projectId',object.projectId || '','select',[['','بدون پروژه'],...state.projects.map(project => [project.id,project.name])],false,false,'با انتخاب حوزه، فهرست پروژه‌ها فیلتر می‌شود.') +
         field('فاز','phaseId',object.phaseId || '','select',[['','بدون فاز'],...(state.projects.find(project => project.id === object.projectId)?.phases || []).map(phase => [phase.id,phase.title])],false,false,'اول پروژه را انتخاب کن تا فازهایش بیاید.') +
+        planField(initialPlanId) +
+        planPhaseField(initialPlanId, object.planPhaseId || '') +
         field('اولویت','priority',object.priority || 'متوسط','select',[['بالا','بالا'],['متوسط','متوسط'],['پایین','پایین']],false,false,'اولویت اجرا در صفحهٔ امروز.') +
         field('برچسب‌ها','tags',Array.isArray(object.tags)?object.tags.join('، '):object.tags || '','text',null,true,false,'با ویرگول جدا کن: تیم، مشتری، پیگیری'));
       html += formSection('زمان و تکرار',
@@ -2399,6 +2619,8 @@
         field('نوع','kind',object.kind || 'محصول','text') +
         field('وضعیت','status',object.status || 'idea','select',[['active','فعال'],['paused','متوقف'],['idea','ایده'],['done','تمام‌شده']]) +
         field('حوزه','area',object.area || pickArea(),'select',areaOptions,false,false,hub ? (hubScopedDomains.length ? `فقط حوزه‌های هاب «${hub.title}».` : `این هاب هنوز حوزه‌ای ندارد؛ اول یک حوزه بساز.`) : 'مشخص کن این پروژه به کدام حوزهٔ زندگی وصل است.') +
+        planField(initialPlanId) +
+        planPhaseField(initialPlanId, object.planPhaseId || '') +
         field('توضیح','desc',object.desc,'textarea',null,true));
       html += formSection('اجرا و اولویت',
         field('اولویت','priority',object.priority || 'normal','select',[['critical','بحرانی'],['high','بالا'],['normal','معمولی'],['low','پایین']]) +
@@ -2423,6 +2645,7 @@
         field('ساعت شروع','time',object.time || eventDraftTime || '09:00','time',null,false,true) +
         field('مدت (دقیقه)','duration',String(object.duration || 60),'number',null,false,true) +
         field('مکان / لینک جلسه','location',object.location,'text',null,true) +
+        planField(initialPlanId) +
         field('توضیح','description',object.description,'textarea',null,true));
       html += formSection('تکرار',
         field('تکرار','repeat',object.repeat || 'none','select',[['none','بدون تکرار'],['weekly','هر هفته']],false,false,'رویداد تکرارشونده در تقویم هفتگی تکرار می‌شود.') +
@@ -2483,9 +2706,26 @@
         field('لینک / DOI','url',object.url,'url',null,true));
       html += formSection('دسته‌بندی',
         field('حوزهٔ زندگی','area',object.area || pickArea(),'select',areaOptions,false,false,hub ? `فقط حوزه‌های هاب «${hub.title}».` : '') +
+        planField(initialPlanId) +
         field('برچسب‌ها','tags',object.tags,'text',null,true,false,'با ویرگول جدا کن.'));
       html += formSection('متن',
         field('خلاصه / یادداشت','content',object.content,'textarea',null,true,true));
+    } else if (isPlan) {
+      html += formSection('ماهیت پلن',
+        field('عنوان مسترپلن','title',object.title,'text',null,true,true,'مثلاً «سال ساختن» یا «فاز مهاجرت».') +
+        field('چشم‌انداز','vision',object.vision,'textarea',null,true,false,'این فاز از زندگی چه چیزی را باید ثابت کند؟') +
+        field('وضعیت','status',object.status || 'active','select',[['active','فعال'],['paused','متوقف'],['done','تمام‌شده'],['archived','بایگانی']]));
+      html += formSection('بازهٔ زمانی',
+        field('شروع (میلادی)','startDate',object.startDate || '','date') +
+        field('پایان (میلادی)','endDate',object.endDate || '','date'));
+    } else if (isPlanPhase) {
+      html += formSection('فاز پلن',
+        field('عنوان فاز','title',object.title,'text',null,true,true,'مثلاً «تثبیت درآمد» یا «آماده‌سازی پرونده».') +
+        field('خروجی این فاز','outcome',object.outcome,'textarea',null,true,false,'در پایان این فاز چه چیزی قابل‌مشاهده است؟') +
+        field('وضعیت','status',object.status || 'planned','select',[['planned','برنامه‌ریزی‌شده'],['active','در جریان'],['blocked','مسدود'],['done','انجام‌شده']]));
+      html += formSection('بازهٔ زمانی',
+        field('شروع (میلادی)','startDate',object.startDate || '','date') +
+        field('پایان (میلادی)','endDate',object.endDate || '','date'));
     }
 
     if (id && isEvent) html += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-event="${escapeHTML(id)}">حذف رویداد</button></div>`;
@@ -2497,6 +2737,8 @@
     if (id && isProject) html += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-project="${escapeHTML(id)}">حذف پروژه</button></div>`;
     if (id && isNote) html += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-note="${escapeHTML(id)}">حذف منبع</button></div>`;
     if (id && isDomain) html += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-domain="${escapeHTML(id)}">حذف حوزه</button></div>`;
+    if (id && isPlan) html += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-plan="${escapeHTML(id)}">حذف مسترپلن</button></div>`;
+    if (id && isPlanPhase) html += `<div class="form-danger-zone"><button type="button" class="btn danger" data-plan-delete-phase="1" data-plan="${escapeHTML(planPhasePlanId)}" data-phase="${escapeHTML(id)}">حذف فاز</button></div>`;
 
     const formFields = $('#formFields');
     formFields.innerHTML = html;
@@ -2577,6 +2819,20 @@
       return;
     }
     if (!safeLinkFields(data, form)) return;
+    // Master plan labels are validated once for every record type that carries
+    // one; a stale or mismatched phase must never be saved silently.
+    data.planId = String(data.planId || '').trim();
+    data.planPhaseId = String(data.planPhaseId || '').trim();
+    if (data.planId || data.planPhaseId) {
+      const plan = data.planId ? planById(data.planId) : null;
+      if (!plan) { toast('پلن انتخاب‌شده دیگر وجود ندارد.', 'error'); return; }
+      if (data.planPhaseId && !(plan.phases || []).some(phase => phase.id === data.planPhaseId)) {
+        toast('فاز انتخاب‌شده به این پلن تعلق ندارد.', 'error'); return;
+      }
+      if (!data.planPhaseId) data.planPhaseId = '';
+    } else {
+      data.planPhaseId = '';
+    }
     if (formType === 'event') {
       if (!form.querySelector('input[name="teamId"]:checked')) { toast('تیم رویداد را انتخاب کن.', 'error'); return; }
       if (!Core.fromISO(data.date)) { toast('تاریخ رویداد معتبر نیست.', 'error'); return; }
@@ -2733,6 +2989,41 @@
       const existing = editId ? state.notes.find(item => item.id === editId) : null;
       if (existing) Object.assign(existing, data, {updatedAt:now, updatedLabel:jalaliDate(new Date())});
       else state.notes.unshift({id:makeId('note'), ...data, createdAt:now, createdLabel:jalaliDate(new Date()), updatedLabel:jalaliDate(new Date())});
+    } else if (formType === 'plan') {
+      const existing = editId ? planById(editId) : null;
+      if (editId && !existing) { toast('این پلن دیگر وجود ندارد.', 'error'); return; }
+      const candidate = {
+        ...(existing || {}), ...data,
+        id: existing?.id || makeId('plan'),
+        phases: existing?.phases || [],
+        createdAt: existing?.createdAt || now,
+        updatedAt: now
+      };
+      // Validate the raw form values, then trust the normalised plan it returns:
+      // normalisation intentionally drops unparseable dates, so validating the
+      // normalised copy would silently erase a typo instead of reporting it.
+      const validation = PlanEngine.validatePlan(candidate);
+      if (!validation.valid) { toast(validation.errors.join('؛ '), 'error'); return; }
+      if (existing) Object.assign(existing, validation.plan);
+      else state.plans.unshift(validation.plan);
+    } else if (formType === 'planPhase') {
+      const plan = planById(planPhasePlanId);
+      if (!plan) { toast('پلن این فاز پیدا نشد.', 'error'); return; }
+      plan.phases = Array.isArray(plan.phases) ? plan.phases : [];
+      const existing = editId ? plan.phases.find(phase => phase.id === editId) : null;
+      if (editId && !existing) { toast('این فاز دیگر وجود ندارد.', 'error'); return; }
+      const phaseId = existing?.id || makeId('phase');
+      const phaseRaw = {
+        ...(existing || {}), ...data,
+        id: phaseId,
+        order: existing?.order ?? plan.phases.length
+      };
+      const nextPhases = existing
+        ? plan.phases.map(phase => phase.id === existing.id ? phaseRaw : phase)
+        : plan.phases.concat(phaseRaw);
+      const validation = PlanEngine.validatePlan({ ...plan, phases: nextPhases, updatedAt: now });
+      if (!validation.valid) { toast(validation.errors.join('؛ '), 'error'); return; }
+      Object.assign(plan, validation.plan);
     }
     persist();
     closeModal();
@@ -2741,7 +3032,7 @@
   }
 
   function recordDeletionTombstone(collection, record) {
-    const allowed = new Set(['tasks','projects','events','timeBlocks','notes','domains']);
+    const allowed = new Set(['tasks','projects','events','timeBlocks','notes','domains','plans']);
     if (!allowed.has(collection) || !record?.id) return false;
     try {
       const raw = localStorage.getItem('k18os.deleted-records.v1');
@@ -2762,8 +3053,8 @@
   }
 
   async function deleteItem(type, id) {
-    const labels = {task:'کار',project:'پروژه',event:'رویداد',timeBlock:'Time Block',note:'یادداشت',domain:'حوزه'};
-    const key = {task:'tasks',project:'projects',event:'events',timeBlock:'timeBlocks',note:'notes',domain:'domains'}[type];
+    const labels = {task:'کار',project:'پروژه',event:'رویداد',timeBlock:'Time Block',note:'یادداشت',domain:'حوزه',plan:'مسترپلن'};
+    const key = {task:'tasks',project:'projects',event:'events',timeBlock:'timeBlocks',note:'notes',domain:'domains',plan:'plans'}[type];
     const target = state[key]?.find(item => item.id === id);
     if (!target) return;
     if(type==='domain'){
@@ -2789,10 +3080,23 @@
       state.timeBlocks.forEach(block=>{if(block.projectId===id)block.projectId='';});
       for (const task of state.tasks.filter(item => item.projectId === id)) {
         const before = task.projectId;
+        const beforePhase = task.phaseId;
         task.projectId = '';
         task.phaseId = '';
         task.updatedAt = new Date().toISOString();
         recordTaskHistory('updated',task,{projectId:{from:before,to:''},phaseId:{from:beforePhase,to:''}});
+      }
+    }
+    if (type === 'plan') {
+      // A plan is only a label: deleting it must never delete the work filed
+      // under it, so every record keeps its identity and loses the stale label.
+      for (const collection of ['tasks','projects','events','notes','timeBlocks','domains']) {
+        for (const record of state[collection] || []) {
+          if (record.planId !== id) continue;
+          record.planId = '';
+          record.planPhaseId = '';
+          record.updatedAt = new Date().toISOString();
+        }
       }
     }
     if (type === 'domain') {
@@ -2945,6 +3249,7 @@
     state.notes.forEach(item => { if (`${item.title} ${item.content || ''} ${item.tags || ''}`.toLocaleLowerCase('fa').includes(term)) results.push({type:'note',id:item.id,title:item.title,meta:'یادداشت'}); });
     (state.exam?.subjects||[]).forEach(item => { if (item.name.toLocaleLowerCase('fa').includes(term)) results.push({type:'exam',id:item.id,title:item.name,meta:'درس کنکور ارشد'}); });
     state.domains.forEach(item => { if (`${item.name} ${item.desc || ''} ${item.notes || ''}`.toLocaleLowerCase('fa').includes(term)) results.push({type:'domain',id:item.id,title:item.name,meta:'حوزه زندگی'}); });
+    (Array.isArray(state.plans) ? state.plans : []).forEach(item => { if (`${item.title} ${item.vision || ''}`.toLocaleLowerCase('fa').includes(term)) results.push({type:'plan',id:item.id,title:item.title,meta:'مسترپلن'}); });
     $('#searchResults').innerHTML = results.length ? results.slice(0,30).map(item => `<button type="button" class="search-result" data-search-type="${item.type}" data-search-id="${escapeHTML(item.id)}"><span><b>${escapeHTML(item.title)}</b><small>${escapeHTML(item.meta)}</small></span><i aria-hidden="true">›</i></button>`).join('') : empty('نتیجه‌ای پیدا نشد');
   }
 
@@ -2956,6 +3261,7 @@
     if (type === 'project') openModal('project',id);
     if (type === 'event') { navigate('calendar'); openModal('event',id); }
     if (type === 'note') { navigate('review'); openModal('note',id); }
+    if (type === 'plan') { navigate('plans'); openModal('plan',id); }
   }
 
   function exportRecoveryData() {
@@ -3083,6 +3389,7 @@
 
     ['newTask','newTask2','quickBtn'].forEach(id => { const element = $('#'+id); if (element) element.addEventListener('click', () => openModal('task')); });
     $('#newProject').addEventListener('click', () => openModal('project'));
+    $('#newPlan')?.addEventListener('click', () => openModal('plan'));
     $('#newDomain')?.addEventListener('click', () => openModal('domain', null, null, { hubCategory: selectedHubCategory || undefined }));
     $('#hubNewProject')?.addEventListener('click', () => openHubScopedForm('project'));
     $('#hubNewTask')?.addEventListener('click', () => openHubScopedForm('task'));
@@ -3207,7 +3514,7 @@
     $('#searchInput').addEventListener('input', event => runSearch(event.target.value));
     $('#searchOverlay').addEventListener('click', event => { if (event.target.id === 'searchOverlay') closeSearch(); });
 
-    document.body.addEventListener('click', event => {
+    document.body.addEventListener('click', async event => {
       const homeDrill = event.target.closest('[data-home-drill]');
       if (homeDrill) { openHomeDrill(homeDrill.dataset.homeDrill,homeDrill.dataset.value || ''); return; }
       const hubCategoryButton = event.target.closest('[data-hub-category]');
@@ -3299,9 +3606,55 @@
         }
         persist(); render(); return;
       }
+      const planNewTask = event.target.closest('[data-plan-new-task]');
+      if (planNewTask) { openModal('task', null, null, { planId: planNewTask.dataset.plan }); return; }
+      const planNewProject = event.target.closest('[data-plan-new-project]');
+      if (planNewProject) { openModal('project', null, null, { planId: planNewProject.dataset.plan }); return; }
+      const planEdit = event.target.closest('[data-plan-edit]');
+      if (planEdit) { openModal('plan', planEdit.dataset.plan); return; }
+      const planAddPhase = event.target.closest('[data-plan-add-phase]');
+      if (planAddPhase) { openModal('planPhase', null, null, { planId: planAddPhase.dataset.plan }); return; }
+      const planEditPhase = event.target.closest('[data-plan-edit-phase]');
+      if (planEditPhase) { openModal('planPhase', planEditPhase.dataset.phase, null, { planId: planEditPhase.dataset.plan }); return; }
+      const planPhaseStatus = event.target.closest('[data-plan-phase-status]');
+      if (planPhaseStatus) {
+        const plan = planById(planPhaseStatus.dataset.plan);
+        if (!plan) return;
+        try {
+          Object.assign(plan, PlanEngine.setPhaseStatus(plan, planPhaseStatus.dataset.phase, planPhaseStatus.dataset.planPhaseStatus));
+          persist(); render();
+        } catch (error) { toast(error.message || 'تغییر وضعیت فاز انجام نشد.', 'error'); }
+        return;
+      }
+      const planDeletePhase = event.target.closest('[data-plan-delete-phase]');
+      if (planDeletePhase) {
+        const plan = planById(planDeletePhase.dataset.plan);
+        const phaseId = planDeletePhase.dataset.phase;
+        const phase = plan ? (plan.phases || []).find(item => item.id === phaseId) : null;
+        if (!plan || !phase) return;
+        const accepted = await askConfirm({
+          title: 'حذف فاز',
+          message: `فاز «${phase.title}» حذف شود؟ کارها و پروژه‌های زیر آن حذف نمی‌شوند و فقط برچسب فازشان پاک می‌شود.`,
+          confirmLabel: 'حذف فاز'
+        });
+        if (!accepted) return;
+        for (const collection of ['tasks','projects','events','notes','timeBlocks','domains']) {
+          for (const record of state[collection] || []) {
+            if (record.planId === plan.id && record.planPhaseId === phaseId) record.planPhaseId = '';
+          }
+        }
+        plan.phases = (plan.phases || []).filter(item => item.id !== phaseId).map((item, index) => ({ ...item, order: index }));
+        plan.updatedAt = new Date().toISOString();
+        persist(); render();
+        if ($('#modal').classList.contains('open')) closeModal();
+        return;
+      }
+      const planCardDelete = event.target.closest('[data-plan-delete]');
+      if (planCardDelete) { deleteItem('plan', planCardDelete.dataset.plan); return; }
+      const planDelete = event.target.closest('[data-delete-plan]');
+      if (planDelete) { deleteItem('plan', planDelete.dataset.plan); return; }
       const editTask = event.target.closest('[data-edit-task]');
-      if (editTask) { openModal('task',editTask.dataset.editTask); return; }
-      const deleteTask = event.target.closest('[data-delete-task]');
+      if (editTask) { openModal('task',editTask.dataset.editTask); return; }      const deleteTask = event.target.closest('[data-delete-task]');
       if (deleteTask) { deleteItem('task',deleteTask.dataset.deleteTask); return; }
       const editProject = event.target.closest('[data-edit-project]');
       if (editProject) { openModal('project',editProject.dataset.editProject); return; }

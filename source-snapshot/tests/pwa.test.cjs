@@ -15,11 +15,11 @@ const designSystem = read('design-system.css');
 const vercelConfig = JSON.parse(read('../vercel.json'));
 const rootPackage = JSON.parse(read('../package.json'));
 
-test('mobile navigation contains exactly five usable main destinations', () => {
+test('mobile navigation contains exactly six usable main destinations', () => {
   const mobileNav = html.match(/<nav class="mobile-nav"[\s\S]*?<\/nav>/)?.[0] || '';
   const count = (mobileNav.match(/<button\b/g) || []).length;
-  assert.equal(count, 5);
-  for (const view of ['home', 'execution', 'hub', 'calendar', 'settings']) {
+  assert.equal(count, 6);
+  for (const view of ['home', 'execution', 'hub', 'plans', 'calendar', 'settings']) {
     assert.match(mobileNav, new RegExp(`data-view="${view}"`));
     assert.match(html, new RegExp(`id="view-${view}"`));
   }
@@ -156,7 +156,7 @@ test('initial splash uses the ThinkingOrbs Composing canvas and clears as soon a
   assert.ok(buildScript.includes("grep -q 'id=") && buildScript.includes("thinkingOrb"), 'production build must assert the orb canvas is shipped');
   assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 250' public/orb-loader.js"));
 
-  assert.match(sw, /k18os-v6-0-0-release-\d+/, 'shell cache must be versioned so updates purge stale assets');
+  assert.match(sw, /k18os-v6-1-5-release-\d+/, 'shell cache must be versioned so updates purge stale assets');
   assert.match(orbLoader, /MIN_VISIBLE_MS = 250/);
   assert.match(orbLoader, /BOOT_TIMEOUT_MS = 8000/);
   assert.match(orbLoader, /splashRecovery/);
@@ -215,6 +215,31 @@ test('workspace sync uses private cloud storage and preserves local-first writes
   assert.match(app, /localHadStoredState = true;/);
   assert.match(app, /else if \(!hasUserData\(localSnapshot\) \|\| !localHadStoredState\)/);
   assert.match(html, /فضای ابری خصوصی K18OS/);
+});
+
+test('cloud state endpoint is authenticated with a deployment sync key', () => {
+  const api = read('../api/state.js');
+  assert.match(api, /const MIN_KEY_LENGTH = 24;/);
+  assert.match(api, /process\.env\.K18OS_SYNC_KEY/);
+  assert.match(api, /createHash\('sha256'\)/);
+  assert.match(api, /timingSafeEqual/);
+  assert.match(api, /return json\(\{ error: 'Sync API is not configured' \}, 503\)/);
+  assert.match(api, /return json\(\{ error: 'A valid sync key is required' \}, 401/);
+  assert.match(api, /x-k18os-key/);
+  assert.match(api, /WWW-Authenticate/);
+  assert.match(api, /Cross-origin writes are not allowed/);
+  // Authentication must run before the Blob client is touched, so an
+  // unauthenticated caller can never reach storage or learn its existence.
+  assert.ok(api.indexOf('configuredSyncKey()') < api.indexOf("stage = 'blob-get'"));
+  assert.match(app, /const CLOUD_KEY_STORAGE = 'k18os\.cloud-key\.v1';/);
+  assert.match(app, /const CLOUD_KEY_MIN_LENGTH = 24;/);
+  assert.match(app, /'X-K18OS-Key': key/);
+  assert.match(api, /Bearer/);
+  assert.ok(!app.includes('K18OS_SYNC_KEY'), 'the sync key must never ship in the client bundle');
+  assert.match(html, /id="cloudSyncKey"/);
+  assert.match(html, /id="saveCloudKey"/);
+  assert.match(html, /id="testCloudKey"/);
+  assert.match(html, /id="clearCloudKey"/);
 });
 
 test('manifest is installable and uses subpath-safe relative URLs', () => {
@@ -291,7 +316,10 @@ test('versioned data layer is loaded and shipped in the PWA shell', () => {
   assert.ok(html.includes('data-layer.js'));
   assert.ok(sw.includes('data-layer.js'));
   assert.ok(buildScript.includes('public/data-layer.js'));
-  assert.ok(dataLayer.includes('CURRENT_SCHEMA_VERSION = 8'));
+  assert.ok(dataLayer.includes('CURRENT_SCHEMA_VERSION = 9'));
+  assert.ok(html.includes('plan-engine.js'));
+  assert.ok(sw.includes('plan-engine.js') || read('sw.js').includes('plan-engine.js'));
+  assert.ok(buildScript.includes('public/plan-engine.js'));
   const execution = read('execution-engine.js');
   assert.ok(html.includes('execution-engine.js'));
   assert.ok(sw.includes('execution-engine.js'));
@@ -314,7 +342,7 @@ test('all deletable entity types persist and synchronize generic deletion tombst
   assert.match(app, /next\.length > 10000/);
   assert.match(app, /Deletion tombstone safety limit reached/);
   assert.match(read('data-layer.js'), /'k18os\.deleted-records\.v1','id'/);
-  assert.match(read('data-layer.js'), /!\['tasks','projects','events','timeBlocks','notes','domains'\]\.includes\(collection\)/);
+  assert.match(read('data-layer.js'), /!\['tasks','projects','events','timeBlocks','notes','domains','plans'\]\.includes\(collection\)/);
   assert.match(app, /Data\.applyDeletionTombstones\(state, JSON\.parse\(localData\['k18os\.deleted-records\.v1'\]/);
   assert.match(app, /Data\.applyDeletionTombstones\(nextState, tombstones\)/);
 });
@@ -445,7 +473,7 @@ test('Phase 6 execution workflows are integrated and history is durable', () => 
 test('phase 8–10 engines are shipped and wired before the app modules',()=>{assert.match(html,/time-engine\.js/);assert.match(html,/life-domain-engine\.js/);assert.ok(html.indexOf('time-engine.js')<html.indexOf('app.js'));assert.ok(html.indexOf('life-domain-engine.js')<html.indexOf('app.js'));assert.match(buildScript,/public\/time-engine\.js/);assert.match(buildScript,/public\/life-domain-engine\.js/);});
 test('twelve-domain registry and review UI plus settings controls are present',()=>{assert.match(app,/window\.K18LifeDomains/);assert.match(app,/data-domain-template/);assert.match(app,/saveDomainReview/);assert.match(html,/id="timeZoneSelect"/);assert.match(html,/id="notificationsEnabled"/);assert.match(html,/id="weeklyReviewDay"/);assert.match(html,/id="settingsDiagnostics"/);});
 
-test('Phase 8 TimeBlock is included in the versioned offline shell',()=>{const dataLayer=read('data-layer.js');assert.match(sw,/k18os-v6-0-0-release-\d+/);assert.match(sw,/\.\/time-engine\.js/);assert.match(sw,/\.\/life-domain-engine\.js/);assert.match(html,/id="calendarAddTimeBlock"/);assert.match(html,/id="timeAllocationSummary"/);assert.match(app,/Time\.normalizeTimeBlock/);assert.match(dataLayer,/CURRENT_SCHEMA_VERSION = 8/);});
+test('Phase 8 TimeBlock is included in the versioned offline shell',()=>{const dataLayer=read('data-layer.js');assert.match(sw,/k18os-v6-1-5-release-\d+/);assert.match(sw,/\.\/time-engine\.js/);assert.match(sw,/\.\/life-domain-engine\.js/);assert.match(html,/id="calendarAddTimeBlock"/);assert.match(html,/id="timeAllocationSummary"/);assert.match(app,/Time\.normalizeTimeBlock/);assert.match(dataLayer,/CURRENT_SCHEMA_VERSION = 9/);});
 
 test('Phase 9 domain review saves are upserts by domain, cadence and date',()=>{const dataLayer=read('data-layer.js');assert.match(app,/state\.reviews\.find\(item=>item\.domainId===review\.domainId&&item\.period===review\.period&&item\.date===review\.date\)/);assert.match(dataLayer,/duplicate domain review for the same domain, period and date/);});
 
@@ -454,7 +482,7 @@ test('Phase 9 DomainEntry is versioned, offline-safe and separates objective fro
   const lifeDomains=read('life-domain-engine.js');
   const api=read('../api/state.js');
   const browser=read('../tests/browser-acceptance.cjs');
-  assert.match(dataLayer,/CURRENT_SCHEMA_VERSION = 8/);
+  assert.match(dataLayer,/CURRENT_SCHEMA_VERSION = 9/);
   assert.match(dataLayer,/DOMAIN_ENTRY_SOURCES/);
   assert.match(dataLayer,/domainEntries/);
   assert.match(app,/saveDomainEntry/);
@@ -462,7 +490,7 @@ test('Phase 9 DomainEntry is versioned, offline-safe and separates objective fro
   assert.match(app,/getLatestDomainEntry/);
   assert.match(lifeDomains,/getDomainEntryHistory/);
   assert.match(api,/schemaVersion \|\| 0\) >= 8/);
-  assert.match(sw,/k18os-v6-0-0-release-\d+/);
+  assert.match(sw,/k18os-v6-1-5-release-\d+/);
   assert.match(designSystem,/domain-entry-form/);
   assert.match(browser,/DomainEntry must persist across a full reload/);
   assert.match(browser,/mobile 390px with Phase 9 domain entry form/);
@@ -480,7 +508,7 @@ test('backup import checks declared file size before reading file contents', () 
 
 test('workspace merge delegates to the tested data-layer merge implementation', () => {
   assert.match(app, /Data\.mergeWorkspaceStates\(localSnapshot, remote\.state\)/);
-  assert.match(read('data-layer.js'), /'taskHistory'\]\)/);
+  assert.match(read('data-layer.js'), /'taskHistory','plans'\]\)/);
 });
 
 test('unreadable local workspace data is quarantined and destructive writes are blocked when preservation fails', () => {
@@ -539,7 +567,7 @@ test('deployment applies baseline browser security headers without an unsafe bla
 });
 
 test('PWA update uses a distinct cache namespace and retires the old cache only on activation', () => {
-  assert.match(sw, /k18os-v6-0-0-release-\d+/);
+  assert.match(sw, /k18os-v6-1-5-release-\d+/);
   assert.match(sw, /keys\.filter\(key => key !== CACHE_NAME\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
 });
@@ -897,7 +925,7 @@ test('the production build collapses the deferred modules into one ordered kerne
   // sit before app.js, exactly as index.html wrote them.
   const sourceTags = bundler.deferredScripts(html);
   const sources = sourceTags.map(tag => tag.src).filter(src => src !== 'orb-loader.js');
-  assert.deepEqual(sources, ['time-engine.js', 'core.js', 'execution-engine.js', 'project-engine.js',
+  assert.deepEqual(sources, ['time-engine.js', 'core.js', 'execution-engine.js', 'project-engine.js', 'plan-engine.js',
     'data-layer.js', 'life-domain-engine.js', 'charts.js', 'app.js', 'notifications.js', 'settings.js'],
     'the kernel must keep the document order of index.html');
   assert.equal(sourceTags[0].src, 'orb-loader.js', 'the splash orb keeps its own leading tag');
@@ -969,8 +997,8 @@ test('the production build collapses the deferred modules into one ordered kerne
     for (const source of sources) {
       assert.ok(!artifactSw.includes("'./" + source + "'"), 'the precache list must drop ' + source);
     }
-    const release = Number(sw.match(/k18os-v6-0-0-release-(\d+)/)[1]);
-    assert.ok(artifactSw.includes('k18os-v6-0-0-release-' + (release + 1)),
+    const release = Number(sw.match(/k18os-v6-1-5-release-(\d+)/)[1]);
+    assert.ok(artifactSw.includes('k18os-v6-1-5-release-' + (release + 1)),
       'a new bundle needs a fresh cache namespace so stale modules cannot be reused');
     const precached = [...artifactSw.matchAll(/'(\.\/[^']+)'/g)].map(match => match[1]);
     assert.ok(precached.length >= 15, 'the precache list must stay complete');
