@@ -30,17 +30,30 @@ test('overlapping calendar events are assigned separate lanes', () => {
   assert.equal(result[2].laneCount, 1);
 });
 
-test('imported state preserves every task while enforcing NOW 3 / NEXT 5 limits', () => {
+test('imported state preserves every task and never demotes it between lanes', () => {
   const tasks = [
     ...Array.from({ length: 5 }, (_, i) => ({ id: `n${i}`, title: `NOW ${i}`, lane: 'now' })),
     ...Array.from({ length: 7 }, (_, i) => ({ id: `x${i}`, title: `NEXT ${i}`, lane: 'next' })),
+    ...Array.from({ length: 4 }, (_, i) => ({ id: `s${i}`, title: `SOMEDAY ${i}`, lane: 'someday' })),
     { id: 'd', title: 'Done', lane: 'done', done: true }
   ];
   const state = Core.normaliseState({ tasks }, { tasks: [], projects: [], domains: [], events: [], reviews: [], notes: [], teams: [] });
+  // V6.1.6 removed the NOW/NEXT capacity ceiling: import is lossless and a lane
+  // never silently overflows into another one.
   assert.equal(state.tasks.length, tasks.length);
-  assert.equal(state.tasks.filter(task => !task.done && task.lane === 'now').length, 3);
-  assert.equal(state.tasks.filter(task => !task.done && task.lane === 'next').length, 5);
+  assert.equal(state.tasks.filter(task => !task.done && task.lane === 'now').length, 5);
+  assert.equal(state.tasks.filter(task => !task.done && task.lane === 'next').length, 7);
+  assert.equal(state.tasks.filter(task => !task.done && task.lane === 'someday').length, 4);
   assert.ok(state.tasks.some(task => task.id === 'd' && task.done && task.lane === 'done'));
+});
+
+test('manual rank survives normalisation and stays optional', () => {
+  const ranked = Core.normaliseTask({ id: 'r1', title: 'Ranked', lane: 'now', order: 4 });
+  assert.equal(ranked.order, 4);
+  const unranked = Core.normaliseTask({ id: 'r2', title: 'Unranked', lane: 'now' });
+  assert.equal(unranked.order, null);
+  const negative = Core.normaliseTask({ id: 'r3', title: 'Negative', lane: 'now', order: -2 });
+  assert.equal(negative.order, null);
 });
 
 test('invalid dates and task lanes are normalised safely', () => {

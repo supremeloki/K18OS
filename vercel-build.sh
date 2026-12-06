@@ -27,6 +27,7 @@ cp source-snapshot/index.html \
    source-snapshot/data-layer.js \
    source-snapshot/life-domain-engine.js \
    source-snapshot/charts.js \
+   source-snapshot/glass-fold.js \
    source-snapshot/app.js \
    source-snapshot/settings.js \
    source-snapshot/notifications.js \
@@ -63,7 +64,7 @@ test -s package.json
 node --check api/state.js
 grep -q '"type": "module"' package.json
 grep -q 'export default { fetch: handler };' api/state.js
-grep -q 'K18OS V6.1.5' public/index.html
+grep -q 'K18OS V6.1.6' public/index.html
 grep -q 'id="appSplash"' public/index.html
 grep -q 'id="thinkingOrb"' public/index.html
 grep -q 'orb-loader.js' public/index.html
@@ -77,6 +78,18 @@ test ! -e public/data-layer.js
 test ! -e public/time-engine.js
 test ! -e public/life-domain-engine.js
 grep -q "\./kernel\.js" public/sw.js
+# The animated glass backdrop must be part of the kernel, and the mobile bar must
+# ship its travelling lens, otherwise the released look silently regresses.
+grep -q 'glass-fold-canvas' public/kernel.js
+grep -q 'mobile-nav-lens' public/kernel.js
+grep -q 'treemap-tile' public/kernel.js
+grep -q 'treemap-svg' public/design-system.css
+# The sync endpoint must keep its brute-force budget, and a plan merge must stay
+# phase-level, otherwise a device silently loses a phase it added offline.
+grep -q 'RATE_MAX_FAILURES' api/state.js
+grep -q 'Retry-After' api/state.js
+grep -q 'mergePlanPhases' public/kernel.js
+grep -q 'planPhases' public/kernel.js
 grep -q 'MIN_VISIBLE_MS = 250' public/orb-loader.js
 test -s public/fonts/vazirmatn-arabic.woff2
 test -s public/fonts/sora-latin.woff2

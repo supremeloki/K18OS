@@ -152,7 +152,7 @@
   let activeView = 'home';
   let taskFilter = 'all';
   let taskStatusFilter = 'all';
-  let taskSort = 'updated_desc';
+  let taskSort = 'manual';
   let taskSearch = '';
   let taskDueFilter = 'all';
   let taskDateFilter = '';
@@ -181,6 +181,10 @@
   let sankeyFullModel = null;
   let sankeyHiddenDomains = new Set();
   let sankeyActiveLink = -1;
+  let treemapPortfolio = null;
+  let treemapAreaRank = new Map();
+  let treemapHiddenAreas = new Set();
+  let treemapActiveCell = -1;
   let matrixHeatmapModel = null;
   let matrixActiveIndex = -1;
   let homeChartResizeObserver = null;
@@ -672,6 +676,7 @@
       if (active) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     });
+    syncMobileNavLens();
     const names = {home:'نمای کلی',execution:'میز اجرا',hub:'هاب اصلی',projects:'پروژه‌ها و سیستم‌ها',plans:'مسترپلن',domains:'حوزه‌های زندگی',calendar:'تقویم و زمان',exam:'کنکور کارشناسی ارشد',review:'مرور و یادداشت‌ها',settings:'تنظیمات و داده‌ها'};
     // A hub category filter changes what the domains view shows, so the breadcrumb
     // has to name it; otherwise the user cannot tell why only a few domains appear.
@@ -679,6 +684,29 @@
     $('#crumb').textContent = hubCategory ? `هاب مرکزی › ${hubCategory.title}` : names[view];
     render();
     window.scrollTo({top:0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+  }
+
+  // The mobile bar is a liquid-glass pill with one glass lens that glides to the
+  // active destination. Geometry is measured, never guessed: the lens sits exactly
+  // over the active button in both directions (RTL/LTR) and after a resize.
+  function syncMobileNavLens() {
+    const nav = document.getElementById('mobileNav');
+    if (!nav) return;
+    let lens = nav.querySelector('.mobile-nav-lens');
+    if (!lens) {
+      lens = document.createElement('span');
+      lens.className = 'mobile-nav-lens';
+      lens.setAttribute('aria-hidden', 'true');
+      nav.insertBefore(lens, nav.firstChild);
+    }
+    const active = nav.querySelector('button.active');
+    if (!active) return;
+    const rect = active.getBoundingClientRect();
+    const navRect = nav.getBoundingClientRect();
+    if (!rect.width || !navRect.width) return;
+    nav.style.setProperty('--lens-x', `${Math.round(rect.left - navRect.left)}px`);
+    nav.style.setProperty('--lens-w', `${Math.round(rect.width)}px`);
+    nav.classList.add('has-lens');
   }
 
   function empty(message, sub = '') {
@@ -753,14 +781,23 @@
     const phase = project?.phases?.find(item => item.id === task.phaseId);
     const statusLabels = {todo:'برای انجام',in_progress:'در حال انجام',blocked:'مسدود',done:'انجام‌شده'};
     const tags = (task.tags || []).map(tag => '<span class="task-tag">' + escapeHTML(tag) + '</span>').join('');
+    // Manual priority: every open lane is an ordered list the owner controls.
+    // The rank shown is the real position in that list, and the arrows only move
+    // one step, so an edge never wraps around silently.
+    const laneList = task.done ? [] : Execution.sortLaneTasks(state.tasks, task.lane);
+    const laneIndex = laneList.findIndex(item => item.id === task.id);
+    const rank = laneIndex >= 0 ? laneIndex + 1 : 0;
+    const reorder = !task.done && laneIndex >= 0
+      ? `<button class="mini-icon task-move" type="button" data-task-move="up" data-task-id="${escapeHTML(task.id)}" aria-label="بالا بردن اولویت «${escapeHTML(task.title)}»" title="اولویت بالاتر" ${laneIndex === 0 ? 'disabled' : ''}><span aria-hidden="true">▲</span></button><button class="mini-icon task-move" type="button" data-task-move="down" data-task-id="${escapeHTML(task.id)}" aria-label="پایین بردن اولویت «${escapeHTML(task.title)}»" title="اولویت پایین‌تر" ${laneIndex === laneList.length - 1 ? 'disabled' : ''}><span aria-hidden="true">▼</span></button>`
+      : '';
     return `<article class="task-row" data-task-id="${escapeHTML(task.id)}">
       <button class="check ${task.done ? 'done' : ''}" type="button" data-complete="${escapeHTML(task.id)}" aria-label="${task.done ? 'بازگرداندن کار به صف' : 'علامت‌زدن کار به‌عنوان انجام‌شده'}" aria-pressed="${String(task.done)}">${task.done ? '<svg><use href="#i-check"></use></svg>' : ''}</button>
       <div class="task-main"><div class="task-title ${task.done ? 'completed' : ''}">${escapeHTML(task.title)}</div>
-        <div class="task-meta"><span>${escapeHTML(domain?.name || 'بدون حوزه')}</span>${project ? `<span>پروژه: ${escapeHTML(project.name)}</span>` : ''}${phase ? `<span>فاز: ${escapeHTML(phase.title)}</span>` : ''}${task.due ? `<span>موعد: ${escapeHTML(jalaliDate(Core.fromISO(task.due) || new Date()))}</span>` : ''}${task.time ? `<span>${escapeHTML(faDigits(task.time))}</span>` : ''}<span>${({inbox:'ورودی',now:'NOW',next:'NEXT',someday:'SOMEDAY',done:'انجام‌شده'})[task.lane] || 'ورودی'}</span><span class="task-status task-status--${escapeHTML(task.status || 'todo')}">${statusLabels[task.status] || 'برای انجام'}</span>${task.priority ? `<span>اولویت: ${escapeHTML(task.priority)}</span>` : ''}${task.repeat && task.repeat !== 'none' ? '<span>تکرارشونده</span>' : ''}</div>
+        <div class="task-meta"><span>${escapeHTML(domain?.name || 'بدون حوزه')}</span>${project ? `<span>پروژه: ${escapeHTML(project.name)}</span>` : ''}${phase ? `<span>فاز: ${escapeHTML(phase.title)}</span>` : ''}${task.due ? `<span>موعد: ${escapeHTML(jalaliDate(Core.fromISO(task.due) || new Date()))}</span>` : ''}${task.time ? `<span>${escapeHTML(faDigits(task.time))}</span>` : ''}<span>${({inbox:'ورودی',now:'NOW',next:'NEXT',someday:'SOMEDAY',done:'انجام‌شده'})[task.lane] || 'ورودی'}</span>${rank ? `<span class="task-rank">اولویت #${fa(rank)}</span>` : ''}<span class="task-status task-status--${escapeHTML(task.status || 'todo')}">${statusLabels[task.status] || 'برای انجام'}</span>${task.priority ? `<span>اولویت: ${escapeHTML(task.priority)}</span>` : ''}${task.repeat && task.repeat !== 'none' ? '<span>تکرارشونده</span>' : ''}</div>
         ${tags ? '<div class="task-tags">' + tags + '</div>' : ''}
         ${externalAnchor(task.url,'بازکردن منبع')}
       </div>
-      <div class="task-actions"><button class="mini-icon" type="button" data-edit-task="${escapeHTML(task.id)}" aria-label="ویرایش ${escapeHTML(task.title)}">ویرایش</button><button class="mini-icon danger-link" type="button" data-delete-task="${escapeHTML(task.id)}" aria-label="حذف ${escapeHTML(task.title)}">حذف</button></div>
+      <div class="task-actions">${reorder}<button class="mini-icon" type="button" data-edit-task="${escapeHTML(task.id)}" aria-label="ویرایش ${escapeHTML(task.title)}">ویرایش</button><button class="mini-icon danger-link" type="button" data-delete-task="${escapeHTML(task.id)}" aria-label="حذف ${escapeHTML(task.title)}">حذف</button></div>
     </article>`;
   }
 
@@ -800,7 +837,7 @@
     renderHomeCheckin(today);
 
     $('#todayDate').textContent = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {weekday:'long', year:'numeric', month:'long', day:'numeric'}).format(new Date());
-    $('#nowMetric').textContent = `${fa(nowTasks.length)}/۳`;
+    $('#nowMetric').textContent = fa(nowTasks.length);
     $('#doneMetric').textContent = fa(doneToday);
     $('#inboxMetric').textContent = fa(inbox.length);
     $('#statTasks').textContent = fa(open.length);
@@ -822,7 +859,7 @@
         $('#homeNextUpDate').textContent = jalaliDate(Core.fromISO(nextUp.date) || new Date());
       }
     }
-    $('#homeNow').innerHTML = nowTasks.length ? nowTasks.map(taskCard).join('') : empty('هنوز اولویتی برای امروز انتخاب نشده', 'از میز اجرا حداکثر سه کار را به NOW منتقل کن.');
+    $('#homeNow').innerHTML = nowTasks.length ? nowTasks.map(taskCard).join('') : empty('هنوز اولویتی برای امروز انتخاب نشده', 'از میز اجرا هر تعداد کاری که می‌خواهی به NOW بیاور؛ ترتیب را خودت با ▲▼ تعیین می‌کنی.');
     $('#homeInbox').innerHTML = inbox.length ? inbox.slice(0,4).map(task => `<div class="inbox-item"><span>${escapeHTML(task.title)}</span><small>${escapeHTML(domainById(task.area)?.name || 'عمومی')}</small></div>`).join('') : empty('ورودی بررسی‌نشده‌ای نداری', 'ذهن آزادتر، تصمیم دقیق‌تر.');
     $('#inboxCount').textContent = `${fa(inbox.length)} مورد`;
     $('#homeProjects').innerHTML = activeProjects.length ? activeProjects.slice(0,4).map(projectCard).join('') : empty('پروژه فعالی نیست');
@@ -911,9 +948,19 @@
     }));
     renderDonut('taskDistribution',categories,
       'هنوز کاری ثبت نشده؛ نمودار بعد از ثبت اولین کار شکل می‌گیرد.','task-category','کار ثبت‌شده');
-    const statuses=[['active','فعال','var(--chart-1)'],['paused','متوقف','var(--chart-3)'],['idea','ایده','var(--chart-2)'],['done','تمام‌شده','var(--chart-5)']];
-    renderDonut('projectDistribution',statuses.map(([key,label,color])=>({id:key,label,color,value:metrics.projectDistribution.find(item=>item.id===key)?.value || 0})),
-      'هنوز پروژه‌ای ثبت نشده؛ هیچ پروژه نمونه‌ای نمایش داده نمی‌شود.','project-status','پروژه');
+    // V6.1.6: the portfolio is a treemap, not a second status donut. Area is the
+    // real open workload so the eye lands on the project that actually carries it.
+    treemapPortfolio = window.K18Charts.buildProjectPortfolio(state.projects, state.tasks);
+    // Distinct areas get distinct colour tokens: a domain record wins, and any
+    // area without one is ranked by the sorted set so two areas never collide.
+    treemapAreaRank = new Map(
+      [...new Set(treemapPortfolio.items.map(item => item.area || ''))].sort()
+        .map((area, index) => [area, index])
+    );
+    const liveAreas = new Set(treemapPortfolio.items.map(item => item.area || '').filter(Boolean));
+    treemapHiddenAreas = new Set([...treemapHiddenAreas].filter(area => liveAreas.has(area)));
+    renderTreemapLegend();
+    renderProjectTreemap();
     const upcoming = metrics.upcoming;
     $('#upcomingAnalytics').innerHTML=upcoming.length?upcoming.map(item=>`<button type="button" class="upcoming-row" data-home-drill="${item.source==='task'?'task':'event'}" data-value="${escapeHTML(item.id)}"><span class="upcoming-date">${escapeHTML(jalaliDate(Core.fromISO(item.date)||new Date()))}</span><span class="upcoming-title">${escapeHTML(item.title)}</span><small>${escapeHTML(item.kind)}</small></button>`).join(''):empty('تعهد زمان‌دار ثبت نشده','موعدها پس از ثبت کار یا رویداد نمایش داده می‌شوند.');
     const configured = metrics.configuredDomains;
@@ -941,8 +988,180 @@
     else window.setTimeout(run, 80);
   }
 
-  function openHomeDrill(type,value) {
-    if (type === 'task-category') {
+  // ---------------------------------------------------------------------------
+  // Portfolio treemap: squarified geometry from K18Charts, renderer + keyboard
+  // here. The chart is measured in real pixels (no viewBox), labels disappear when
+  // the tile cannot hold them, and the legend filters areas without ever leaving
+  // the chart empty. A screen-reader table mirrors every tile.
+  // ---------------------------------------------------------------------------
+  let treemapLayout = null;
+
+  function treemapAreaKey(area) { return area || '__none__'; }
+  function treemapAreaLabel(area) { return area ? (domainById(area)?.name || area) : 'بدون حوزه'; }
+  function treemapAreaColor(area) {
+    if (!area) return 'var(--muted)';
+    const index = state.domains.findIndex(domain => domain.id === area);
+    if (index >= 0) return chartColor(index);
+    // An area with no domain record still needs a stable, distinct colour.
+    return chartColor(treemapAreaRank.get(area) ?? 0);
+  }
+  function treemapVisibleItems() {
+    if (!treemapPortfolio) return [];
+    return treemapPortfolio.items.filter(item => !treemapHiddenAreas.has(item.area));
+  }
+
+  function renderTreemapLegend() {
+    const legend = $('#projectTreemapLegend');
+    if (!legend || !treemapPortfolio) return;
+    const areas = [...new Set(treemapPortfolio.items.map(item => item.area))];
+    if (!areas.length) { legend.innerHTML = ''; return; }
+    const visibleCount = areas.filter(area => !treemapHiddenAreas.has(area)).length;
+    legend.innerHTML = areas.map(area => {
+      const visible = !treemapHiddenAreas.has(area);
+      const onlyOne = visible && visibleCount <= 1;
+      const count = treemapPortfolio.items.filter(item => item.area === area).length;
+      return `<button type="button" data-treemap-legend="${escapeHTML(treemapAreaKey(area))}" aria-pressed="${String(visible)}" ${onlyOne ? 'disabled' : ''} style="--legend-color:${treemapAreaColor(area)}"><i></i>${escapeHTML(treemapAreaLabel(area))}<small>${fa(count)}</small></button>`;
+    }).join('');
+  }
+
+  function setTreemapActive(index) {
+    const svg = $('#projectTreemapSvg');
+    if (!svg || !treemapLayout) return;
+    const cells = [...svg.querySelectorAll('[data-treemap-cell]')];
+    if (!cells.length) return;
+    if (index < -1 || index >= cells.length) index = -1;
+    treemapActiveCell = index;
+    cells.forEach((cell, position) => {
+      const active = position === index;
+      cell.classList.toggle('is-active', active);
+      cell.setAttribute('aria-selected', String(active));
+    });
+    if (index >= 0) {
+      svg.setAttribute('aria-activedescendant', cells[index].id);
+      const model = treemapLayout.cells[index];
+      const share = fa(Math.round(model.share * 100));
+      $('#projectTreemapStatus').textContent = `${model.label} · ${fa(model.value)} ${treemapPortfolio?.basis === 'count' ? 'واحد' : 'کار باز'} · ${share}٪ از سبد`;
+    } else {
+      svg.removeAttribute('aria-activedescendant');
+      $('#projectTreemapStatus').textContent = 'برای مرور خانه‌ها از کلیدهای جهت‌نما استفاده کن؛ Enter پروژه را باز می‌کند و Escape انتخاب را پاک می‌کند.';
+    }
+  }
+
+  function handleTreemapKeydown(event) {
+    if (!treemapLayout) return;
+    const cells = treemapLayout.cells;
+    if (!cells.length) return;
+    const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape', 'Enter', ' '];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    if (event.key === 'Escape') { setTreemapActive(-1); return; }
+    if (event.key === 'Enter' || event.key === ' ') {
+      const active = cells[treemapActiveCell];
+      if (active) openModal('project', active.id);
+      return;
+    }
+    if (event.key === 'Home') { setTreemapActive(0); return; }
+    if (event.key === 'End') { setTreemapActive(cells.length - 1); return; }
+    const current = treemapActiveCell >= 0 ? cells[treemapActiveCell] : null;
+    if (event.key === 'ArrowLeft') { setTreemapActive(current ? Math.min(cells.length - 1, treemapActiveCell + 1) : 0); return; }
+    if (event.key === 'ArrowRight') { setTreemapActive(current ? Math.max(0, treemapActiveCell - 1) : 0); return; }
+    if (!current) { setTreemapActive(0); return; }
+    // Up/down: nearest tile whose band sits above/below the active tile centre.
+    const cx = current.x + current.w / 2;
+    const cy = current.y + current.h / 2;
+    let best = -1, bestDistance = Infinity;
+    cells.forEach((cell, position) => {
+      if (position === treemapActiveCell) return;
+      const cellY = cell.y + cell.h / 2;
+      const above = event.key === 'ArrowUp' ? cellY < cy - 1 : cellY > cy + 1;
+      if (!above) return;
+      const overlap = Math.max(0, Math.min(current.x + current.w, cell.x + cell.w) - Math.max(current.x, cell.x));
+      const distance = Math.abs(cellY - cy) - overlap * 0.15;
+      if (distance < bestDistance) { bestDistance = distance; best = position; }
+    });
+    if (best >= 0) setTreemapActive(best);
+  }
+
+  function renderProjectTreemap() {
+    const container = $('#projectDistribution');
+    if (!container) return;
+    const width = Math.round(container.getBoundingClientRect().width || container.clientWidth || 0);
+    if (width < 80) return;
+    const items = treemapVisibleItems();
+    const basis = $('#projectTreemapBasis');
+    if (basis) {
+      basis.textContent = treemapPortfolio?.basis === 'count'
+        ? 'مساحت برابر؛ هیچ پروژه‌ای کار باز ندارد'
+        : 'مساحت = کار باز + فاز باز؛ رنگ = حوزه';
+    }
+    if (!items.length) {
+      treemapLayout = null;
+      container.innerHTML = empty('پروژه‌ای برای نمایش نیست', 'با ثبت پروژه، ترکیب سبد در این نقشه ساخته می‌شود.');
+      const status = $('#projectTreemapStatus');
+      if (status) status.textContent = 'داده‌ای برای نمایش وجود ندارد.';
+      return;
+    }
+    const height = Math.round(Math.max(200, Math.min(320, width * 0.42)));
+    const layout = window.K18Charts.layoutTreemap(items.map(item => ({
+      ...item,
+      value: item.value
+    })), width, height);
+    treemapLayout = layout;
+    const unitLabel = treemapPortfolio?.basis === 'count' ? 'واحد' : 'کار باز';
+    const cellMarkup = layout.cells.map((cell, index) => {
+      const color = treemapAreaColor(cell.area);
+      const pad = 3;
+      const x = Math.round(cell.x) + pad;
+      const y = Math.round(cell.y) + pad;
+      const w = Math.max(0, Math.round(cell.w) - pad * 2);
+      const h = Math.max(0, Math.round(cell.h) - pad * 2);
+      const showName = w >= 58 && h >= 34;
+      const showValue = w >= 78 && h >= 56;
+      const maxChars = Math.max(2, Math.floor((w - 26) / 6.9));
+      const name = cell.label.length > maxChars ? cell.label.slice(0, Math.max(1, maxChars - 1)) + '…' : cell.label;
+      const label = `${cell.label}، ${fa(cell.value)} ${unitLabel}، ${fa(Math.round(cell.share * 100))}٪ از سبد`;
+      const plateW = Math.min(w - 12, Math.max(52, Math.round(Math.min(maxChars, name.length) * 6.9) + 22));
+      const plateH = showValue ? 46 : 28;
+      return `<g class="treemap-cell${treemapActiveCell === index ? ' is-active' : ''}" id="treemap-cell-${index}" data-treemap-cell="${index}" data-project-id="${escapeHTML(cell.id)}" role="option" aria-selected="${treemapActiveCell === index}" aria-label="${escapeHTML(label)}">
+        <rect class="treemap-tile" x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${color}" fill-opacity="0.68"></rect>
+        <rect class="treemap-sheen" x="${x}" y="${y}" width="${w}" height="${h}" rx="10"></rect>
+        ${showName ? `<rect class="treemap-label-plate" x="${x + w - plateW - 8}" y="${y + 8}" width="${plateW}" height="${plateH}" rx="8" style="--tile:${color}"></rect>
+        <text class="treemap-label" x="${x + w - 16}" y="${y + 24}" text-anchor="start" direction="rtl">${escapeHTML(name)}</text>` : ''}
+        ${showValue ? `<text class="treemap-value" x="${x + w - 16}" y="${y + 43}" text-anchor="start" direction="rtl">${escapeHTML(`${fa(cell.value)} ${unitLabel}`)}</text>` : ''}
+        <title>${escapeHTML(label)}</title>
+      </g>`;
+    }).join('');
+    const table = `<table class="sr-only"><caption>ترکیب سبد پروژه‌ها</caption><thead><tr><th scope="col">پروژه</th><th scope="col">حوزه</th><th scope="col">${unitLabel}</th><th scope="col">سهم</th></tr></thead><tbody>${layout.cells.map(cell => `<tr><td>${escapeHTML(cell.label)}</td><td>${escapeHTML(treemapAreaLabel(cell.area))}</td><td>${fa(cell.value)}</td><td>${fa(Math.round(cell.share * 100))}٪</td></tr>`).join('')}</tbody></table>`;
+    const defs = `<defs><linearGradient id="treemapSheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/><stop offset="0.44" stop-color="#ffffff" stop-opacity="0.02"/><stop offset="1" stop-color="#000000" stop-opacity="0.22"/></linearGradient></defs>`;
+    // A ResizeObserver re-render must not steal the keyboard cursor: whatever the
+    // rewrite (fresh layout on any width change), the focused map stays focused.
+    const hadFocus = document.activeElement?.id === 'projectTreemapSvg';
+    container.innerHTML = `<svg id="projectTreemapSvg" class="treemap-svg" xmlns="http://www.w3.org/2000/svg" width="${layout.width}" height="${layout.height}" style="width:${layout.width}px;max-width:100%;height:${layout.height}px" role="listbox" aria-label="نقشهٔ درختی ترکیب سبد پروژه‌ها" tabindex="0" aria-describedby="projectTreemapStatus"${treemapActiveCell >= 0 && treemapActiveCell < layout.cells.length ? ` aria-activedescendant="treemap-cell-${treemapActiveCell}"` : ''}>${defs}${cellMarkup}</svg>${table}`;
+    const svg = $('#projectTreemapSvg');
+    if (hadFocus && svg) svg.focus({ preventScroll: true });
+    svg.addEventListener('keydown', handleTreemapKeydown);
+    svg.addEventListener('pointerover', event => {
+      const cell = event.target.closest?.('[data-treemap-cell]');
+      if (cell) setTreemapActive(Number(cell.dataset.treemapCell));
+    });
+    svg.addEventListener('pointerout', event => {
+      if (event.relatedTarget && svg.contains(event.relatedTarget)) return;
+      if (treemapActiveCell >= 0) setTreemapActive(-1);
+    });
+    svg.addEventListener('click', event => {
+      const cell = event.target.closest?.('[data-treemap-cell]');
+      if (!cell) return;
+      const id = cell.dataset.projectId;
+      if (id) openModal('project', id);
+    });
+    const active = layout.cells[treemapActiveCell];
+    const status = $('#projectTreemapStatus');
+    if (status) status.textContent = active
+      ? `${active.label} · ${fa(active.value)} ${unitLabel} · ${fa(Math.round(active.share * 100))}٪ از سبد`
+      : 'برای مرور خانه‌ها از کلیدهای جهت‌نما استفاده کن؛ Enter پروژه را باز می‌کند و Escape انتخاب را پاک می‌کند.';
+  }
+
+  function openHomeDrill(type,value) {    if (type === 'task-category') {
       taskAreaFilter = value || '__none__';
       taskFilter = 'all'; taskStatusFilter = 'all'; taskDueFilter = 'all'; taskDateFilter = ''; taskSearch = '';
       navigate('execution'); renderTasks(); return;
@@ -1382,11 +1601,13 @@
         if (entry.target.id === 'activityHeatmapPlot') renderActivityHeatmap();
         if (entry.target.id === 'sankeyPlot') renderSankeyChart();
         if (entry.target.id === 'activityMatrixPlot') drawMatrixHeatmap();
+        if (entry.target.id === 'projectDistribution' && (!treemapLayout || Math.abs(entry.contentRect.width - treemapLayout.width) > 1)) renderProjectTreemap();
       }
     });
     homeChartResizeObserver.observe($('#activityHeatmapPlot'));
     homeChartResizeObserver.observe($('#sankeyPlot'));
     homeChartResizeObserver.observe($('#activityMatrixPlot'));
+    homeChartResizeObserver.observe($('#projectDistribution'));
   }
 
   function renderExam() {
@@ -1498,8 +1719,13 @@
     const groups = [['inbox','ورودی‌ها'],['now','NOW — تمرکز'],['next','NEXT — صف بعدی'],['someday','SOMEDAY — بعداً'],['done','انجام‌شده']];
     if (taskFilter === 'all') {
       $('#taskBoard').innerHTML = groups.map(([key, label]) => {
-        const items = tasks.filter(task => key === 'done' ? task.done : !task.done && task.lane === key);
-        return `<section class="panel task-group"><div class="panel-head"><h2>${label}</h2><small>${fa(items.length)} مورد</small></div><div class="task-list">${items.length ? items.map(taskCard).join('') : empty('موردی ثبت نشده')}</div></section>`;
+        // Each open lane is an ordered list the owner controls with ▲▼; DONE keeps
+        // its reverse-chronological history so the newest completion is on top.
+        const items = key === 'done'
+          ? tasks.filter(task => task.done).slice().sort((a, b) => String(b.completedAt || b.updatedAt || '').localeCompare(String(a.completedAt || a.updatedAt || '')))
+          : Execution.sortLaneTasks(tasks, key);
+        const hint = key === 'done' ? '' : '<small class="task-group-hint">ترتیب دستی · آزاد</small>';
+        return `<section class="panel task-group" data-task-group="${key}"><div class="panel-head"><h2>${label}</h2><div class="task-group-meta"><small>${fa(items.length)} مورد</small>${hint}</div></div><div class="task-list">${items.length ? items.map(taskCard).join('') : empty('موردی ثبت نشده')}</div></section>`;
       }).join('');
     } else {
       $('#taskBoard').innerHTML = `<section class="panel"><div class="task-list">${tasks.length ? tasks.map(taskCard).join('') : empty('چیزی در این بخش نیست')}</div></section>`;
@@ -2443,7 +2669,7 @@
     setFieldDisabled('lane', done);
     setFieldHint('lane', done
       ? 'کار انجام‌شده در ستون «انجام‌شده» می‌ماند.'
-      : `NOW حداکثر ${fa(Execution.CAPACITY.now)} کار و NEXT حداکثر ${fa(Execution.CAPACITY.next)} کار می‌پذیرد.`);
+      : 'ظرفیت NOW و NEXT آزاد است؛ تعداد را خودت تعیین می‌کنی و ترتیب را با ▲▼ می‌چینی.');
   }
 
   function syncFormDependencies(changed) {
@@ -2621,7 +2847,7 @@
         field('ساعت','time',object.time || '','time',null,false,false,'اختیاری؛ فقط اگر ساعت مشخصی مدنظر داری.') +
         field('تکرار','repeat',object.repeat || 'none','select',[['none','بدون تکرار'],['daily','روزانه'],['weekly','هفتگی'],['monthly','ماهانه']],false,false,'کار تکرارشونده بعد از اتمام دوباره ساخته می‌شود.') +
         field('تکرار تا تاریخ (میلادی)','repeatUntil',object.repeatUntil || '','date',null,false,false,'تاریخ پایان تکرار؛ خالی بگذار تا بی‌پایان تکرار شود.') +
-        '<div class="field full"><small id="taskCapacityHint" class="field-hint">NOW حداکثر ' + fa(Execution.CAPACITY.now) + ' کار و NEXT حداکثر ' + fa(Execution.CAPACITY.next) + ' کار را نگه می‌دارد.</small></div>');
+        '<div class="field full"><small id="taskCapacityHint" class="field-hint">ظرفیت NOW و NEXT آزاد است؛ تعداد کارها را خودت تعیین می‌کنی و ترتیب اجرا را در میز اجرا با ▲▼ می‌چینی.</small></div>');
       html += formSection('پیوند',
         field('لینک مرتبط','url',object.url,'url',null,true,false,'فقط نشانی http یا https پذیرفته می‌شود.'));
     } else if (isProject) {
@@ -2901,8 +3127,10 @@
       if (data.projectId && !state.projects.some(item => item.id === data.projectId)) { toast('پروژهٔ انتخاب‌شده دیگر وجود ندارد.', 'error'); return; }
       if (data.phaseId && !state.projects.some(project=>project.id===data.projectId&&(project.phases||[]).some(phase=>phase.id===data.phaseId))) { toast('فاز انتخاب‌شده به پروژهٔ مرتبط تعلق ندارد.', 'error'); return; }
       if (data.status !== 'done') {
-        const capacity = Execution.canMoveToLane(state.tasks, lane, editId || '');
-        if (!capacity.allowed) { toast(capacity.reason, 'error'); return; }
+        // V6.1.6: lanes are not quotas. Keep the guard only to reject an unknown
+        // lane, never to refuse a task because NOW or NEXT already has work.
+        const laneCheck = Execution.canMoveToLane(state.tasks, lane, editId || '');
+        if (!laneCheck.allowed) { toast(laneCheck.reason, 'error'); return; }
       }
       const previous = existing ? safeClone(existing) : null;
       const normalized = Execution.normalizeTask({
@@ -3043,7 +3271,7 @@
   }
 
   function recordDeletionTombstone(collection, record) {
-    const allowed = new Set(['tasks','projects','events','timeBlocks','notes','domains','plans']);
+    const allowed = new Set(['tasks','projects','events','timeBlocks','notes','domains','plans','planPhases']);
     if (!allowed.has(collection) || !record?.id) return false;
     try {
       const raw = localStorage.getItem('k18os.deleted-records.v1');
@@ -3448,6 +3676,17 @@
       homeRangeDays = [7,30,90].includes(Number(button.dataset.homeRange)) ? Number(button.dataset.homeRange) : 30;
       renderHome();
     });
+    // The analytical dashboard lives inside a collapsed <details>. Charts measured
+    // while it was closed would keep a zero width, so every open re-measures once.
+    $('#homeMore')?.addEventListener('toggle', event => {
+      if (!event.target.open) return;
+      requestAnimationFrame(() => {
+        renderProjectTreemap();
+        renderActivityHeatmap();
+        drawMatrixHeatmap();
+        renderSankeyChart();
+      });
+    });
     document.addEventListener('submit', event => {
       const phaseForm = event.target.closest('[data-add-project-phase]');
       const deliverableForm = event.target.closest('[data-add-project-deliverable]');
@@ -3544,6 +3783,31 @@
       if (heatLegend) { toast('این نمودار یک طیف تک‌رنگ دارد؛ برای حفظ معنای شدت، سری رنگی قابل‌حذف نیست.', 'info'); return; }
       const matrixLegend = event.target.closest('[data-matrix-legend]');
       if (matrixLegend) { toast('ماتریس یک سری فعالیت تک‌رنگ دارد و برای حفظ مقیاس شدت مخفی نمی‌شود.', 'info'); return; }
+      const moveButton = event.target.closest('[data-task-move]');
+      if (moveButton) {
+        const direction = moveButton.dataset.taskMove === 'up' ? 'up' : 'down';
+        const taskId = moveButton.dataset.taskId || '';
+        if (Execution.reorderWithinLane(state.tasks, taskId, direction)) {
+          persist(false);
+          render();
+          const restored = document.querySelector(`[data-task-move="${direction}"][data-task-id="${CSS.escape(taskId)}"]`);
+          restored?.focus({ preventScroll: true });
+        }
+        return;
+      }
+      const treemapLegend = event.target.closest('[data-treemap-legend]');
+      if (treemapLegend) {
+        const key = treemapLegend.dataset.treemapLegend;
+        const area = key === '__none__' ? '' : key;
+        const hidden = treemapHiddenAreas.has(area);
+        const visibleCount = treemapVisibleItems().length;
+        if (!hidden && visibleCount <= 1) { toast('حداقل یک حوزه باید در نقشه باقی بماند.', 'info'); return; }
+        if (hidden) treemapHiddenAreas.delete(area); else treemapHiddenAreas.add(area);
+        treemapActiveCell = -1;
+        renderTreemapLegend();
+        renderProjectTreemap();
+        return;
+      }
       const sankeyLegend = event.target.closest('[data-sankey-legend]');
       if (sankeyLegend) {
         const id = sankeyLegend.dataset.sankeyLegend;
@@ -3659,6 +3923,10 @@
           confirmLabel: 'حذف فاز'
         });
         if (!accepted) return;
+        // A phase lives inside the plan row, so its deletion needs its own
+        // tombstone; otherwise the other device's older plan snapshot would
+        // resurrect the phase on the next merge.
+        if (!recordDeletionTombstone('planPhases', { id: plan.id + ':' + phaseId })) return;
         for (const collection of ['tasks','projects','events','notes','timeBlocks','domains']) {
           for (const record of state[collection] || []) {
             if (record.planId === plan.id && record.planPhaseId === phaseId) record.planPhaseId = '';
@@ -3743,6 +4011,10 @@
       await installPrompt.userChoice;
       installPrompt = null; $('#installApp').hidden = true;
     });
+    // Keep the mobile glass lens glued to the active destination through rotation,
+    // keyboard resize and font-size changes.
+    window.addEventListener('resize', () => { syncMobileNavLens(); }, {passive:true});
+    window.visualViewport?.addEventListener('resize', () => { syncMobileNavLens(); }, {passive:true});
     bindFormControls();
   }
 
@@ -3751,6 +4023,7 @@
   // second time: every dashboard chart, the heatmap and the Sankey were built
   // twice on every cold boot. navigate() already sets the view and renders.
   navigate('home');
+  requestAnimationFrame(() => { syncMobileNavLens(); });
   // Offline support is started after the first paint is done. Registering the
   // worker inside boot made it download the whole precache list (fonts, icons,
   // every script) while the boot scripts were still arriving and the shell was
