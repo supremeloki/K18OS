@@ -155,8 +155,7 @@
     };
   }
 
-  function layoutSankey(model, width, options = {}) {
-    const w = Math.max(1, Math.round(Number(width) || 300));
+  function layoutSankey(model, width, options = {}) {    const w = Math.max(1, Math.round(Number(width) || 300));
     const nodeWidth = Math.max(10, Math.min(14, w * 0.025));
     const labelMargin = w < 460 ? 58 : 105;
     const horizontalSpan = Math.max(30, (w - labelMargin * 2 - nodeWidth) / 2);
@@ -232,5 +231,127 @@
     return { width: w, height, nodeWidth, nodes, links, scale };
   }
 
-  return { buildActivityMap, buildHeatmapCalendar, buildSankeyModel, layoutSankey, formatJalaliDate, TASK_STATES, PROJECT_STATES };
+  // ---------------------------------------------------------------------------
+  // Project portfolio + squarified treemap (Bruls, Huizing, van Wijk 2000).
+  //
+  // The treemap answers "how is my portfolio actually composed?" — not "how many
+  // projects have each status". Area is open work (open tasks + open phases), so a
+  // project that carries real weight gets a real tile. A portfolio with no open
+  // work falls back to one equal unit per project and says so.
+  // ---------------------------------------------------------------------------
+  function buildProjectPortfolio(projects = [], tasks = []) {
+    const list = Array.isArray(projects) ? projects.filter(project => project && project.id) : [];
+    const taskList = Array.isArray(tasks) ? tasks : [];
+    const items = list.map(project => {
+      const openTasks = taskList.filter(task => !task.done && task.projectId === project.id).length;
+      const phases = Array.isArray(project.phases) ? project.phases : [];
+      const openPhases = phases.filter(phase => phase && phase.status !== 'done').length;
+      return {
+        id: String(project.id),
+        label: String(project.name || 'پروژهٔ بی‌نام'),
+        area: String(project.area || ''),
+        status: String(project.status || ''),
+        openTasks,
+        openPhases,
+        totalPhases: phases.length,
+        weight: openTasks + openPhases
+      };
+    });
+    const withWork = items.filter(item => item.weight > 0);
+    const basis = withWork.length ? 'open-work' : 'count';
+    const source = basis === 'open-work' ? withWork : items;
+    return {
+      basis,
+      total: source.reduce((sum, item) => sum + Math.max(1, item.weight), 0),
+      items: source
+        .map(item => ({ ...item, value: Math.max(1, item.weight) }))
+        .sort((a, b) => b.value - a.value || String(a.label).localeCompare(String(b.label), 'fa'))
+    };
+  }
+
+  function worstAspect(row, side) {
+    let sum = 0, max = 0, min = Infinity;
+    for (const item of row) {
+      const area = Math.max(Number.EPSILON, item.area);
+      sum += area;
+      if (area > max) max = area;
+      if (area < min) min = area;
+    }
+    if (!sum || !min || !side) return Infinity;
+    return Math.max((side * side * max) / (sum * sum), (sum * sum) / (side * side * min));
+  }
+
+  // Lay one row of already-scaled areas into the current free rectangle.
+  // When the rectangle is wider than tall the row becomes a vertical column on
+  // the left; otherwise it becomes a horizontal strip on top. Returns the rect
+  // that is left for the next row.
+  function placeRow(row, rect, out) {
+    const rowArea = row.reduce((sum, item) => sum + item.area, 0);
+    if (!rowArea) return rect;
+    if (rect.w <= 0 || rect.h <= 0) {
+      for (const item of row) out.push({ ...item, x: rect.x, y: rect.y, w: 0, h: 0 });
+      return rect;
+    }
+    if (rect.w >= rect.h) {
+      const thickness = rowArea / rect.h;
+      let y = rect.y;
+      for (const item of row) {
+        const height = (item.area / rowArea) * rect.h;
+        out.push({ ...item, x: rect.x, y, w: thickness, h: height });
+        y += height;
+      }
+      return { x: rect.x + thickness, y: rect.y, w: Math.max(0, rect.w - thickness), h: rect.h };
+    }
+    const thickness = rowArea / rect.w;
+    let x = rect.x;
+    for (const item of row) {
+      const width = (item.area / rowArea) * rect.w;
+      out.push({ ...item, x, y: rect.y, w: width, h: thickness });
+      x += width;
+    }
+    return { x: rect.x, y: rect.y + thickness, w: rect.w, h: Math.max(0, rect.h - thickness) };
+  }
+
+  // Pure geometry: items in, pixel rectangles out. The caller supplies the real
+  // measured width, so the SVG never depends on a viewBox and never stretches.
+  function layoutTreemap(items = [], width = 0, height = 0) {
+    const w = Math.max(1, Math.round(Number(width) || 0));
+    const h = Math.max(1, Math.round(Number(height) || 0));
+    const source = (Array.isArray(items) ? items : [])
+      .filter(item => item && Number(item.value) > 0)
+      .map(item => ({ ...item, value: Number(item.value) }))
+      .sort((a, b) => b.value - a.value || String(a.label || '').localeCompare(String(b.label || ''), 'fa'));
+    if (!source.length) return { width: w, height: h, total: 0, cells: [] };
+    const total = source.reduce((sum, item) => sum + item.value, 0);
+    const scale = (w * h) / total;
+    const scaled = source.map(item => ({ ...item, area: item.value * scale }));
+    const cells = [];
+    let rect = { x: 0, y: 0, w, h };
+    let row = [];
+    for (const item of scaled) {
+      if (!row.length) { row.push(item); continue; }
+      const side = Math.min(rect.w, rect.h);
+      if (worstAspect(row, side) >= worstAspect([...row, item], side)) {
+        row.push(item);
+      } else {
+        rect = placeRow(row, rect, cells);
+        row = [item];
+      }
+    }
+    if (row.length) placeRow(row, rect, cells);
+
+    // Mirror horizontally: the largest tile starts at the top-right and every row
+    // advances right-to-left, which is the reading direction of the interface.
+    for (const cell of cells) {
+      cell.x = w - cell.x - cell.w;
+      cell.share = total ? cell.value / total : 0;
+      cell.percent = Math.round(cell.share * 100);
+    }
+    return { width: w, height: h, total, cells };
+  }
+
+  return {
+    buildActivityMap, buildHeatmapCalendar, buildSankeyModel, layoutSankey,
+    buildProjectPortfolio, layoutTreemap, formatJalaliDate, TASK_STATES, PROJECT_STATES
+  };
 });

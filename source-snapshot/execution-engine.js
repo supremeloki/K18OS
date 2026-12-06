@@ -10,7 +10,9 @@
   const LANES = Object.freeze(['inbox', 'now', 'next', 'someday']);
   const STATUSES = Object.freeze(['todo', 'in_progress', 'blocked', 'done']);
   const RECURRENCES = Object.freeze(['none', 'daily', 'weekly', 'monthly']);
-  const CAPACITY = Object.freeze({ now: 3, next: 5 });
+  // V6.1.6: lanes are no longer capped. NOW/NEXT/SOMEDAY are places the owner
+  // chooses, not quotas an import can enforce. Manual rank (task.order) decides
+  // what comes first inside a lane.
   const PRIORITY_WEIGHT = Object.freeze({ 'بالا': 0, 'متوسط': 1, 'پایین': 2 });
 
   function normalizeTags(value) {
@@ -32,11 +34,13 @@
     const repeat = RECURRENCES.includes(task.repeat) ? task.repeat : 'none';
     const due = Core.fromISO(task.due) ? task.due : '';
     const repeatUntil = repeat !== 'none' && Core.fromISO(task.repeatUntil) && due && task.repeatUntil >= due ? task.repeatUntil : '';
+    const rank = Number(task.order);
     return {
       ...task,
       lane: done ? 'done' : LANES.includes(task.lane) ? task.lane : 'inbox',
       done,
       status,
+      order: Number.isInteger(rank) && rank >= 0 ? rank : null,
       priority: ['بالا', 'متوسط', 'پایین'].includes(task.priority) ? task.priority : 'متوسط',
       due,
       time: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(task.time || '')) ? task.time : '',
@@ -49,19 +53,50 @@
     };
   }
 
+  // A lane is an ordered list, not a fixed-size bucket. Rank is stable, and any
+  // record without a rank yet falls back to its last-change time until the owner
+  // moves it once (the move freezes explicit ranks for the whole lane).
+  function compareLaneOrder(a, b) {
+    const aRank = Number.isInteger(a?.order) ? a.order : null;
+    const bRank = Number.isInteger(b?.order) ? b.order : null;
+    if (aRank !== null && bRank !== null && aRank !== bRank) return aRank - bRank;
+    if (aRank !== null && bRank === null) return -1;
+    if (aRank === null && bRank !== null) return 1;
+    return String(b?.updatedAt || b?.createdAt || '').localeCompare(String(a?.updatedAt || a?.createdAt || ''));
+  }
+
+  function sortLaneTasks(tasks, lane) {
+    return (Array.isArray(tasks) ? tasks : [])
+      .filter(task => !task.done && task.lane === lane)
+      .slice()
+      .sort(compareLaneOrder);
+  }
+
+  // Move one task one step up or down inside its own lane. Both tasks keep their
+  // lane; only the explicit rank changes. Returns false when already at an edge,
+  // so the UI can leave the arrow disabled instead of silently wrapping.
+  function reorderWithinLane(tasks, taskId, direction) {
+    const list = Array.isArray(tasks) ? tasks : [];
+    const task = list.find(item => item.id === taskId && !item.done);
+    if (!task || !LANES.includes(task.lane)) return false;
+    const ordered = sortLaneTasks(list, task.lane);
+    const index = ordered.findIndex(item => item.id === taskId);
+    const target = index + (direction === 'up' ? -1 : direction === 'down' ? 1 : 0);
+    if (index < 0 || target < 0 || target >= ordered.length) return false;
+    ordered.forEach((item, position) => { item.order = position; });
+    const rank = ordered[index].order;
+    ordered[index].order = ordered[target].order;
+    ordered[target].order = rank;
+    task.updatedAt = new Date().toISOString();
+    return true;
+  }
+
+  // V6.1.6 keeps the guard as a compatibility shim: a lane never rejects a task.
+  // The old capacity reason is gone; callers may keep using the same shape.
   function canMoveToLane(tasks, targetLane, excludeId = '') {
-    if (!LANES.includes(targetLane)) return { allowed: false, lane: targetLane, count: 0, limit: 0, reason: 'جایگاه انتخاب‌شده معتبر نیست.' };
-    const limit = CAPACITY[targetLane];
-    if (!limit) return { allowed: true, lane: targetLane, count: 0, limit: null, reason: '' };
+    if (!LANES.includes(targetLane)) return { allowed: false, lane: targetLane, count: 0, limit: null, reason: 'جایگاه انتخاب‌شده معتبر نیست.' };
     const count = (Array.isArray(tasks) ? tasks : []).filter(task => !task.done && task.lane === targetLane && task.id !== excludeId).length;
-    const allowed = count < limit;
-    return {
-      allowed,
-      lane: targetLane,
-      count,
-      limit,
-      reason: allowed ? '' : `ظرفیت ${targetLane.toUpperCase()} پر است (${limit}/${limit}). ابتدا یک کار را جابه‌جا یا تکمیل کن.`
-    };
+    return { allowed: true, lane: targetLane, count, limit: null, reason: '' };
   }
 
   function nextOccurrenceDate(baseDate, recurrence) {
@@ -110,6 +145,7 @@
     const sort = options.sort || 'updated_desc';
     const priority = task => PRIORITY_WEIGHT[task.priority] ?? 1;
     result = result.slice().sort((a, b) => {
+      if (sort === 'manual') return compareLaneOrder(a, b);
       if (sort === 'due_asc') {
         const ad = a.due || '9999-12-31', bd = b.due || '9999-12-31';
         return ad.localeCompare(bd) || String(a.time || '').localeCompare(String(b.time || ''));
@@ -136,7 +172,8 @@
   }
 
   return Object.freeze({
-    LANES, STATUSES, RECURRENCES, CAPACITY, normalizeTags, normalizeTask,
-    canMoveToLane, nextOccurrenceDate, diffTask, filterTasks, historyLabel
+    LANES, STATUSES, RECURRENCES, normalizeTags, normalizeTask,
+    canMoveToLane, sortLaneTasks, reorderWithinLane, compareLaneOrder,
+    nextOccurrenceDate, diffTask, filterTasks, historyLabel
   });
 });

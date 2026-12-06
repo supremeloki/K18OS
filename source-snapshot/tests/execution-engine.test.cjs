@@ -11,16 +11,45 @@ const tasks=[
   {id:'in1',title:'ورودی',lane:'inbox',status:'todo',priority:'متوسط',done:false,tags:['Research'],createdAt:'2026-11-20T13:00:00.000Z'}
 ];
 
-test('lane capacity prevents exceeding NOW 3 and NEXT 5 while allowing an edit within its own slot',()=>{
-  assert.deepEqual(Execution.canMoveToLane(tasks,'now','n2'),{allowed:true,lane:'now',count:2,limit:3,reason:''});
-  const fullNow=Execution.canMoveToLane(tasks,'now');
-  assert.equal(fullNow.allowed,false);
-  assert.equal(fullNow.limit,3);
-  assert.match(fullNow.reason,/ظرفیت NOW پر است/);
-  const next=[...tasks,...Array.from({length:4},(_,index)=>({id:'next-'+index,lane:'next',done:false}))];
-  assert.equal(Execution.canMoveToLane(next,'next').allowed,false);
+test('lanes are unbounded and reject only invalid destinations',()=>{
+  // V6.1.6: capacity is gone. A lane is an ordered list, never a fixed bucket.
+  assert.deepEqual(Execution.canMoveToLane(tasks,'now','n2'),{allowed:true,lane:'now',count:2,limit:null,reason:''});
+  assert.equal(Execution.canMoveToLane(tasks,'now').allowed,true);
+  assert.equal(Execution.canMoveToLane(tasks,'now').limit,null);
+  const crowded=[...tasks,...Array.from({length:12},(_,index)=>({id:'next-'+index,lane:'next',done:false}))];
+  assert.equal(Execution.canMoveToLane(crowded,'next').allowed,true);
+  assert.equal(Execution.canMoveToLane(crowded,'next').count,13);
   assert.equal(Execution.canMoveToLane(tasks,'inbox').allowed,true);
-  assert.equal(Execution.canMoveToLane(tasks,'invalid').allowed,false);
+  const invalid=Execution.canMoveToLane(tasks,'invalid');
+  assert.equal(invalid.allowed,false);
+  assert.equal(invalid.limit,null);
+});
+
+test('manual ordering sorts by rank and moves one step without leaving the lane',()=>{
+  const make=()=>[
+    {id:'a',title:'A',lane:'now',done:false,order:0},
+    {id:'b',title:'B',lane:'now',done:false,order:1},
+    {id:'c',title:'C',lane:'now',done:false,order:2},
+    {id:'x',title:'X',lane:'next',done:false,order:0}
+  ];
+  assert.deepEqual(Execution.sortLaneTasks(make(),'now').map(task=>task.id),['a','b','c']);
+  assert.equal(Execution.reorderWithinLane(make(),'b','up'),true);
+  const moved=make();
+  Execution.reorderWithinLane(moved,'c','up');
+  assert.deepEqual(Execution.sortLaneTasks(moved,'now').map(task=>task.id),['a','c','b']);
+  assert.deepEqual(moved.map(task=>task.lane),['now','now','now','next']);
+  // Edges refuse instead of wrapping.
+  assert.equal(Execution.reorderWithinLane(make(),'a','up'),false);
+  assert.equal(Execution.reorderWithinLane(make(),'c','down'),false);
+  assert.equal(Execution.reorderWithinLane(make(),'missing','up'),false);
+  // Unranked records fall back to recency until the first manual move.
+  const unranked=[
+    {id:'old',lane:'next',done:false,createdAt:'2026-11-01T00:00:00.000Z'},
+    {id:'new',lane:'next',done:false,createdAt:'2026-11-20T00:00:00.000Z'}
+  ];
+  assert.deepEqual(Execution.sortLaneTasks(unranked,'next').map(task=>task.id),['new','old']);
+  assert.equal(Execution.reorderWithinLane(unranked,'old','up'),true);
+  assert.deepEqual(Execution.sortLaneTasks(unranked,'next').map(task=>task.id),['old','new']);
 });
 
 test('tags normalize to unique, bounded Persian/Latin labels',()=>{

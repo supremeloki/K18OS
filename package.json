@@ -1,6 +1,6 @@
 {
   "name": "k18os-cloud-api",
-  "version": "6.1.5",
+  "version": "6.1.6",
   "private": true,
   "description": "Private cloud persistence API for K18OS PWA",
   "engines": {

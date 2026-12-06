@@ -261,7 +261,7 @@ async function auditStoredXss(page) {
     desktop.on('console', message => { if (message.type() === 'error') desktopDiagnostics.consoleErrors.push(message.text()); });
     desktop.on('requestfailed', request => desktopDiagnostics.requestFailures.push({ url: request.url(), error: request.failure()?.errorText }));
     await waitForReady(desktop, desktopDiagnostics);
-    assert.equal(await desktop.title(), 'K18OS V6.1.5 — سیستم‌عامل شخصی');
+    assert.equal(await desktop.title(), 'K18OS V6.1.6 — سیستم‌عامل شخصی');
     assert.ok(await desktop.locator('#sideNav').isVisible(), 'desktop sidebar navigation must be visible');
     assert.ok(!(await desktop.locator('#mobileNav').isVisible()), 'mobile navigation must be hidden on desktop');
     assert.equal(await desktop.locator('#sideNav [data-view]').count(), 6, 'desktop navigation has six destinations');
@@ -519,7 +519,8 @@ async function auditStoredXss(page) {
     assert.ok(recurrenceState.actions.includes('completed'));
     assert.ok(recurrenceState.actions.includes('recurrence_created'));
 
-    // Fill the NOW lane and prove the UI refuses a fourth active item.
+    // V6.1.6 has no lane ceiling: a fourth active NOW item is accepted, stays in
+    // NOW, and the lane is ordered manually instead of overflowing into NEXT.
     await addTask('کار NOW دوم E2E',{lane:'now',status:'todo'});
     await addTask('کار NOW سوم E2E',{lane:'now',status:'todo'});
     await desktop.evaluate(() => window.K18OS.navigate('home'));
@@ -528,13 +529,80 @@ async function auditStoredXss(page) {
     await chooseOption(desktop, 'lane', 'now');
     await chooseOption(desktop, 'status', 'todo');
     await desktop.locator('#entityForm button[type="submit"]').click();
-    await desktop.waitForFunction(() => document.querySelector('#toast').textContent.includes('ظرفیت NOW پر است'));
-    const nowCount = await desktop.evaluate(() => window.K18OS.getState().tasks.filter(item=>!item.done&&item.lane==='now').length);
-    assert.equal(nowCount,3,'NOW must never exceed three active tasks');
-    await desktop.locator('#closeModal').click();
+    await desktop.waitForFunction(
+      () => window.K18OS.getState().tasks.some(item => item.title === 'کار NOW چهارم E2E' && !item.done && item.lane === 'now'),
+      null, { timeout: 10000 }
+    );
+    const laneState = await desktop.evaluate(() => {
+      const titles = ['کار NOW دوم E2E','کار NOW سوم E2E','کار NOW چهارم E2E'];
+      return window.K18OS.getState().tasks
+        .filter(item => titles.includes(item.title))
+        .map(item => ({ title: item.title, lane: item.lane, done: item.done }));
+    });
+    assert.equal(laneState.length, 3, 'every manually created NOW task must persist');
+    assert.ok(laneState.every(item => item.lane === 'now' && !item.done),
+      'no task may be demoted out of NOW: ' + JSON.stringify(laneState));
 
-    // Verify Home date ranges, metrics, completion drill-down and persistence after reload.
+    // Manual priority: ▲ moves the last NOW card exactly one slot up, the move is
+    // persisted on the task, and the re-render keeps the new position.
+    const manualBefore = await desktop.evaluate(() => {
+      const rows = [...document.querySelectorAll('#homeNow article.task-row[data-task-id]')];
+      const last = rows[rows.length - 1];
+      return last ? { id: last.dataset.taskId, index: rows.length - 1, count: rows.length } : null;
+    });
+    assert.ok(manualBefore && manualBefore.count >= 2, 'manual ordering needs at least two NOW cards on the board');
+    await desktop.locator(`#homeNow [data-task-move="up"][data-task-id="${manualBefore.id}"]`).click();
+    const manualAfter = await desktop.evaluate(id => {
+      const rows = [...document.querySelectorAll('#homeNow article.task-row[data-task-id]')];
+      const task = window.K18OS.getState().tasks.find(item => item.id === id);
+      return { index: rows.findIndex(node => node.dataset.taskId === id), rank: task?.order ?? null };
+    }, manualBefore.id);
+    assert.equal(manualAfter.index, manualBefore.index - 1, '▲ must move the card exactly one slot up');
+    assert.ok(Number.isInteger(manualAfter.rank), 'a manual move must persist an explicit rank on the task');
+
+    // Home is one tidy column: the charts sit inside a collapsed <details>, so the
+    // boards above stay readable. Prove it starts closed, test the treemap that
+    // replaced the portfolio doughnut, then open it to reach the range controls.
     await desktop.evaluate(() => window.K18OS.navigate('home'));
+    assert.equal(await desktop.locator('#homeMore').evaluate(node => node.open), false,
+      'the analytics block must be collapsed by default');
+    const treemap = desktop.locator('#projectTreemapSvg');
+    assert.equal(await treemap.count(), 1, 'the project portfolio must render as a treemap');
+    assert.equal(await treemap.getAttribute('viewBox'), null, 'the treemap must use real pixels, not a viewBox');
+    assert.ok(Number(await treemap.getAttribute('width')) > 0, 'the treemap must measure its box');
+    assert.ok(await desktop.locator('#projectTreemapLegend [data-treemap-legend]').count() >= 1,
+      'the treemap legend must list the visible areas');
+    assert.equal(await desktop.locator('#projectDistribution table.sr-only').count(), 1,
+      'the treemap must expose an accessible table');
+    await treemap.focus();
+    await desktop.keyboard.press('ArrowLeft');
+    await desktop.waitForFunction(
+      () => Boolean(document.querySelector('#projectTreemapSvg')?.getAttribute('aria-activedescendant')),
+      null, { timeout: 5000 }
+    );
+    assert.ok((await desktop.locator('#projectTreemapStatus').innerText()).length > 0,
+      'the treemap cursor must be announced in the live region');
+    // Any width change re-renders the SVG through ResizeObserver; the keyboard
+    // cursor must survive that rewrite instead of silently dropping to <body>.
+    await desktop.evaluate(() => {
+      const box = document.querySelector('#projectDistribution');
+      if (box) box.style.maxWidth = '92%';
+    });
+    await desktop.waitForTimeout(250);
+    assert.equal(await desktop.evaluate(() => document.activeElement?.id), 'projectTreemapSvg',
+      'a resize re-render must keep the treemap keyboard focus');
+    await desktop.evaluate(() => {
+      const box = document.querySelector('#projectDistribution');
+      if (box) box.style.maxWidth = '';
+    });
+    await desktop.waitForTimeout(200);
+    await desktop.keyboard.press('Escape');
+    await desktop.waitForFunction(
+      () => document.querySelector('#projectTreemapSvg')?.getAttribute('aria-activedescendant') === null,
+      null, { timeout: 5000 }
+    );
+
+    await desktop.locator('#homeMore > summary').click();
     await desktop.locator('#homeRangeControls [data-home-range="7"]').click();
     assert.ok((await desktop.locator('#homeRangeLabel').innerText()).length>0);
     assert.notEqual((await desktop.locator('#homePeriodCreated').innerText()).trim(),'۰');
@@ -557,6 +625,7 @@ async function auditStoredXss(page) {
     },recurringTitle);
     assert.ok(persisted.task && persisted.history && persisted.linkedProject,'task, project relationship and history must survive reload');
     await desktop.evaluate(() => window.K18OS.navigate('home'));
+    await desktop.locator('#homeMore > summary').click();
     await desktop.locator('#homeRangeControls [data-home-range="30"]').click();
     await checkNoHorizontalOverflow(desktop, 'desktop 1440px');
     await desktop.screenshot({ path: path.join(OUTPUT_DIR, 'desktop-1440x960.png'), fullPage: true });
@@ -594,7 +663,17 @@ async function auditStoredXss(page) {
     // Browser-owned permission is granted only through an explicit user action in a secure context.
     await desktop.context().grantPermissions(['notifications'], { origin: new URL(BASE_URL).origin });
     await desktop.locator('#enableNotifications').click();
-    await desktop.waitForFunction(() => 'Notification' in window && Notification.permission === 'granted');
+    const permissionState = async () => desktop.evaluate(() => ({
+      permission: 'Notification' in window ? Notification.permission : 'missing',
+      secure: window.isSecureContext,
+      status: document.querySelector('#notificationEngineStatus')?.textContent || ''
+    }));
+    await desktop.waitForFunction(
+      () => 'Notification' in window && Notification.permission === 'granted',
+      null, { timeout: 10_000 }
+    ).catch(async error => {
+      throw new Error('browser notification permission was not granted: ' + JSON.stringify(await permissionState()) + '; cause: ' + error.message);
+    });
     await desktop.waitForFunction(() => JSON.parse(localStorage.getItem('k18os.notification-preferences.v1') || '{}').channels?.browser === true);
     await desktop.locator('#testNotification').click();
     await desktop.waitForFunction(() => document.querySelector('#notificationEngineStatus').textContent.includes('موفقیت'));
@@ -883,9 +962,13 @@ async function auditStoredXss(page) {
     const expectedConflictNoise = message => /status of 409 \(Conflict\)/.test(message);
     const unexpectedDesktopErrors = desktopDiagnostics.consoleErrors.filter(message => !expectedConflictNoise(message));
     assert.deepEqual(unexpectedDesktopErrors, [], 'desktop console errors: ' + unexpectedDesktopErrors.join(' | '));
-    // Chrome re-requests the favicon on every navigation and aborts the duplicate;
-    // that is the only tolerated abort, and no hard failure is allowed at all.
-    const toleratedAbort = failure => failure.error === 'net::ERR_ABORTED' && /\/icon\.(svg|webp|png)$/.test(failure.url);
+    // Chrome re-requests the favicon on every navigation and aborts the duplicate.
+    // It also cancels an in-flight self-hosted font when a layout change removes the
+    // only text using that face; the same face is requested again right away. Both
+    // are cancellations, never a refusal: a missing font or a CSP block shows up as
+    // ERR_FAILED / ERR_BLOCKED_BY_CSP and still fails this gate.
+    const toleratedAbort = failure => failure.error === 'net::ERR_ABORTED'
+      && (/\/icon\.(svg|webp|png)$/.test(failure.url) || /\/fonts\/[^/]+\.woff2$/.test(failure.url));
     assert.deepEqual(desktopDiagnostics.requestFailures.filter(failure => !toleratedAbort(failure)), [], 'desktop failed requests: ' + JSON.stringify(desktopDiagnostics.requestFailures));
     assert.deepEqual(mobileDiagnostics.consoleErrors, [], 'mobile console errors: ' + mobileDiagnostics.consoleErrors.join(' | '));
     assert.deepEqual(mobileDiagnostics.requestFailures.filter(failure => !toleratedAbort(failure)), [], 'mobile failed requests: ' + JSON.stringify(mobileDiagnostics.requestFailures));

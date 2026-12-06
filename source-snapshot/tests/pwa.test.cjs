@@ -156,7 +156,7 @@ test('initial splash uses the ThinkingOrbs Composing canvas and clears as soon a
   assert.ok(buildScript.includes("grep -q 'id=") && buildScript.includes("thinkingOrb"), 'production build must assert the orb canvas is shipped');
   assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 250' public/orb-loader.js"));
 
-  assert.match(sw, /k18os-v6-1-5-release-\d+/, 'shell cache must be versioned so updates purge stale assets');
+  assert.match(sw, /k18os-v6-1-6-release-\d+/, 'shell cache must be versioned so updates purge stale assets');
   assert.match(orbLoader, /MIN_VISIBLE_MS = 250/);
   assert.match(orbLoader, /BOOT_TIMEOUT_MS = 8000/);
   assert.match(orbLoader, /splashRecovery/);
@@ -176,6 +176,25 @@ test('initial splash uses the ThinkingOrbs Composing canvas and clears as soon a
   const design = read('design-system.css');
   assert.match(design, /\.modal-backdrop\{z-index:100\}/, 'task dialog must stack above the mobile navigation');
   assert.match(read('styles.css'), /\.mobile-nav\{[\s\S]*?z-index:60/, 'mobile navigation keeps its own layer');
+});
+
+test('no later stylesheet cancels the glass button appearance', () => {
+  const styles = read('styles.css');
+  const design = read('design-system.css');
+  const paintedRules = (source, selector) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return [...source.matchAll(new RegExp(escaped + '\\{[^}]*\\}', 'g'))]
+      .map(match => match[0])
+      .filter(rule => /background/.test(rule));
+  };
+  const buttons = paintedRules(styles, '.btn');
+  const primary = paintedRules(styles, '.btn.primary');
+  assert.ok(buttons.length >= 2, 'the base rule and the glass rule both live in styles.css');
+  assert.match(buttons[buttons.length - 1], /--glass-border/, 'the last .btn paint must be the glass one');
+  assert.match(primary[primary.length - 1], /#041416/, 'the last .btn.primary paint must be the filled accent one');
+  assert.deepEqual(paintedRules(design, '.btn'), [], 'design-system.css must never repaint the button background');
+  assert.deepEqual(paintedRules(design, '.btn.primary'), [], 'design-system.css must never repaint the primary action');
+  assert.ok(!design.includes('.btn.ghost'), 'the ghost variant belongs to the single .btn source');
 });
 
 test('Vercel cloud state API uses the supported Web Fetch export contract', () => {
@@ -275,13 +294,20 @@ test('V4.6 starts without seeded projects or life areas', () => {
   assert.match(app, /const LEGACY_DOMAIN_SEEDS/);
 });
 
-test('Home doughnut charts and empty activity states are data-driven', () => {
-  assert.match(html, /analytics-panel--donut/);
-  assert.match(app, /function renderDonut/);
+test('the home portfolio chart is a data-driven treemap, not a doughnut', () => {
+  assert.match(html, /id="projectDistribution"/);
+  assert.match(html, /projectTreemapLegend/);
+  assert.match(html, /projectTreemapStatus/);
+  assert.match(app, /function renderProjectTreemap/);
+  assert.match(app, /K18Charts\.layoutTreemap/);
+  assert.match(app, /role="listbox"/);
+  assert.match(app, /sr-only/);
+  assert.doesNotMatch(html, /portfolio-panel[^>]*analytics-panel--donut/,
+    'the portfolio doughnut was replaced by the treemap');
   assert.match(app, /state\.tasks\.filter/);
   assert.match(app, /state\.projects\.filter/);
   assert.match(app, /هنوز فعالیتی ثبت نشده/);
-  assert.match(app, /هنوز پروژه‌ای ثبت نشده/);
+  assert.match(app, /پروژه‌ای برای نمایش نیست/);
 });
 
 test('V4.6 domain create, edit and delete actions are wired', () => {
@@ -473,7 +499,7 @@ test('Phase 6 execution workflows are integrated and history is durable', () => 
 test('phase 8–10 engines are shipped and wired before the app modules',()=>{assert.match(html,/time-engine\.js/);assert.match(html,/life-domain-engine\.js/);assert.ok(html.indexOf('time-engine.js')<html.indexOf('app.js'));assert.ok(html.indexOf('life-domain-engine.js')<html.indexOf('app.js'));assert.match(buildScript,/public\/time-engine\.js/);assert.match(buildScript,/public\/life-domain-engine\.js/);});
 test('twelve-domain registry and review UI plus settings controls are present',()=>{assert.match(app,/window\.K18LifeDomains/);assert.match(app,/data-domain-template/);assert.match(app,/saveDomainReview/);assert.match(html,/id="timeZoneSelect"/);assert.match(html,/id="notificationsEnabled"/);assert.match(html,/id="weeklyReviewDay"/);assert.match(html,/id="settingsDiagnostics"/);});
 
-test('Phase 8 TimeBlock is included in the versioned offline shell',()=>{const dataLayer=read('data-layer.js');assert.match(sw,/k18os-v6-1-5-release-\d+/);assert.match(sw,/\.\/time-engine\.js/);assert.match(sw,/\.\/life-domain-engine\.js/);assert.match(html,/id="calendarAddTimeBlock"/);assert.match(html,/id="timeAllocationSummary"/);assert.match(app,/Time\.normalizeTimeBlock/);assert.match(dataLayer,/CURRENT_SCHEMA_VERSION = 9/);});
+test('Phase 8 TimeBlock is included in the versioned offline shell',()=>{const dataLayer=read('data-layer.js');assert.match(sw,/k18os-v6-1-6-release-\d+/);assert.match(sw,/\.\/time-engine\.js/);assert.match(sw,/\.\/life-domain-engine\.js/);assert.match(html,/id="calendarAddTimeBlock"/);assert.match(html,/id="timeAllocationSummary"/);assert.match(app,/Time\.normalizeTimeBlock/);assert.match(dataLayer,/CURRENT_SCHEMA_VERSION = 9/);});
 
 test('Phase 9 domain review saves are upserts by domain, cadence and date',()=>{const dataLayer=read('data-layer.js');assert.match(app,/state\.reviews\.find\(item=>item\.domainId===review\.domainId&&item\.period===review\.period&&item\.date===review\.date\)/);assert.match(dataLayer,/duplicate domain review for the same domain, period and date/);});
 
@@ -490,7 +516,7 @@ test('Phase 9 DomainEntry is versioned, offline-safe and separates objective fro
   assert.match(app,/getLatestDomainEntry/);
   assert.match(lifeDomains,/getDomainEntryHistory/);
   assert.match(api,/schemaVersion \|\| 0\) >= 8/);
-  assert.match(sw,/k18os-v6-1-5-release-\d+/);
+  assert.match(sw,/k18os-v6-1-6-release-\d+/);
   assert.match(designSystem,/domain-entry-form/);
   assert.match(browser,/DomainEntry must persist across a full reload/);
   assert.match(browser,/mobile 390px with Phase 9 domain entry form/);
@@ -567,9 +593,32 @@ test('deployment applies baseline browser security headers without an unsafe bla
 });
 
 test('PWA update uses a distinct cache namespace and retires the old cache only on activation', () => {
-  assert.match(sw, /k18os-v6-1-5-release-\d+/);
+  assert.match(sw, /k18os-v6-1-6-release-\d+/);
   assert.match(sw, /keys\.filter\(key => key !== CACHE_NAME\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
+});
+
+test('the glass backdrop and the mobile lens ship in the offline shell', () => {
+  const glass = read('glass-fold.js');
+  assert.match(html, /<script src="glass-fold\.js" defer><\/script>/, 'the backdrop loads before app.js');
+  assert.ok(html.indexOf('glass-fold.js') < html.indexOf('app.js'), 'the backdrop must boot before the app renders');
+  assert.ok(sw.includes('./glass-fold.js'), 'the backdrop must be precached in the app shell');
+  assert.match(glass, /prefers-reduced-motion/);
+  assert.match(glass, /requestAnimationFrame/);
+  assert.match(glass, /document\.hidden/);
+  assert.match(glass, /glass-fold-fallback/, 'a browser without WebGL must fall back to the CSS gradient');
+  assert.match(glass, /getContext\('webgl'/);
+  assert.match(app, /function syncMobileNavLens/);
+  assert.match(app, /mobile-nav-lens/);
+  assert.match(app, /window\.addEventListener\('resize', \(\) => \{ syncMobileNavLens\(\); \}/);
+  assert.match(designSystem, /\.glass-fold\{/);
+  assert.match(designSystem, /--glass-tint:/);
+  assert.match(designSystem, /\.mobile-nav-lens\{/);
+  assert.match(designSystem, /backdrop-filter:blur\(26px\)/);
+  assert.ok(designSystem.includes('.mobile-nav-lens,.mobile-nav button,.mobile-nav button svg{transition:none!important}'),
+    'the mobile bar must drop its motion when the user asks for less');
+  assert.ok(buildScript.includes('source-snapshot/glass-fold.js'), 'the build must copy the backdrop');
+  assert.match(read('package.json'), /node --check glass-fold\.js/);
 });
 
 test('settings expose Crimson theme and accessible 24-hour time pickers', () => {
@@ -926,7 +975,7 @@ test('the production build collapses the deferred modules into one ordered kerne
   const sourceTags = bundler.deferredScripts(html);
   const sources = sourceTags.map(tag => tag.src).filter(src => src !== 'orb-loader.js');
   assert.deepEqual(sources, ['time-engine.js', 'core.js', 'execution-engine.js', 'project-engine.js', 'plan-engine.js',
-    'data-layer.js', 'life-domain-engine.js', 'charts.js', 'app.js', 'notifications.js', 'settings.js'],
+    'data-layer.js', 'life-domain-engine.js', 'charts.js', 'glass-fold.js', 'app.js', 'notifications.js', 'settings.js'],
     'the kernel must keep the document order of index.html');
   assert.equal(sourceTags[0].src, 'orb-loader.js', 'the splash orb keeps its own leading tag');
 
@@ -997,8 +1046,8 @@ test('the production build collapses the deferred modules into one ordered kerne
     for (const source of sources) {
       assert.ok(!artifactSw.includes("'./" + source + "'"), 'the precache list must drop ' + source);
     }
-    const release = Number(sw.match(/k18os-v6-1-5-release-(\d+)/)[1]);
-    assert.ok(artifactSw.includes('k18os-v6-1-5-release-' + (release + 1)),
+    const release = Number(sw.match(/k18os-v6-1-6-release-(\d+)/)[1]);
+    assert.ok(artifactSw.includes('k18os-v6-1-6-release-' + (release + 1)),
       'a new bundle needs a fresh cache namespace so stale modules cannot be reused');
     const precached = [...artifactSw.matchAll(/'(\.\/[^']+)'/g)].map(match => match[1]);
     assert.ok(precached.length >= 15, 'the precache list must stay complete');

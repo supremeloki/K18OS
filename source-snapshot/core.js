@@ -125,6 +125,11 @@
       seenTags.add(key); tags.push(tag);
     }
     const recurrences = ['none', 'daily', 'weekly', 'monthly'];
+    // Manual priority is an explicit rank the owner sets inside a lane. It is not
+    // a capacity rule: any number of tasks may sit in NOW, NEXT or SOMEDAY and the
+    // owner decides the order. A missing rank stays null so legacy records fall
+    // back to their last-change time until the first manual move freezes the list.
+    const rank = Number(source.order);
     return {
       ...source,
       id: String(source.id || ''),
@@ -132,6 +137,7 @@
       lane,
       done,
       status,
+      order: Number.isInteger(rank) && rank >= 0 ? rank : null,
       priority: ['بالا', 'متوسط', 'پایین'].includes(source.priority) ? source.priority : 'متوسط',
       due: fromISO(source.due) ? source.due : '',
       time: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(source.time || '')) ? source.time : '',
@@ -188,20 +194,9 @@
     const teams = Array.isArray(source.teams) && source.teams.length ? source.teams : defaults.teams.map(team => ({ ...team }));
     const merged = { ...defaults, ...source, teams };
     merged.tasks = (Array.isArray(source.tasks) ? source.tasks : []).map(normaliseTask).filter(task => task.title);
-    // Preserve every task while repairing imported queues to the execution limits.
-    let nowCount = 0;
-    let nextCount = 0;
-    for (const task of merged.tasks) {
-      if (task.done) continue;
-      if (task.lane === 'now') {
-        if (nowCount < 3) nowCount++;
-        else if (nextCount < 5) { task.lane = 'next'; nextCount++; }
-        else task.lane = 'someday';
-      } else if (task.lane === 'next') {
-        if (nextCount < 5) nextCount++;
-        else task.lane = 'someday';
-      }
-    }
+    // V6.1.6: the owner prioritises by hand. Imported workspaces keep every task in
+    // the lane it was written to — nothing is silently demoted to NEXT or SOMEDAY
+    // because a fixed capacity was full.
     merged.projects = Array.isArray(source.projects) ? source.projects : defaults.projects.map(project => ({ ...project }));
     merged.domains = Array.isArray(source.domains) ? source.domains : defaults.domains.map(domain => ({ ...domain }));
     merged.events = (Array.isArray(source.events) ? source.events : []).map(event => normaliseEvent(event, teams)).filter(event => event.title);

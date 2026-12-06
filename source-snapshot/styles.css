@@ -363,11 +363,17 @@ body{font-family:"Vazirmatn",Tahoma,Arial,sans-serif;letter-spacing:0}
    throttled phone that was the largest single paint cost on the dashboard. The
    top bar and the mobile nav keep theirs because content really does scroll
    under them. */
+/* The single source of truth for every button. There is exactly one paint layer
+   for .btn in the whole stylesheet pair (see the regression test in
+   tests/pwa.test.cjs): an earlier flat override in this file and another in
+   design-system.css used to cancel this glass look half-way down the cascade. */
 .btn{border:1px solid var(--glass-border);border-radius:12px;background:linear-gradient(145deg,color-mix(in srgb,var(--surface2) 78%,transparent),color-mix(in srgb,var(--surface) 92%,transparent));color:var(--text);box-shadow:inset 0 1px 0 var(--glass-shine),0 5px 16px #00000018;font-weight:600}
 .btn:hover{border-color:color-mix(in srgb,var(--accent) 42%,var(--line));background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 12%,var(--surface2)),var(--surface));transform:translateY(-1px);box-shadow:inset 0 1px 0 var(--glass-shine),0 8px 22px #00000022}
 .btn:active,.icon-btn:active,.filter:active,.hub-card:active{transform:scale(.98)}
-.btn.primary{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 54%,var(--glass-border));background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 23%,var(--surface)),color-mix(in srgb,var(--accent) 8%,var(--surface2)));box-shadow:inset 0 1px 0 #ffffff20,0 6px 20px var(--accent-glow)}
-.btn.primary:hover{color:var(--text);border-color:var(--accent);background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 30%,var(--surface)),color-mix(in srgb,var(--accent) 12%,var(--surface2)))}
+/* The primary action is the one "cool" filled variant: a bright accent surface
+   keeps a single dark ink that passes AA on every theme, including light. */
+.btn.primary{color:#041416;border-color:color-mix(in srgb,var(--accent) 62%,var(--glass-border));background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 94%,#ffffff),color-mix(in srgb,var(--accent) 82%,#041416 18%));box-shadow:inset 0 1px 0 #ffffff40,0 6px 20px var(--accent-glow)}
+.btn.primary:hover{color:#041416;border-color:var(--accent);background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 100%,#ffffff),color-mix(in srgb,var(--accent) 90%,#041416 10%));box-shadow:inset 0 1px 0 #ffffff52,0 8px 24px var(--accent-glow)}
 .btn.danger{color:var(--red);border-color:color-mix(in srgb,var(--red) 32%,var(--line))}
 .btn.ghost{background:color-mix(in srgb,var(--surface) 48%,transparent)}
 .icon-btn{border:1px solid var(--glass-border);background:linear-gradient(145deg,color-mix(in srgb,var(--surface2) 82%,transparent),color-mix(in srgb,var(--surface) 94%,transparent));box-shadow:inset 0 1px 0 var(--glass-shine),0 4px 14px #00000018}
@@ -534,9 +540,6 @@ body.app-booting .app,body.app-booting #mobileNav{visibility:hidden}
 .hub-directory-card:hover{transform:none;background:var(--surface2);border-color:var(--accent);box-shadow:none}
 .hub-card-icon{background:var(--surface2);border-color:var(--line);color:var(--accent)}
 .hub-card-bottom{border-color:var(--line)}
-.btn{min-height:40px;border-radius:9px;background:var(--surface2);border-color:var(--line);color:var(--text)}
-.btn:hover{background:var(--surface3);border-color:var(--accent)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#0c171c}
 .filter{border-color:var(--line);background:var(--surface);color:var(--muted);border-radius:8px}
 .filter.active{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 50%,var(--line));color:var(--accent)}
 .task-row,.inbox-item,.week-agenda-item{background:var(--surface2);border-color:var(--line)}
@@ -687,7 +690,7 @@ body.app-booting .app,body.app-booting #mobileNav{visibility:hidden}
 @media(max-width:360px){.theme-choice{gap:6px;padding:7px}.theme-preview{width:36px;height:40px;padding:5px}.theme-choice b{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.theme-choice{transition:none}}
 
-/* K18OS 6.1.5 — master plan: one life phase as a labelled container */
+/* K18OS 6.1.6 — master plan: one life phase as a labelled container */
 .plan-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
 .plan-summary-cell{display:grid;gap:4px;padding:13px 15px;border:1px solid var(--line);border-radius:14px;background:var(--surface);min-width:0}
 .plan-summary-cell small{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

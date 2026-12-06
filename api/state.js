@@ -5,6 +5,44 @@ const STATE_PATH = 'k18os/workspace-state.json';
 const MAX_BYTES = 2 * 1024 * 1024;
 const SYNC_KEY_HEADER = 'x-k18os-key';
 const MIN_KEY_LENGTH = 24;
+// A single device syncs on focus/online plus a manual button, so 60 authenticated
+// requests per minute is generous for the owner and useless for a key-guessing loop.
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_REQUESTS = 60;
+const RATE_MAX_FAILURES = 10;
+const RATE_BUCKET_LIMIT = 512;
+const rateBuckets = new Map();
+
+function clientAddress(request) {
+  const forwarded = String(request.headers.get('x-forwarded-for') || '');
+  const first = forwarded.split(',')[0].trim();
+  return first || String(request.headers.get('x-real-ip') || '').trim() || 'unknown';
+}
+
+function takeRateToken(bucketKey, limit, now = Date.now()) {
+  let bucket = rateBuckets.get(bucketKey);
+  if (!bucket || now >= bucket.resetAt) {
+    bucket = { count: 0, resetAt: now + RATE_WINDOW_MS };
+    rateBuckets.set(bucketKey, bucket);
+  }
+  bucket.count += 1;
+  return {
+    allowed: bucket.count <= limit,
+    retryAfter: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))
+  };
+}
+
+// Keep the in-memory table bounded on a warm instance; a cold start simply resets it.
+function pruneRateBuckets(now = Date.now()) {
+  if (rateBuckets.size < RATE_BUCKET_LIMIT) return;
+  for (const [key, bucket] of rateBuckets) {
+    if (now >= bucket.resetAt) rateBuckets.delete(key);
+  }
+}
+
+function rateLimited(retryAfter) {
+  return json({ error: 'Too many requests; slow down and try again' }, 429, { 'Retry-After': String(retryAfter) });
+}
 
 // The public deployment is readable by anyone who knows the URL, so the data
 // endpoint carries its own authentication. The key never reaches the client
@@ -92,7 +130,15 @@ async function handler(request) {
     // misconfigured. A deploy without the key must be fixed, not opened.
     return json({ error: 'Sync API is not configured' }, 503);
   }
+  const now = Date.now();
+  pruneRateBuckets(now);
+  const budget = takeRateToken('request:' + clientAddress(request), RATE_MAX_REQUESTS, now);
+  if (!budget.allowed) return rateLimited(budget.retryAfter);
   if (!keyMatches(suppliedSyncKey(request), configuredKey)) {
+    // Guessing a 24+ character key is only viable at volume, so failed attempts have
+    // a much tighter budget than ordinary sync requests from the same address.
+    const failures = takeRateToken('failure:' + clientAddress(request), RATE_MAX_FAILURES, now);
+    if (!failures.allowed) return rateLimited(failures.retryAfter);
     return json({ error: 'A valid sync key is required' }, 401, { 'WWW-Authenticate': 'K18OS-Key' });
   }
   if (request.method !== 'GET' && request.method !== 'PUT') {

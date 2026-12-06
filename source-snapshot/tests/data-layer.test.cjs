@@ -358,6 +358,40 @@ test('local and cloud deletion tombstones are applied consistently during worksp
   assert.equal(withTaskHistory.tasks.some(item=>item.id==='t-now'),false);
 });
 
+test('multi-device merge unions plan phases instead of dropping the other device phase edit',()=>{
+  const local={...defaults(),updatedAt:'2026-11-24T12:05:00.000Z',plans:[{id:'plan-1',title:'پلن زندگی',status:'active',phases:[
+    {id:'phase-a',title:'فاز الف',status:'active',order:0},
+    {id:'phase-b',title:'فاز ب',status:'planned',order:1}
+  ]}]};
+  const remote={...defaults(),updatedAt:'2026-11-24T11:55:00.000Z',plans:[{id:'plan-1',title:'پلن زندگی',status:'active',phases:[
+    {id:'phase-a',title:'فاز الف',status:'planned',order:0},
+    {id:'phase-c',title:'فاز ج',status:'planned',order:1}
+  ]}]};
+  const merged=Data.mergeWorkspaceStates(local,remote,'2026-11-24T12:10:00.000Z');
+  assert.deepEqual(merged.plans[0].phases.map(phase=>phase.id),['phase-a','phase-b','phase-c']);
+  assert.equal(merged.plans[0].phases.find(phase=>phase.id==='phase-a').status,'active','the newer snapshot keeps its own phase content');
+  assert.deepEqual(merged.plans[0].phases.map(phase=>phase.order),[0,1,2],'merged phases keep a contiguous manual order');
+  const validation=Data.validateWorkspace(merged);
+  assert.equal(validation.valid,true,validation.errors.join('; '));
+});
+
+test('a deleted plan phase does not come back from another device and leaves no dangling labels',()=>{
+  const tombstone={id:'planPhases:plan-1:phase-b',collection:'planPhases',recordId:'plan-1:phase-b',deletedAt:'2026-11-24T12:00:00.000Z'};
+  const local={...defaults(),updatedAt:'2026-11-24T12:05:00.000Z',
+    tasks:[{id:'t-phase',title:'کار فاز',lane:'now',done:false,status:'todo',priority:'متوسط',tags:[],repeat:'none',repeatUntil:'',projectId:'',area:'',planId:'plan-1',planPhaseId:'phase-b'}],
+    plans:[{id:'plan-1',title:'پلن زندگی',status:'active',phases:[{id:'phase-a',title:'فاز الف',status:'active',order:0}]}],
+    __k18osLocalData:{'k18os.deleted-records.v1':JSON.stringify([tombstone])}};
+  const remote={...defaults(),updatedAt:'2026-11-24T11:55:00.000Z',plans:[{id:'plan-1',title:'پلن زندگی',status:'active',phases:[
+    {id:'phase-a',title:'فاز الف',status:'active',order:0},
+    {id:'phase-b',title:'فاز حذف‌شده',status:'planned',order:1}
+  ]}]};
+  const merged=Data.mergeWorkspaceStates(local,remote,'2026-11-24T12:10:00.000Z');
+  assert.deepEqual(merged.plans[0].phases.map(phase=>phase.id),['phase-a']);
+  assert.equal(merged.tasks[0].planPhaseId,'','a record may not keep a label pointing at a deleted phase');
+  const validation=Data.validateWorkspace(merged);
+  assert.equal(validation.valid,true,validation.errors.join('; '));
+});
+
 test('malformed deletion tombstones without a valid timestamp never delete user records',()=>{
   const workspace=validWorkspace();
   const result=Data.applyDeletionTombstones(workspace,[

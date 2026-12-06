@@ -179,6 +179,7 @@
           if(item.due&&!validDate(item.due)) errors.push('tasks['+index+'].due must be a valid ISO date');
           if(item.repeatUntil&&(!validDate(item.repeatUntil)||!validDate(item.due)||item.repeatUntil<item.due)) errors.push('tasks['+index+'].repeatUntil must be on/after the due date');
           if(item.time&&!validTime(item.time)) errors.push('tasks['+index+'].time must be HH:mm');
+          if(item.order!==undefined&&item.order!==null&&(!Number.isInteger(item.order)||item.order<0)) errors.push('tasks['+index+'].order must be a non-negative integer or null');
           if(item.projectId!==undefined&&typeof item.projectId!=='string') errors.push('tasks['+index+'].projectId must be a string');
           if(item.phaseId!==undefined&&typeof item.phaseId!=='string') errors.push('tasks['+index+'].phaseId must be a string');
           if(item.area!==undefined&&typeof item.area!=='string') errors.push('tasks['+index+'].area must be a string');
@@ -383,7 +384,19 @@
     const reviews=Array.isArray(workspace?.reviews)?workspace.reviews:[];
     const taskHistory=Array.isArray(workspace?.taskHistory)?workspace.taskHistory:[];
     const openTasks=tasks.filter(task=>!task.done);
-    const nowTasks=openTasks.filter(task=>task.lane==='now');
+    // V6.1.6: manual rank decides the order inside a lane. A record that has never
+    // been moved keeps falling back to its last-change time, so imported data still
+    // shows a sensible order before the owner's first drag.
+    const laneOrder=(a,b)=>{
+      const aRank=Number.isInteger(a.order)?a.order:null;
+      const bRank=Number.isInteger(b.order)?b.order:null;
+      if(aRank!==null&&bRank!==null&&aRank!==bRank)return aRank-bRank;
+      if(aRank!==null&&bRank===null)return -1;
+      if(aRank===null&&bRank!==null)return 1;
+      return String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||''));
+    };
+    const nowTasks=openTasks.filter(task=>task.lane==='now').sort(laneOrder);
+    const nextTasks=openTasks.filter(task=>task.lane==='next').sort(laneOrder);
     const inboxTasks=openTasks.filter(task=>task.lane==='inbox');
     const doneTodayEvents=taskHistory.filter(item=>item.action==='completed'&&item.date===today);
     const doneTodayFallback=tasks.filter(task=>task.done&&task.completedAt===today&&!doneTodayEvents.some(item=>item.taskId===task.id));
@@ -481,7 +494,7 @@
     const milestoneProgress=totalMilestones?Math.round(completedMilestones/totalMilestones*100):null;
 
     return {
-      openTasks,nowTasks,inboxTasks,doneToday,activeProjects,trackedDomains,configuredDomains,focusPercent,
+      openTasks,nowTasks,nextTasks,inboxTasks,doneToday,activeProjects,trackedDomains,configuredDomains,focusPercent,
       taskDistribution,taskCategoryDistribution,taskStatusDistribution,projectDistribution,upcoming,notesReviewsCount:notes.length+reviews.length,
       overdueTasks,overdueTaskCount:overdueTasks.length,
       period:{
@@ -502,8 +515,30 @@
     return [...merged.values()];
   }
 
+  // A plan phase is a row inside its plan, so a plain record merge lets the newest
+  // whole-plan snapshot win and silently drops the phase the other device added.
+  // Union the phase lists by id instead and let the preferred snapshot set the order.
+  const MAX_MERGED_PHASES = 24;
+
+  function mergePlanPhases(preferredPhases = [], secondaryPhases = []) {
+    const base = Array.isArray(preferredPhases) ? preferredPhases : [];
+    const other = Array.isArray(secondaryPhases) ? secondaryPhases : [];
+    const merged = [];
+    const seen = new Set();
+    for (const phase of base.concat(other)) {
+      const id = phase && typeof phase === 'object' ? String(phase.id || '') : '';
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      merged.push(phase);
+      if (merged.length >= MAX_MERGED_PHASES) break;
+    }
+    if (merged.length === base.length) return base;
+    return merged.map((phase, order) => ({ ...phase, order }));
+  }
+
   function applyDeletionTombstones(workspace, tombstones = []) {
     const latest = new Map();
+    const phaseLatest = new Map();
     const add = (collection, recordId, deletedAt) => {
       if (!['tasks','projects','events','timeBlocks','notes','domains','plans'].includes(collection) || !recordId) return;
       if (typeof deletedAt !== 'string' || !deletedAt.trim()) return;
@@ -512,7 +547,21 @@
       const key = collection + ':' + String(recordId);
       if (timestamp > (latest.get(key) || 0)) latest.set(key, timestamp);
     };
-    for (const item of Array.isArray(tombstones) ? tombstones : []) add(item?.collection, item?.recordId, item?.deletedAt);
+    // Phase tombstones use recordId "<planId>:<phaseId>" because a phase id is only
+    // unique inside its plan. They are permanent: a new phase always gets a new id.
+    const addPhase = (recordId, deletedAt) => {
+      const [planId, phaseId] = String(recordId || '').split(':');
+      if (!planId || !phaseId) return;
+      if (typeof deletedAt !== 'string' || !deletedAt.trim()) return;
+      const timestamp = Date.parse(deletedAt);
+      if (!Number.isFinite(timestamp)) return;
+      const key = planId + ':' + phaseId;
+      if (timestamp > (phaseLatest.get(key) || 0)) phaseLatest.set(key, timestamp);
+    };
+    for (const item of Array.isArray(tombstones) ? tombstones : []) {
+      if (item?.collection === 'planPhases') addPhase(item?.recordId, item?.deletedAt);
+      else add(item?.collection, item?.recordId, item?.deletedAt);
+    }
     for (const item of Array.isArray(workspace?.taskHistory) ? workspace.taskHistory : []) {
       if (item.action === 'deleted') add('tasks', item.taskId, item.at);
     }
@@ -526,6 +575,24 @@
         return !deletedAt || changedAt > deletedAt;
       });
     }
+    if (phaseLatest.size && Array.isArray(result.plans)) {
+      result.plans = result.plans.map(plan => {
+        const phases = Array.isArray(plan?.phases) ? plan.phases : [];
+        const kept = phases.filter(phase => !phaseLatest.has(String(plan.id) + ':' + String(phase?.id || '')));
+        if (kept.length === phases.length) return plan;
+        return { ...plan, phases: kept.map((phase, order) => ({ ...phase, order })) };
+      });
+      // A record can never point at a phase that no longer exists; validateWorkspace
+      // rejects the whole workspace in that case, so clear the dangling label here.
+      for (const collection of ['tasks','projects','events','timeBlocks','reviews','notes','domains','teams']) {
+        if (!Array.isArray(result[collection])) continue;
+        result[collection] = result[collection].map(record => {
+          if (!record?.planPhaseId) return record;
+          const key = String(record.planId || '') + ':' + String(record.planPhaseId);
+          return phaseLatest.has(key) ? { ...record, planPhaseId: '' } : record;
+        });
+      }
+    }
     return result;
   }
 
@@ -537,6 +604,18 @@
     for (const key of ['tasks','projects','domains','domainEntries','events','timeBlocks','reviews','notes','teams','taskHistory','plans']) {
       merged[key] = mergeRecords(preferred[key] || [], secondary[key] || []);
     }
+    // A plan is a container, not a single last-write-wins row: phase 2 may be edited
+    // on the desktop while phase 5 is edited on the phone. Union the phases by id so
+    // neither device's phase edit disappears into the other's newer plan snapshot.
+    const preferredPlans = new Map((preferred.plans || []).map(plan => [String(plan?.id || ''), plan]));
+    const secondaryPlans = new Map((secondary.plans || []).map(plan => [String(plan?.id || ''), plan]));
+    merged.plans = merged.plans.map(plan => {
+      const other = secondaryPlans.get(String(plan?.id || ''));
+      if (!other || !Array.isArray(other.phases)) return plan;
+      const base = preferredPlans.get(String(plan?.id || '')) || plan;
+      const phases = mergePlanPhases(base.phases, other.phases);
+      return phases === base.phases ? plan : { ...plan, phases };
+    });
     // Task deletion is represented by an immutable taskHistory tombstone; honor it
     // after unioning device snapshots so a stale copy cannot resurrect the task.
     const latestTaskDeletion = new Map();
