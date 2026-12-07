@@ -33,7 +33,10 @@ async function main() {
   try {
     ({ minify: terser } = require('terser'));
   } catch {
-    console.log('compress: terser is not installed; keeping the whitespace-minified artifact');
+    // A release artifact must carry the optimizer's savings; a silent fallback
+    // would ship the 20% heavier kernel the size gate is there to prevent.
+    console.error('compress: terser is missing; install devDependencies before building the release artifact');
+    process.exitCode = 1;
     return;
   }
 
