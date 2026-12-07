@@ -1296,3 +1296,19 @@ body{background:transparent}
   select:not([multiple]),
   textarea:not([disabled]){font-size:16px!important}
 }
+/* WCAG 2.2 target size (2.5.8): the compact chips keep their 36px look on a
+   desktop mouse but grow to a 44px target on a phone, where the thumb decides. */
+@media(max-width:760px){
+  .filter,.btn.small{min-height:44px;min-width:44px}
+  .btn{min-width:44px}
+  .select-trigger,
+  .time-picker .select-trigger,
+  .notification-pref-controls .select-trigger,
+  .project-phase-head .select-trigger{min-height:44px}
+  .time-picker .select-trigger{min-width:44px}
+  .chart-legend button{min-height:44px}
+  .team-filter,.notification-check,.notification-timing-grid .notification-check{min-height:44px}
+  .domain-priority-row{min-height:44px}
+  .home-formulas summary{display:flex;align-items:center;min-height:44px}
+  .skip-link{display:inline-flex;align-items:center;min-height:44px}
+}
