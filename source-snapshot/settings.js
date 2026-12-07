@@ -36,21 +36,26 @@
   }
   function renderDiagnostics() {
     const target=$('settingsDiagnostics'); if(!target)return;
+    // Every row is user-facing text: Persian label first, identifier only where the
+    // value itself is a technical name (permission, time zone, service worker).
+    const fa = value => String(value ?? '').replace(/[0-9]/g, digit => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
+    const yesNo = value => value ? 'بله' : 'خیر';
+    const permissionLabel = value => ({ granted: 'مجاز', denied: 'رد شده', default: 'پرسیده نشده' }[value] || value);
     const rows=[];
-    try { const key='__k18os_diagnostic_probe__'; localStorage.setItem(key,'1'); localStorage.removeItem(key); rows.push('Local storage: قابل نوشتن'); } catch { rows.push('Local storage: در دسترس نیست یا مسدود شده'); }
-    rows.push('Network: '+(navigator.onLine?'Online':'Offline'));
+    try { const key='__k18os_diagnostic_probe__'; localStorage.setItem(key,'1'); localStorage.removeItem(key); rows.push('حافظهٔ محلی: قابل نوشتن'); } catch { rows.push('حافظهٔ محلی: در دسترس نیست یا مسدود شده'); }
+    rows.push('شبکه: '+(navigator.onLine?'آنلاین':'آفلاین'));
     const notificationSupported = 'Notification' in window;
-    rows.push('Secure context: '+(window.isSecureContext?'yes':'no'));
-    rows.push('Notification API: '+(notificationSupported?'supported':'unsupported'));
-    rows.push('Browser notifications: '+(notificationSupported?Notification.permission:'unsupported'));
-    if (!window.isSecureContext) rows.push('System notifications require a secure context (HTTPS or localhost)');
-    else if (!notificationSupported) rows.push('System notifications are unavailable: Notification API unsupported');
-    else if (Notification.permission !== 'granted') rows.push('System notifications unavailable: permission '+Notification.permission);
-    rows.push('Service Worker: '+('serviceWorker' in navigator?(navigator.serviceWorker.controller?'controlled':'no active controller'):'unsupported'));
-    let configuredZone='unknown'; try{configuredZone=settingsStore.read().timeZone||window.K18Time?.systemTimeZone?.()||'unknown';}catch{} rows.push('Timezone: '+configuredZone); rows.push('Device timezone: '+(window.K18Time?.systemTimeZone?.()||'unknown'));
-    try { const version=document.querySelector('.sidebar-foot')?.textContent?.trim(); if(version)rows.push('Build label: '+version); } catch {}
+    rows.push('زمینهٔ امن (Secure context): '+yesNo(window.isSecureContext));
+    rows.push('Notification API: '+(notificationSupported?'پشتیبانی می‌شود':'پشتیبانی نمی‌شود'));
+    rows.push('اعلان مرورگر: '+(notificationSupported?permissionLabel(Notification.permission):'نامشخص'));
+    if (!window.isSecureContext) rows.push('اعلان سیستمی فقط در زمینهٔ امن (HTTPS یا localhost) کار می‌کند');
+    else if (!notificationSupported) rows.push('اعلان سیستمی در دسترس نیست: Notification API پشتیبانی نمی‌شود');
+    else if (Notification.permission !== 'granted') rows.push('اعلان سیستمی در دسترس نیست: مجوز کنونی «'+permissionLabel(Notification.permission)+'» است');
+    rows.push('Service Worker: '+('serviceWorker' in navigator?(navigator.serviceWorker.controller?'فعال و کنترل‌کننده':'بدون کنترل‌کنندهٔ فعال'):'پشتیبانی نمی‌شود'));
+    let configuredZone='unknown'; try{configuredZone=settingsStore.read().timeZone||window.K18Time?.systemTimeZone?.()||'unknown';}catch{} rows.push('منطقهٔ زمانی: '+configuredZone); rows.push('منطقهٔ زمانی دستگاه: '+(window.K18Time?.systemTimeZone?.()||'unknown'));
+    try { const version=document.querySelector('.sidebar-foot')?.textContent?.trim(); if(version)rows.push('نسخهٔ ساخت: '+version); } catch {}
     target.textContent=rows.join(' · ');
-    if(navigator.storage?.estimate) navigator.storage.estimate().then(result=>{const used=Number(result.usage||0),quota=Number(result.quota||0);if(quota)target.textContent+=' · Storage: '+Math.round(used/1048576)+' / '+Math.round(quota/1048576)+' MiB';}).catch(()=>{});
+    if(navigator.storage?.estimate) navigator.storage.estimate().then(result=>{const used=Number(result.usage||0),quota=Number(result.quota||0);if(quota)target.textContent+=' · فضای ذخیره‌سازی: '+fa(Math.round(used/1048576))+' / '+fa(Math.round(quota/1048576))+' مگابایت';}).catch(()=>{});
   }
   function init() {
     let stored = 'turquoise';

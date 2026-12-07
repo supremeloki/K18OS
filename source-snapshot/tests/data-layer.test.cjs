@@ -349,6 +349,29 @@ test('multi-device merge applies generic deletion tombstones to all deletable re
   assert.equal(merged.domains.some(item=>item.id==='career'),false,'remote tombstones must merge with local tombstones');
 });
 
+test('a second tab merges the on-disk snapshot before writing instead of erasing it',()=>{
+  const tabA={...validWorkspace(),updatedAt:'2026-11-24T12:00:00.000Z',notes:[
+    {id:'note-from-a',title:'یادداشت تب الف'}
+  ]};
+  const tabB={...validWorkspace(),updatedAt:'2026-11-24T11:59:00.000Z',notes:[
+    {id:'note-from-b',title:'یادداشت تب ب'}
+  ]};
+  const merged=Data.mergeExternalSnapshot(tabB,JSON.stringify(tabA),{fallback:defaults(),mergedAt:'2026-11-24T12:01:00.000Z'});
+  assert.deepEqual(merged.notes.map(note=>note.id).sort(),['note-from-a','note-from-b'],'neither tab may drop the other tab record');
+  assert.equal(merged.updatedAt,'2026-11-24T12:01:00.000Z');
+  // A malformed or empty snapshot must never destroy the in-memory state.
+  assert.equal(Data.mergeExternalSnapshot(tabB,'not-json').notes.some(note=>note.id==='note-from-b'),true);
+  assert.equal(Data.mergeExternalSnapshot(tabB,'').notes.length,1);
+});
+
+test('merging another tab snapshot still honors deletion tombstones',()=>{
+  const tabA={...validWorkspace(),updatedAt:'2026-11-24T12:00:00.000Z',notes:[{id:'n1',title:'بازگشته'}],__k18osLocalData:{}};
+  const tabB={...validWorkspace(),updatedAt:'2026-11-24T11:59:00.000Z',notes:[{id:'n2',title:'یادداشت تب ب'}]};
+  const tombstones=[{id:'notes:n1',collection:'notes',recordId:'n1',deletedAt:'2026-11-24T12:00:00.000Z'}];
+  const merged=Data.mergeExternalSnapshot(tabB,JSON.stringify(tabA),{fallback:defaults(),tombstones});
+  assert.deepEqual(merged.notes.map(note=>note.id),['n2'],'a record deleted after the snapshot was written must stay deleted');
+});
+
 test('local and cloud deletion tombstones are applied consistently during workspace recovery',()=>{
   const workspace={...validWorkspace(),tasks:validWorkspace().tasks.filter(item=>item.id!=='t-now'),projects:validWorkspace().projects,events:validWorkspace().events};
   const tombstones=[{id:'events:e1',collection:'events',recordId:'e1',deletedAt:'2026-11-24T12:00:00.000Z'}];

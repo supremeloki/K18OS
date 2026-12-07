@@ -222,7 +222,7 @@ async function auditStoredXss(page) {
   await waitForReady(page);
   await page.waitForTimeout(500);
 
-  for (const view of ['home', 'execution', 'calendar', 'hub', 'settings', 'domains', 'projects', 'plans']) {
+  for (const view of ['home', 'execution', 'calendar', 'hub', 'settings', 'domains', 'projects', 'plans', 'exam', 'review']) {
     await page.evaluate(target => window.K18OS.navigate(target), view);
     await page.waitForTimeout(200);
     await assertNoXssInView(page, view);
@@ -693,11 +693,14 @@ async function auditStoredXss(page) {
     assert.equal(phase10Settings.preferences.channels.browser, true);
     assert.equal(phase10Settings.preferences.categories.critical, false);
     assert.equal(phase10Settings.preferences.priorities.reminders, 80);
-    assert.ok((await desktop.locator('#settingsDiagnostics').innerText()).includes('Local storage'), 'diagnostics must report local storage capability');
-    assert.ok((await desktop.locator('#settingsDiagnostics').innerText()).includes('Network'), 'diagnostics must report network state');
-    assert.ok((await desktop.locator('#settingsDiagnostics').innerText()).includes('Browser notifications'), 'diagnostics must report browser permission state');
-    assert.ok((await desktop.locator('#settingsDiagnostics').innerText()).includes('Secure context'), 'diagnostics must report secure-context requirements');
-    assert.ok((await desktop.locator('#settingsDiagnostics').innerText()).includes('Notification API'), 'diagnostics must report Notification API support');
+    const diagnosticsText = await desktop.locator('#settingsDiagnostics').innerText();
+    assert.ok(diagnosticsText.includes('حافظهٔ محلی'), 'diagnostics must report local storage capability in Persian');
+    assert.ok(diagnosticsText.includes('شبکه'), 'diagnostics must report network state in Persian');
+    assert.ok(diagnosticsText.includes('اعلان مرورگر'), 'diagnostics must report browser permission state in Persian');
+    assert.ok(diagnosticsText.includes('Secure context'), 'diagnostics must report secure-context requirements');
+    assert.ok(diagnosticsText.includes('Notification API'), 'diagnostics must report Notification API support');
+    assert.ok(!/[0-9]/.test(diagnosticsText.replace(/K18OS|6\.1\.6|V6/g, '')), 'diagnostics must not leak Latin digits');
+    assert.ok(diagnosticsText.includes('Service Worker'), 'diagnostics must report service-worker control');
     assert.ok((await desktop.locator('#settingsAboutVersion').innerText()).includes('K18OS'), 'About must expose the application identity');
 
     // Settings and notification preferences must survive a full browser reload.
@@ -887,7 +890,7 @@ async function auditStoredXss(page) {
     await mobile.screenshot({ path: path.join(OUTPUT_DIR, 'mobile-390x844.png'), fullPage: true });
     await mobileContext.close();
 
-    for (const view of ['home', 'execution', 'calendar', 'hub', 'settings', 'domains', 'projects', 'plans']) {
+    for (const view of ['home', 'execution', 'calendar', 'hub', 'settings', 'domains', 'projects', 'plans', 'exam', 'review']) {
       await auditAccessibility(desktop, view);
     }
 

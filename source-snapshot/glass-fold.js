@@ -178,6 +178,8 @@
     let last = null;
     let frame = 0;
     let running = false;
+    const FRAME_INTERVAL = 1000 / 30;
+    let lastPaint = 0;
 
     const draw = now => {
       if (last !== null) elapsed += Math.min((now - last) / 1000, 0.1) * speed;
@@ -194,7 +196,12 @@
     };
 
     const loop = now => {
-      draw(now);
+      // The gradient moves at 0.22x speed, so 30 frames a second look identical
+      // to 60 while halving the main-thread and GPU cost on low-end phones.
+      if (now - lastPaint >= FRAME_INTERVAL) {
+        lastPaint = now;
+        draw(now);
+      }
       frame = requestAnimationFrame(loop);
     };
 
@@ -202,6 +209,7 @@
       if (running || still) return;
       running = true;
       last = null;
+      lastPaint = 0;
       frame = requestAnimationFrame(loop);
     };
     const stop = () => {
@@ -210,13 +218,17 @@
       last = null;
     };
 
-    // A still frame is painted synchronously so the backdrop is never blank.
+    // A still frame is painted synchronously so the backdrop is never blank. The
+    // animation itself waits for the load event: running a full-screen shader
+    // while the shell boots steals the main thread exactly when LCP is measured.
     draw(performance.now());
     if (still) {
       const repaint = () => { draw(performance.now()); };
       window.addEventListener('resize', repaint, { passive: true });
     } else {
-      start();
+      const startWhenReady = () => { start(); };
+      if (document.readyState === 'complete') startWhenReady();
+      else window.addEventListener('load', startWhenReady, { once: true });
     }
 
     document.addEventListener('visibilitychange', () => {

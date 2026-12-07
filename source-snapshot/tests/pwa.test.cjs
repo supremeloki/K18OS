@@ -273,9 +273,20 @@ test('manifest is installable and uses subpath-safe relative URLs', () => {
 });
 
 test('all app-shell resources required by the service worker exist', () => {
-  for (const asset of ['index.html','styles.css','design-system.css','orb-loader.js','time-engine.js','core.js','execution-engine.js','project-engine.js','data-layer.js','life-domain-engine.js','charts.js','app.js','notifications.js','settings.js','manifest.webmanifest','icon.svg','icon-192.webp','icon-512.webp']) {
+  for (const asset of ['index.html','styles.css','design-system.css','orb-loader.js','time-engine.js','core.js','execution-engine.js','project-engine.js','data-layer.js','life-domain-engine.js','charts.js','glass-fold.js','app.js','notifications.js','settings.js','manifest.webmanifest','icon.svg','icon-180.png','icon-192.webp','icon-512.webp']) {
     assert.ok(fs.existsSync(path.join(root, asset)), `missing ${asset}`);
     assert.ok(sw.includes(`'./${asset}'`), `service worker does not precache ${asset}`);
+  }
+});
+
+test('iOS install parity: home-screen icon, standalone flags and 16px mobile fields', () => {
+  assert.match(html, /<link rel="apple-touch-icon" sizes="180x180" href="icon-180\.png">/, 'iOS needs an opaque 180px home-screen icon');
+  assert.match(html, /apple-mobile-web-app-capable" content="yes"/);
+  assert.match(html, /apple-mobile-web-app-status-bar-style"/);
+  assert.ok(fs.existsSync(path.join(root, 'icon-180.png')), 'icon-180.png must exist');
+  assert.match(designSystem, /input:not\(\[type=checkbox\]\)[\s\S]{0,160}font-size:16px/, 'phone text fields must reach 16px or iOS zooms the page');
+  for (const id of ['reviewWins', 'reviewBlocks', 'reviewStop', 'reviewNext', 'examNotes', 'checkinSummary']) {
+    assert.match(html, new RegExp(`id="${id}"[^>]*aria-label=`), `${id} must have an accessible name, not a placeholder alone`);
   }
 });
 
@@ -619,6 +630,27 @@ test('the glass backdrop and the mobile lens ship in the offline shell', () => {
     'the mobile bar must drop its motion when the user asks for less');
   assert.ok(buildScript.includes('source-snapshot/glass-fold.js'), 'the build must copy the backdrop');
   assert.match(read('package.json'), /node --check glass-fold\.js/);
+});
+
+test('the mobile bar uses a limelight capsule over the active tab', () => {
+  assert.match(app, /LIMELIGHT_WIDTH = 44/, 'the capsule width is one constant, not a magic number twice');
+  assert.match(app, /--lens-x/, 'the capsule position is measured from the active button');
+  assert.match(designSystem, /\.mobile-nav-lens\{[\s\S]{0,220}width:44px;height:5px/, 'the indicator is a 44x5 capsule');
+  assert.match(designSystem, /\.mobile-nav-lens::after\{[\s\S]{0,240}clip-path:polygon\(5% 100%,25% 0,75% 0,95% 100%\)/, 'the capsule throws the trapezoid beam down onto the icon');
+  assert.match(designSystem, /\.mobile-nav-lens::after\{[\s\S]{0,320}linear-gradient\(to bottom,color-mix\(in srgb,var\(--accent\) 24%,transparent\),transparent\)/, 'the beam fades out before it reaches the label');
+  assert.match(designSystem, /\.mobile-nav button svg\{[\s\S]{0,260}opacity:\.42/, 'inactive icons sit at 42% like the reference component');
+  assert.match(designSystem, /\.mobile-nav button\.active svg\{opacity:1/, 'the active icon is fully opaque');
+});
+
+test('the infinity logo is the single brand mark in every icon slot', () => {
+  assert.match(html, /<div class="brand-mark"><img src="icon-192\.webp"/, 'the sidebar brand uses the app icon');
+  assert.match(html, /<div class="avatar"><img src="icon-192\.webp"/, 'the topbar avatar uses the app icon');
+  assert.match(read('icon.svg'), /data:image\/webp;base64,/, 'the favicon embeds the same mark, so it cannot drift');
+  for (const asset of ['icon-192.webp', 'icon-512.webp', 'icon-180.png']) {
+    assert.ok(fs.statSync(path.join(root, asset)).size > 2000, `${asset} must hold a real image`);
+  }
+  assert.ok(fs.statSync(path.join(root, 'icon-512.webp')).size > fs.statSync(path.join(root, 'icon-192.webp')).size,
+    'the 512 icon is the high-resolution source, not an upscale of the small one');
 });
 
 test('settings expose Crimson theme and accessible 24-hour time pickers', () => {

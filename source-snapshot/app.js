@@ -15,6 +15,10 @@
   const localISO = Core.localISO;
   const STORAGE_KEY = 'k18os.v4';
   const RECOVERY_KEY = 'k18os.recovery.raw.v1';
+  const TOMBSTONE_KEY = 'k18os.deleted-records.v1';
+  // Set when another tab writes the workspace; the next persist folds that
+  // snapshot in before saving instead of overwriting it (see persist).
+  let externalWorkspaceRaw = null;
   const CLOUD_KEY_STORAGE = 'k18os.cloud-key.v1';
   const CLOUD_KEY_MIN_LENGTH = 24;
   let storageRecoveryBlocked = false;
@@ -644,6 +648,19 @@
     localRevision++;
     try {
       state.schemaVersion = Data.CURRENT_SCHEMA_VERSION;
+      // Another tab may have written since our last save. Fold that snapshot in
+      // before writing so one tab can never erase the other's newest records.
+      if (externalWorkspaceRaw) {
+        const pending = externalWorkspaceRaw;
+        externalWorkspaceRaw = null;
+        try {
+          let tombstones = [];
+          try { tombstones = JSON.parse(localStorage.getItem(TOMBSTONE_KEY) || '[]'); } catch {}
+          state = Data.mergeExternalSnapshot(state, pending, { fallback: defaultState, tombstones });
+        } catch (mergeError) {
+          console.warn('K18OS: could not merge a snapshot from another tab.', mergeError);
+        }
+      }
       localStore.write(state);
       if (cloudReady) queueCloudSync();
       else setCloudStatus('ذخیرهٔ محلی فعال', 'در حال آماده‌سازی همگام‌سازی ابری…');
@@ -686,8 +703,9 @@
     window.scrollTo({top:0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
   }
 
-  // The mobile bar is a liquid-glass pill with one glass lens that glides to the
-  // active destination. Geometry is measured, never guessed: the lens sits exactly
+  // The mobile bar is liquid glass with a limelight capsule: a 44px pill rides
+  // the top edge and centres itself over the active destination, throwing a soft
+  // beam down onto its icon. Geometry is measured, never guessed: it sits exactly
   // over the active button in both directions (RTL/LTR) and after a resize.
   function syncMobileNavLens() {
     const nav = document.getElementById('mobileNav');
@@ -704,8 +722,9 @@
     const rect = active.getBoundingClientRect();
     const navRect = nav.getBoundingClientRect();
     if (!rect.width || !navRect.width) return;
-    nav.style.setProperty('--lens-x', `${Math.round(rect.left - navRect.left)}px`);
-    nav.style.setProperty('--lens-w', `${Math.round(rect.width)}px`);
+    const LIMELIGHT_WIDTH = 44;
+    const x = rect.left - navRect.left + rect.width / 2 - LIMELIGHT_WIDTH / 2;
+    nav.style.setProperty('--lens-x', `${Math.round(x)}px`);
     nav.classList.add('has-lens');
   }
 
@@ -1864,7 +1883,7 @@
     const eyebrowNode = $('#domainsEyebrow');
     const titleNode = $('#domainsTitle');
     const subtitleNode = $('#domainsSubtitle');
-    if (eyebrowNode) eyebrowNode.textContent = category ? `HUB ${hubOrder} / ${category.title}` : 'PERSONAL DOMAINS';
+    if (eyebrowNode) eyebrowNode.textContent = category ? `هاب ${faDigits(hubOrder)} / ${category.title}` : 'حوزه‌های شخصی';
     if (titleNode) titleNode.textContent = category ? category.title : 'حوزه‌های شخصی';
     if (subtitleNode) subtitleNode.textContent = category
       ? `${category.description}؛ هر چیزی که از این صفحه اضافه کنی به همین هاب وصل می‌شود.`
@@ -1903,7 +1922,7 @@
     if (!domain) {
       domainList.innerHTML = '';
       domainList.hidden = true;
-      $('#domainDetail').innerHTML = `<div class="domain-empty"><div class="eyebrow">PERSONAL DOMAIN / EMPTY STATE</div><h2>${escapeHTML(category?.title || 'معماری حوزه‌های شخصی')}</h2><p>${category ? 'این هاب هنوز حوزه‌ای ندارد. با «افزودن حوزه به این هاب» اولین حوزه را بساز؛ کار و پروژهٔ این هاب بعد از آن قابل ثبت است.' : 'هیچ حوزه‌ای از قبل به‌صورت نمونه ساخته نشده است؛ حوزه‌های مرجع بالا فقط قالب پیشنهادی‌اند.'}</p><button class="btn primary" type="button" data-add-domain>${category ? 'افزودن حوزه به این هاب' : 'افزودن حوزه'}</button></div>`;
+      $('#domainDetail').innerHTML = `<div class="domain-empty"><div class="eyebrow">حوزهٔ شخصی / حالت خالی</div><h2>${escapeHTML(category?.title || 'معماری حوزه‌های شخصی')}</h2><p>${category ? 'این هاب هنوز حوزه‌ای ندارد. با «افزودن حوزه به این هاب» اولین حوزه را بساز؛ کار و پروژهٔ این هاب بعد از آن قابل ثبت است.' : 'هیچ حوزه‌ای از قبل به‌صورت نمونه ساخته نشده است؛ حوزه‌های مرجع بالا فقط قالب پیشنهادی‌اند.'}</p><button class="btn primary" type="button" data-add-domain>${category ? 'افزودن حوزه به این هاب' : 'افزودن حوزه'}</button></div>`;
       return;
     }
 
@@ -1915,7 +1934,7 @@
       return `<button type="button" class="area-select ${item.id===domain.id?'active':''}" data-domain="${escapeHTML(item.id)}"><span>${escapeHTML(item.name)}<small>${escapeHTML(meta)}</small></span><span aria-hidden="true">›</span></button>`;
     }).join('');
     $('#domainDetail').innerHTML = `
-      <div class="eyebrow">${escapeHTML(category?.title || 'PERSONAL DOMAIN')}</div><h2>${escapeHTML(domain.name)}</h2><p>${escapeHTML(domain.desc||'توضیحی ثبت نشده است.')}</p>
+      <div class="eyebrow">${escapeHTML(category?.title || 'حوزهٔ شخصی')}</div><h2>${escapeHTML(domain.name)}</h2><p>${escapeHTML(domain.desc||'توضیحی ثبت نشده است.')}</p>
       <div class="resource-links">${externalAnchor(domain.url,'بازکردن وب‌سایت / مرجع حوزه')}</div>
       <div class="area-info"><div class="info-box"><small>دامنه مسئولیت</small><b>${escapeHTML(domain.scope||'ثبت نشده')}</b></div>
       <div class="info-box"><small>وضعیت فعلی</small><b>${escapeHTML(domain.status||'ثبت نشده')}</b></div>
@@ -4086,6 +4105,12 @@
   window.addEventListener('online', syncCloudState);
   window.addEventListener('focus', syncCloudState);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncCloudState(); });
+  // This event only fires in *other* tabs, so it is the one reliable signal that
+  // the file on disk moved. Keep the newest raw snapshot and merge it on the next
+  // save; without this, the last tab to act silently deletes the other's edits.
+  window.addEventListener('storage', event => {
+    if (event.key === STORAGE_KEY && event.newValue) externalWorkspaceRaw = event.newValue;
+  });
   $('#syncNow')?.addEventListener('click', () => { syncCloudState(); toast('درخواست همگام‌سازی ارسال شد.', 'info'); });
 
   // Replace every native select popup with the app's own combobox before the

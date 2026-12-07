@@ -34,6 +34,7 @@ cp source-snapshot/index.html \
    source-snapshot/manifest.webmanifest \
    source-snapshot/sw.js \
    source-snapshot/icon.svg \
+   source-snapshot/icon-180.png \
    source-snapshot/icon-192.webp \
    source-snapshot/icon-512.webp \
    public/
@@ -84,6 +85,18 @@ grep -q 'glass-fold-canvas' public/kernel.js
 grep -q 'mobile-nav-lens' public/kernel.js
 grep -q 'treemap-tile' public/kernel.js
 grep -q 'treemap-svg' public/design-system.css
+grep -q 'apple-touch-icon' public/index.html
+test -s public/icon-180.png
+grep -q 'mergeExternalSnapshot' public/kernel.js
+grep -q 'font-size:16px' public/design-system.css
+grep -q 'mobile-nav-lens{position:absolute' public/design-system.css
+grep -q 'width:44px;height:5px' public/design-system.css
+grep -q 'mobile-nav-lens::after' public/design-system.css
+grep -q 'opacity:.42' public/design-system.css
+grep -q -- '--lens-x' public/kernel.js
+grep -q 'data:image/webp;base64' public/icon.svg
+test -s public/icon-192.webp
+grep -q 'startWhenReady' public/kernel.js
 # The sync endpoint must keep its brute-force budget, and a plan merge must stay
 # phase-level, otherwise a device silently loses a phase it added offline.
 grep -q 'RATE_MAX_FAILURES' api/state.js
