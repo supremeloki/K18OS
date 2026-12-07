@@ -878,6 +878,31 @@ async function auditStoredXss(page) {
     });
     assert.ok(mobileEntryForm.left>=0 && mobileEntryForm.right<=390 && mobileEntryForm.controlsWithin,'DomainEntry controls must fit the 390px viewport: '+JSON.stringify(mobileEntryForm));
     await checkNoHorizontalOverflow(mobile, 'mobile 390px with Phase 9 domain entry form');
+    // WCAG 2.2 target size: nothing a thumb must hit on a phone may stay under
+    // 44x44, including the chips and time pickers that only look compact on desktop.
+    for (const view of ['home', 'execution', 'calendar', 'domains', 'settings', 'projects', 'plans', 'analytics', 'exam', 'review']) {
+      await mobile.evaluate(target => window.K18OS.navigate(target), view);
+      await mobile.waitForTimeout(180);
+      const undersized = await mobile.evaluate(() => {
+        const nodes = Array.from(document.querySelectorAll('button, [role="button"], summary, select, .select-trigger, a[href], input[type="checkbox"], input[type="radio"]'));
+        return nodes.map(node => {
+          if (node.closest('.skip-link')) return null;
+          const style = getComputedStyle(node);
+          if (style.display === 'none' || style.visibility === 'hidden') return null;
+          let rect = node.getBoundingClientRect();
+          if (node.matches('input[type="checkbox"],input[type="radio"]')) {
+            const label = node.closest('label');
+            if (label) rect = label.getBoundingClientRect();
+          }
+          if (!rect.width || !rect.height) return null;
+          const width = Math.round(rect.width);
+          const height = Math.round(rect.height);
+          if (width >= 44 && height >= 44) return null;
+          return node.tagName.toLowerCase() + '#' + (node.id || '') + '.' + String(node.className || '').split(' ')[0] + ' ' + width + 'x' + height;
+        }).filter(Boolean);
+      });
+      assert.deepEqual(undersized, [], 'view ' + view + ' has a phone target under 44x44: ' + undersized.join(' | '));
+    }
     await mobile.evaluate(() => window.K18OS.navigate('home'));
     const mobileMetrics = await mobile.evaluate(() => ({
       viewport: window.innerWidth,
@@ -978,7 +1003,7 @@ async function auditStoredXss(page) {
     console.log(JSON.stringify({
       result: 'PASS',
       viewports: ['1440x960 desktop', '390x844 mobile'],
-      checks: ['app boot/splash exit', 'six-item navigation', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', 'safe-area layout baseline', 'no horizontal overflow', 'zero WCAG 2.1 A/AA violations on every view', 'keyboard-only flow: skip link first, dialog focus moves in and back out', 'no contrast violation in any of the five themes', 'stored-XSS payload stays inert in every view, the edit form and search', 'master plan: create, add phase, reorder phases, link work, search, delete label without losing work', 'concurrent 409 write merges both devices instead of dropping the local edit', 'enforcing Content-Security-Policy causes no refusals, console errors or failed requests', 'no uncaught runtime errors'],
+      checks: ['app boot/splash exit', 'six-item navigation', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', '44x44 target size on every phone view', 'safe-area layout baseline', 'no horizontal overflow', 'zero WCAG 2.1 A/AA violations on every view', 'keyboard-only flow: skip link first, dialog focus moves in and back out', 'no contrast violation in any of the five themes', 'stored-XSS payload stays inert in every view, the edit form and search', 'master plan: create, add phase, reorder phases, link work, search, delete label without losing work', 'concurrent 409 write merges both devices instead of dropping the local edit', 'enforcing Content-Security-Policy causes no refusals, console errors or failed requests', 'no uncaught runtime errors'],
       mobileMetrics,
       screenshots: ['artifacts/browser/desktop-1440x960.png', 'artifacts/browser/mobile-390x844.png']
     }, null, 2));
