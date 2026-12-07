@@ -9,6 +9,12 @@ const { pathToFileURL } = require('node:url');
 const API_URL = pathToFileURL(path.resolve(__dirname, '../../api/state.js')).href;
 const SYNC_KEY = 'k18os-test-sync-key-0123456789';
 
+// A Vercel build machine exports the project's own blob credentials, and then an
+// authenticated GET would reach live storage (404 instead of the expected 503).
+// These tests are about the auth gate, so they clear storage for the whole file.
+delete process.env.BLOB_READ_WRITE_TOKEN;
+delete process.env.BLOB_STORE_ID;
+
 function requestFrom(address, key = '', method = 'GET') {
   const headers = { 'x-forwarded-for': address };
   if (key) headers['x-k18os-key'] = key;
