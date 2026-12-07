@@ -52,6 +52,9 @@ node tools/bundle.cjs public
 # Shrink the bytes the browser downloads. Only the artifact is minified: the
 # canonical sources stay readable for review and for the test suite.
 node tools/minify.cjs public
+# A real optimizer on top of whitespace removal: constants folded, locals renamed.
+# It degrades to a logged no-op when the optional devDependency is absent.
+node tools/compress.cjs public
 node --check public/kernel.js
 node --check public/sw.js
 
