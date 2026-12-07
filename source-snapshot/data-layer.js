@@ -661,6 +661,23 @@
     return merged;
   }
 
+  // Two tabs of the same browser each keep their own in-memory snapshot. Without a
+  // merge, the second writer overwrites the file with a copy that never saw the
+  // first writer's records, so an edit made seconds earlier disappears. Fold the
+  // on-disk snapshot into the state before every write and apply the deletion
+  // tombstones afterwards so the union cannot resurrect a removed record.
+  function mergeExternalSnapshot(localState, raw, options = {}) {
+    if (typeof raw !== 'string' || !raw.trim() || !isRecord(localState)) return localState;
+    let parsed;
+    try { parsed = JSON.parse(raw); } catch { return localState; }
+    if (!isRecord(parsed)) return localState;
+    const remote = normalizeWorkspace(parsed, options.fallback || localState);
+    const merged = mergeWorkspaceStates(localState, remote, options.mergedAt);
+    const tombstones = Array.isArray(options.tombstones) ? options.tombstones : [];
+    if (!tombstones.length) return merged;
+    try { return applyDeletionTombstones(merged, tombstones); } catch { return merged; }
+  }
+
   function createBackup(workspace,exportedAt) {
     const validation=validateWorkspace(workspace);
     if(!validation.valid) throw new Error('Cannot export invalid workspace: '+validation.errors.join('; '));
@@ -728,7 +745,7 @@
 
   return Object.freeze({
     CURRENT_SCHEMA_VERSION,SETTINGS_SCHEMA_VERSION,MAX_BACKUP_BYTES,DOMAIN_REGISTRY,DOMAIN_ENTRY_TYPES,DOMAIN_ENTRY_SOURCES,KPI_DEFINITIONS,DEFAULT_SETTINGS,
-    validateWorkspace,normalizeWorkspace,calculateHomeMetrics,mergeRecords,applyDeletionTombstones,mergeWorkspaceStates,createBackup,parseBackup,createLocalStore,
+    validateWorkspace,normalizeWorkspace,calculateHomeMetrics,mergeRecords,applyDeletionTombstones,mergeWorkspaceStates,mergeExternalSnapshot,createBackup,parseBackup,createLocalStore,
     normalizeSettings,validateSettings,createSettingsStore
   });
 });
