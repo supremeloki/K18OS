@@ -261,7 +261,7 @@ async function auditStoredXss(page) {
     desktop.on('console', message => { if (message.type() === 'error') desktopDiagnostics.consoleErrors.push(message.text()); });
     desktop.on('requestfailed', request => desktopDiagnostics.requestFailures.push({ url: request.url(), error: request.failure()?.errorText }));
     await waitForReady(desktop, desktopDiagnostics);
-    assert.equal(await desktop.title(), 'K18OS V6.1.6 — سیستم‌عامل شخصی');
+    assert.equal(await desktop.title(), 'K18OS V6.1.6.0 — سیستم‌عامل شخصی');
     assert.ok(await desktop.locator('#sideNav').isVisible(), 'desktop sidebar navigation must be visible');
     assert.ok(!(await desktop.locator('#mobileNav').isVisible()), 'mobile navigation must be hidden on desktop');
     assert.equal(await desktop.locator('#sideNav [data-view]').count(), 6, 'desktop navigation has six destinations');
@@ -519,7 +519,7 @@ async function auditStoredXss(page) {
     assert.ok(recurrenceState.actions.includes('completed'));
     assert.ok(recurrenceState.actions.includes('recurrence_created'));
 
-    // V6.1.6 has no lane ceiling: a fourth active NOW item is accepted, stays in
+    // V6.1.6.0 has no lane ceiling: a fourth active NOW item is accepted, stays in
     // NOW, and the lane is ordered manually instead of overflowing into NEXT.
     await addTask('کار NOW دوم E2E',{lane:'now',status:'todo'});
     await addTask('کار NOW سوم E2E',{lane:'now',status:'todo'});
@@ -843,6 +843,41 @@ async function auditStoredXss(page) {
     await assertNavigationSynced(mobile, 'execution');
     await mobile.locator('#mobileNav [data-view="calendar"]').click();
     await assertNavigationSynced(mobile, 'calendar');
+    // The glass is decoration only if it lands on the wrong tab: measure it on
+    // every destination, because the cells are unequal and the bar is RTL.
+    for (const view of ['home', 'execution', 'hub', 'plans', 'calendar', 'settings']) {
+      await mobile.locator('#mobileNav [data-view="' + view + '"]').click();
+      await mobile.waitForTimeout(520);
+      const glass = await mobile.evaluate(() => {
+        const nav = document.querySelector('#mobileNav');
+        const lens = nav.querySelector('.mobile-nav-lens');
+        const active = nav.querySelector('button.active');
+        const navRect = nav.getBoundingClientRect();
+        const lensRect = lens.getBoundingClientRect();
+        const activeRect = active.getBoundingClientRect();
+        return {
+          centreDelta: Math.abs((lensRect.left + lensRect.right) / 2 - (activeRect.left + activeRect.right) / 2),
+          width: Math.round(lensRect.width),
+          buttonWidth: Math.round(activeRect.width),
+          inside: lensRect.left >= navRect.left - 6 && lensRect.right <= navRect.right + 6,
+          opacity: Number(getComputedStyle(lens).opacity)
+        };
+      });
+      assert.ok(glass.centreDelta <= 2, 'the glass must centre on ' + view + ', off by ' + glass.centreDelta + 'px');
+      assert.ok(glass.width > glass.buttonWidth, 'the glass must overhang its cell on ' + view);
+      assert.ok(glass.inside, 'the glass must stay inside the capsule on ' + view);
+      assert.ok(glass.opacity > 0.9, 'the glass must be visible on ' + view);
+    }
+    // A destination without its own tab (review, analytics, exam) must not leave
+    // the glass parked on a stale tab, claiming that tab is current.
+    await mobile.evaluate(() => window.K18OS.navigate('review'));
+    await mobile.waitForTimeout(300);
+    assert.equal(await mobile.evaluate(() => Number(getComputedStyle(document.querySelector('#mobileNav .mobile-nav-lens')).opacity)), 0,
+      'a view with no tab must hide the glass instead of parking it on another tab');
+    await mobile.evaluate(() => window.K18OS.navigate('home'));
+    await mobile.waitForTimeout(320);
+    await mobile.locator('#mobileNav [data-view="calendar"]').click();
+    await assertNavigationSynced(mobile, 'calendar');
     await mobile.locator('#calendarAddTimeBlock').click();
     const mobileTimeBlockForm = await mobile.locator('#formFields').evaluate(element => {
       const form=element.getBoundingClientRect();
@@ -903,6 +938,32 @@ async function auditStoredXss(page) {
       });
       assert.deepEqual(undersized, [], 'view ' + view + ' has a phone target under 44x44: ' + undersized.join(' | '));
     }
+    await mobile.evaluate(() => window.K18OS.navigate('home'));
+    await mobile.waitForTimeout(620);
+    // The narrowest supported phone: the widest Persian label and the glass must
+    // still fit, and the lens must re-measure itself after the viewport changes.
+    await mobile.setViewportSize({ width: 320, height: 640 });
+    await mobile.waitForTimeout(720);
+    const narrowNav = await mobile.evaluate(() => {
+      const nav = document.querySelector('#mobileNav');
+      const active = nav.querySelector('button.active');
+      const lens = nav.querySelector('.mobile-nav-lens');
+      const lensRect = lens.getBoundingClientRect();
+      const activeRect = active.getBoundingClientRect();
+      return {
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+        centreDelta: Math.abs((lensRect.left + lensRect.right) / 2 - (activeRect.left + activeRect.right) / 2),
+        height: Math.round(activeRect.height),
+        width: Math.round(activeRect.width),
+        clipped: Array.from(nav.querySelectorAll('button span')).filter(span => span.scrollWidth > span.clientWidth + 1).length
+      };
+    });
+    assert.ok(narrowNav.overflow <= 0, '320px viewport must not scroll horizontally: ' + narrowNav.overflow + 'px');
+    assert.ok(narrowNav.height >= 44 && narrowNav.width >= 44, '320px nav target is under 44x44: ' + JSON.stringify(narrowNav));
+    assert.ok(narrowNav.centreDelta <= 2, 'the glass must re-measure after the viewport shrinks');
+    assert.equal(narrowNav.clipped, 0, 'no nav label may be clipped at 320px');
+    await mobile.setViewportSize({ width: 390, height: 844 });
+    await mobile.waitForTimeout(300);
     await mobile.evaluate(() => window.K18OS.navigate('home'));
     const mobileMetrics = await mobile.evaluate(() => ({
       viewport: window.innerWidth,
@@ -1003,7 +1064,7 @@ async function auditStoredXss(page) {
     console.log(JSON.stringify({
       result: 'PASS',
       viewports: ['1440x960 desktop', '390x844 mobile'],
-      checks: ['app boot/splash exit', 'six-item navigation', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', '44x44 target size on every phone view', 'safe-area layout baseline', 'no horizontal overflow', 'zero WCAG 2.1 A/AA violations on every view', 'keyboard-only flow: skip link first, dialog focus moves in and back out', 'no contrast violation in any of the five themes', 'stored-XSS payload stays inert in every view, the edit form and search', 'master plan: create, add phase, reorder phases, link work, search, delete label without losing work', 'concurrent 409 write merges both devices instead of dropping the local edit', 'enforcing Content-Security-Policy causes no refusals, console errors or failed requests', 'no uncaught runtime errors'],
+      checks: ['app boot/splash exit', 'six-item navigation', 'glass lens centres on the active tab and hides on a tabless view', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', '44x44 target size on every phone view', 'safe-area layout baseline', 'no horizontal overflow', 'glass lens re-measures at 320px without clipping a label', 'zero WCAG 2.1 A/AA violations on every view', 'keyboard-only flow: skip link first, dialog focus moves in and back out', 'no contrast violation in any of the five themes', 'stored-XSS payload stays inert in every view, the edit form and search', 'master plan: create, add phase, reorder phases, link work, search, delete label without losing work', 'concurrent 409 write merges both devices instead of dropping the local edit', 'enforcing Content-Security-Policy causes no refusals, console errors or failed requests', 'no uncaught runtime errors'],
       mobileMetrics,
       screenshots: ['artifacts/browser/desktop-1440x960.png', 'artifacts/browser/mobile-390x844.png']
     }, null, 2));
