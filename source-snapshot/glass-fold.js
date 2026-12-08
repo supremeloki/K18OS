@@ -1,5 +1,5 @@
 /*
- * K18OS 6.1.6 — GlassFold background.
+ * K18OS 6.1.6.0 — GlassFold background.
  *
  * A slow, dependency-free WebGL gradient made of glass panes folded over one
  * another (ported from the GradFlow shader). It is decoration only:

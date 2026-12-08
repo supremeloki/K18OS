@@ -703,10 +703,11 @@
     window.scrollTo({top:0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
   }
 
-  // The mobile bar is liquid glass with a limelight capsule: a 44px pill rides
-  // the top edge and centres itself over the active destination, throwing a soft
-  // beam down onto its icon. Geometry is measured, never guessed: it sits exactly
-  // over the active button in both directions (RTL/LTR) and after a resize.
+  // The mobile bar is a dark capsule with a frosted glass lens riding the active
+  // cell: the glass is a touch wider and taller than the button, so it reads as a
+  // lens resting on the bar instead of a highlight painted inside it. Geometry is
+  // measured, never guessed, so it lands on the active button in both directions
+  // (RTL/LTR), after a resize and after a theme change.
   function syncMobileNavLens() {
     const nav = document.getElementById('mobileNav');
     if (!nav) return;
@@ -715,17 +716,27 @@
       lens = document.createElement('span');
       lens.className = 'mobile-nav-lens';
       lens.setAttribute('aria-hidden', 'true');
+      lens.innerHTML = '<span class="mobile-nav-lens__band"></span><span class="mobile-nav-lens__glint"></span>';
       nav.insertBefore(lens, nav.firstChild);
     }
     const active = nav.querySelector('button.active');
-    if (!active) return;
+    // Views such as review, analytics and exam have no tab of their own. A glass
+    // parked on the last tab would claim that tab is current, so it hides.
+    if (!active) { nav.classList.remove('has-lens'); return; }
     const rect = active.getBoundingClientRect();
     const navRect = nav.getBoundingClientRect();
     if (!rect.width || !navRect.width) return;
-    const LIMELIGHT_WIDTH = 44;
-    const x = rect.left - navRect.left + rect.width / 2 - LIMELIGHT_WIDTH / 2;
+    const LENS_BLEED = 4;   // each side of the glass overhangs its cell by 4px
+    const LENS_MIN = 56;    // narrower than this and the glass stops reading as a lens
+    const first = !nav.classList.contains('has-lens');
+    const width = Math.max(LENS_MIN, rect.width + LENS_BLEED * 2);
+    const x = rect.left - navRect.left - nav.clientLeft - LENS_BLEED;
     nav.style.setProperty('--lens-x', `${Math.round(x)}px`);
+    nav.style.setProperty('--lens-w', `${Math.round(width)}px`);
     nav.classList.add('has-lens');
+    // The glass must not slide in from the left edge on first paint; it travels
+    // only after it has been placed once.
+    if (first) requestAnimationFrame(() => nav.classList.add('lens-animated'));
   }
 
   function empty(message, sub = '') {

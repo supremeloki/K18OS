@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1114"><meta name="color-scheme" content="dark"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="icon.svg"><link rel="apple-touch-icon" sizes="180x180" href="icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="K18OS"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="format-detection" content="telephone=no"><meta name="description" content="K18OS — سیستم مدیریت شخصی و اجرایی؛ داشبورد، برنامه‌ریزی، پروژه‌ها و کنکور کارشناسی ارشد">
-<title>K18OS V6.1.6 — سیستم‌عامل شخصی</title>
+<title>K18OS V6.1.6.0 — سیستم‌عامل شخصی</title>
 <link rel="preload" href="fonts/vazirmatn-arabic.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/sora-latin.woff2" as="font" type="font/woff2" crossorigin><script>try{document.documentElement.dataset.theme=localStorage.getItem("k18os-theme")||"turquoise"}catch(e){document.documentElement.dataset.theme="turquoise"}</script><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="design-system.css">
 </head>
 <body class="app-booting">
@@ -20,7 +20,7 @@
    <button type="button" id="splashRetry">تلاش دوباره</button>
   </div>
  </div>
- <div class="splash-footer"><span>LOCAL-FIRST</span><span>VERSION 6.1.6</span></div>
+ <div class="splash-footer"><span>LOCAL-FIRST</span><span>VERSION 6.1.6.0</span></div>
 </div>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
 <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
@@ -77,7 +77,7 @@
  </div>
  <div class="nav-spacer"></div>
  <div class="sidebar-rule"><div class="rule-kicker">اصل اجرایی</div><div class="rule-text">جراح، نه سامورایی.</div><div class="rule-meta"><span>NOW 03</span><span>NEXT 05</span><span>FOCUS</span></div></div>
- <div class="sidebar-foot">K18OS / نسخهٔ ۶.۱.۶</div>
+ <div class="sidebar-foot">K18OS / نسخهٔ ۶.۱.۶.۰</div>
 </aside>
 <main class="main" id="mainContent" tabindex="-1">
  <header class="topbar"><div class="crumb">K18OS <b>/</b> <span id="crumb">نمای کلی</span></div><div class="top-actions"><span class="local-state"><i class="dot"></i> <span id="storageStatus">در حال اتصال به فضای ابری…</span></span><button type="button" class="icon-btn notification-bell" id="notificationBell" aria-label="مرکز اعلان‌ها"><svg aria-hidden="true"><use href="#i-bell"/></svg><span id="notificationCount" class="notification-count" hidden></span></button><button type="button" class="icon-btn" id="searchBtn" aria-label="جست‌وجو"><svg aria-hidden="true"><use href="#i-search"/></svg></button><button type="button" class="icon-btn" id="quickBtn" aria-label="ثبت سریع"><svg aria-hidden="true"><use href="#i-plus"/></svg></button><div class="avatar"><img src="icon-192.webp" alt="نشان K18OS" width="34" height="34"></div></div></header>
@@ -400,6 +400,7 @@
  </div>
 </main>
 <nav class="mobile-nav" id="mobileNav" aria-label="ناوبری اصلی">
+ <span class="mobile-nav-lens" aria-hidden="true"><span class="mobile-nav-lens__band"></span><span class="mobile-nav-lens__glint"></span></span>
  <button type="button" class="active" data-view="home" aria-current="page" aria-controls="view-home"><svg aria-hidden="true"><use href="#i-grid"/></svg><span>خانه</span></button>
  <button type="button" data-view="execution" aria-controls="view-execution"><svg aria-hidden="true"><use href="#i-target"/></svg><span>اجرا</span></button>
  <button type="button" data-view="hub" aria-controls="view-hub"><svg aria-hidden="true"><use href="#i-layers"/></svg><span>هاب</span></button>

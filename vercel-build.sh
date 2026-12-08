@@ -68,7 +68,7 @@ test -s package.json
 node --check api/state.js
 grep -q '"type": "module"' package.json
 grep -q 'export default { fetch: handler };' api/state.js
-grep -q 'K18OS V6.1.6' public/index.html
+grep -q 'K18OS V6.1.6.0' public/index.html
 grep -q 'id="appSplash"' public/index.html
 grep -q 'id="thinkingOrb"' public/index.html
 grep -q 'orb-loader.js' public/index.html
@@ -93,10 +93,13 @@ test -s public/icon-180.png
 grep -q 'mergeExternalSnapshot' public/kernel.js
 grep -q 'font-size:16px' public/design-system.css
 grep -q 'mobile-nav-lens{position:absolute' public/design-system.css
-grep -q 'width:44px;height:5px' public/design-system.css
-grep -q 'mobile-nav-lens::after' public/design-system.css
-grep -q 'opacity:.42' public/design-system.css
+grep -q -- 'width:var(--lens-w,58px)' public/design-system.css
+grep -q 'mobile-nav-lens__band{' public/design-system.css
+grep -q 'mobile-nav-lens__glint{' public/design-system.css
+grep -q 'background:#0a0d0e!important' public/design-system.css
+grep -q 'opacity:.62' public/design-system.css
 grep -q -- '--lens-x' public/kernel.js
+grep -q -- '--lens-w' public/kernel.js
 grep -q 'data:image/webp;base64' public/icon.svg
 test -s public/icon-192.webp
 grep -q 'startWhenReady' public/kernel.js

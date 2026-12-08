@@ -156,7 +156,7 @@ test('initial splash uses the ThinkingOrbs Composing canvas and clears as soon a
   assert.ok(buildScript.includes("grep -q 'id=") && buildScript.includes("thinkingOrb"), 'production build must assert the orb canvas is shipped');
   assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 250' public/orb-loader.js"));
 
-  assert.match(sw, /k18os-v6-1-6-release-\d+/, 'shell cache must be versioned so updates purge stale assets');
+  assert.match(sw, /k18os-v6-1-6-0-release-\d+/, 'shell cache must be versioned so updates purge stale assets');
   assert.match(orbLoader, /MIN_VISIBLE_MS = 250/);
   assert.match(orbLoader, /BOOT_TIMEOUT_MS = 8000/);
   assert.match(orbLoader, /splashRecovery/);
@@ -510,7 +510,7 @@ test('Phase 6 execution workflows are integrated and history is durable', () => 
 test('phase 8–10 engines are shipped and wired before the app modules',()=>{assert.match(html,/time-engine\.js/);assert.match(html,/life-domain-engine\.js/);assert.ok(html.indexOf('time-engine.js')<html.indexOf('app.js'));assert.ok(html.indexOf('life-domain-engine.js')<html.indexOf('app.js'));assert.match(buildScript,/public\/time-engine\.js/);assert.match(buildScript,/public\/life-domain-engine\.js/);});
 test('twelve-domain registry and review UI plus settings controls are present',()=>{assert.match(app,/window\.K18LifeDomains/);assert.match(app,/data-domain-template/);assert.match(app,/saveDomainReview/);assert.match(html,/id="timeZoneSelect"/);assert.match(html,/id="notificationsEnabled"/);assert.match(html,/id="weeklyReviewDay"/);assert.match(html,/id="settingsDiagnostics"/);});
 
-test('Phase 8 TimeBlock is included in the versioned offline shell',()=>{const dataLayer=read('data-layer.js');assert.match(sw,/k18os-v6-1-6-release-\d+/);assert.match(sw,/\.\/time-engine\.js/);assert.match(sw,/\.\/life-domain-engine\.js/);assert.match(html,/id="calendarAddTimeBlock"/);assert.match(html,/id="timeAllocationSummary"/);assert.match(app,/Time\.normalizeTimeBlock/);assert.match(dataLayer,/CURRENT_SCHEMA_VERSION = 9/);});
+test('Phase 8 TimeBlock is included in the versioned offline shell',()=>{const dataLayer=read('data-layer.js');assert.match(sw,/k18os-v6-1-6-0-release-\d+/);assert.match(sw,/\.\/time-engine\.js/);assert.match(sw,/\.\/life-domain-engine\.js/);assert.match(html,/id="calendarAddTimeBlock"/);assert.match(html,/id="timeAllocationSummary"/);assert.match(app,/Time\.normalizeTimeBlock/);assert.match(dataLayer,/CURRENT_SCHEMA_VERSION = 9/);});
 
 test('Phase 9 domain review saves are upserts by domain, cadence and date',()=>{const dataLayer=read('data-layer.js');assert.match(app,/state\.reviews\.find\(item=>item\.domainId===review\.domainId&&item\.period===review\.period&&item\.date===review\.date\)/);assert.match(dataLayer,/duplicate domain review for the same domain, period and date/);});
 
@@ -527,7 +527,7 @@ test('Phase 9 DomainEntry is versioned, offline-safe and separates objective fro
   assert.match(app,/getLatestDomainEntry/);
   assert.match(lifeDomains,/getDomainEntryHistory/);
   assert.match(api,/schemaVersion \|\| 0\) >= 8/);
-  assert.match(sw,/k18os-v6-1-6-release-\d+/);
+  assert.match(sw,/k18os-v6-1-6-0-release-\d+/);
   assert.match(designSystem,/domain-entry-form/);
   assert.match(browser,/DomainEntry must persist across a full reload/);
   assert.match(browser,/mobile 390px with Phase 9 domain entry form/);
@@ -604,7 +604,7 @@ test('deployment applies baseline browser security headers without an unsafe bla
 });
 
 test('PWA update uses a distinct cache namespace and retires the old cache only on activation', () => {
-  assert.match(sw, /k18os-v6-1-6-release-\d+/);
+  assert.match(sw, /k18os-v6-1-6-0-release-\d+/);
   assert.match(sw, /keys\.filter\(key => key !== CACHE_NAME\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
 });
@@ -625,21 +625,28 @@ test('the glass backdrop and the mobile lens ship in the offline shell', () => {
   assert.match(designSystem, /\.glass-fold\{/);
   assert.match(designSystem, /--glass-tint:/);
   assert.match(designSystem, /\.mobile-nav-lens\{/);
-  assert.match(designSystem, /backdrop-filter:blur\(26px\)/);
-  assert.ok(designSystem.includes('.mobile-nav-lens,.mobile-nav button,.mobile-nav button svg{transition:none!important}'),
+  assert.match(designSystem, /backdrop-filter:blur\(16px\)/);
+  assert.ok(designSystem.includes('.mobile-nav button,.mobile-nav button svg,.mobile-nav button span{transition:none!important}'),
     'the mobile bar must drop its motion when the user asks for less');
   assert.ok(buildScript.includes('source-snapshot/glass-fold.js'), 'the build must copy the backdrop');
   assert.match(read('package.json'), /node --check glass-fold\.js/);
 });
 
-test('the mobile bar uses a limelight capsule over the active tab', () => {
-  assert.match(app, /LIMELIGHT_WIDTH = 44/, 'the capsule width is one constant, not a magic number twice');
-  assert.match(app, /--lens-x/, 'the capsule position is measured from the active button');
-  assert.match(designSystem, /\.mobile-nav-lens\{[\s\S]{0,220}width:44px;height:5px/, 'the indicator is a 44x5 capsule');
-  assert.match(designSystem, /\.mobile-nav-lens::after\{[\s\S]{0,240}clip-path:polygon\(5% 100%,25% 0,75% 0,95% 100%\)/, 'the capsule throws the trapezoid beam down onto the icon');
-  assert.match(designSystem, /\.mobile-nav-lens::after\{[\s\S]{0,320}linear-gradient\(to bottom,color-mix\(in srgb,var\(--accent\) 24%,transparent\),transparent\)/, 'the beam fades out before it reaches the label');
-  assert.match(designSystem, /\.mobile-nav button svg\{[\s\S]{0,260}opacity:\.42/, 'inactive icons sit at 42% like the reference component');
-  assert.match(designSystem, /\.mobile-nav button\.active svg\{opacity:1/, 'the active icon is fully opaque');
+test('the mobile bar is a dark capsule with a travelling glass lens', () => {
+  assert.match(app, /LENS_BLEED = 4/, 'the lens overhang is one constant, not a magic number twice');
+  assert.match(app, /--lens-x/, 'the lens position is measured from the active button');
+  assert.match(app, /--lens-w/, 'the lens width is measured from the active button');
+  assert.match(designSystem, /\.mobile-nav\{[\s\S]{0,700}background:#0a0d0e!important/, 'the bar is a near-black capsule');
+  assert.match(designSystem, /\.mobile-nav\{[\s\S]{0,700}border-radius:999px!important/, 'the capsule has no corner');
+  assert.match(designSystem, /\.mobile-nav-lens\{[\s\S]{0,220}width:var\(--lens-w,58px\)/, 'the glass is a full-height cell-wide capsule');
+  assert.match(designSystem, /\.mobile-nav-lens\{[\s\S]{0,900}inset 0 0 0 1px #ffffff33/, 'the glass carries a 1px rim');
+  assert.match(designSystem, /\.mobile-nav-lens__band\{/, 'the top band is its own painted layer');
+  assert.match(designSystem, /\.mobile-nav-lens__glint\{[\s\S]{0,200}inset 3px 0 3px -2px/, 'the refracted edges are painted, not faked with a border');
+  assert.match(designSystem, /\.mobile-nav button svg\{[\s\S]{0,400}opacity:\.62/, 'inactive icons sit back like the reference component');
+  assert.match(designSystem, /\.mobile-nav button\.active svg\{[\s\S]{0,160}drop-shadow\(0 0 9px #ffffff73\)/, 'the active icon glows on the glass');
+  assert.match(designSystem, /\.mobile-nav button\.active\{[\s\S]{0,200}transform:translateY\(-2px\)/, 'the active item lifts inside the capsule');
+  assert.match(designSystem, /lens-animated/, 'the lens only travels after it has been placed once');
+  assert.match(app, /nav\.classList\.remove\('has-lens'\)/, 'a view with no tab must hide the glass instead of parking it');
 });
 
 test('the infinity logo is the single brand mark in every icon slot', () => {
@@ -687,7 +694,7 @@ test('navigation is network-first while static shell assets stay stale-while-rev
 
 test('release metadata stays aligned across the shell, build script and test suite', () => {
   const { version } = JSON.parse(read('package.json'));
-  assert.match(version, /^\d+\.\d+\.\d+$/, 'package versions must be plain semver');
+  assert.match(version, /^\d+\.\d+\.\d+(?:\.\d+)?$/, 'the build label is semver with an optional fourth segment; this private package is never published');
   assert.equal(rootPackage.version, version, 'root and PWA packages must declare the same version');
   assert.ok(html.includes('K18OS V' + version), 'title must carry the canonical version');
   assert.ok(html.includes('VERSION ' + version), 'splash footer must carry the canonical version');
@@ -1078,8 +1085,8 @@ test('the production build collapses the deferred modules into one ordered kerne
     for (const source of sources) {
       assert.ok(!artifactSw.includes("'./" + source + "'"), 'the precache list must drop ' + source);
     }
-    const release = Number(sw.match(/k18os-v6-1-6-release-(\d+)/)[1]);
-    assert.ok(artifactSw.includes('k18os-v6-1-6-release-' + (release + 1)),
+    const release = Number(sw.match(/k18os-v6-1-6-0-release-(\d+)/)[1]);
+    assert.ok(artifactSw.includes('k18os-v6-1-6-0-release-' + (release + 1)),
       'a new bundle needs a fresh cache namespace so stale modules cannot be reused');
     const precached = [...artifactSw.matchAll(/'(\.\/[^']+)'/g)].map(match => match[1]);
     assert.ok(precached.length >= 15, 'the precache list must stay complete');
