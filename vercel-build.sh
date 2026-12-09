@@ -48,6 +48,8 @@ cp source-snapshot/index.html \
    source-snapshot/life-domain-engine.js \
    source-snapshot/charts.js \
    source-snapshot/glass-fold.js \
+   source-snapshot/app-runtime.js \
+   source-snapshot/app-forms.js \
    source-snapshot/app.js \
    source-snapshot/settings.js \
    source-snapshot/notifications.js \

@@ -56,6 +56,28 @@ const server = http.createServer((request, response) => {
     }
     return send(response, 200, fs.readFileSync(axe), { 'Content-Type': 'text/javascript; charset=utf-8' });
   }
+  // The shipped artifact is one minified line, so Chrome's coverage report can
+  // only say "the bundle ran". Serving the canonical sources as separate files
+  // (same order, same CSP, same routes) lets the audit attribute coverage to a
+  // real module and a real line. Test-only: this route is never deployed.
+  if (url.pathname === '/source.html') {
+    const sourceRoot = path.resolve(__dirname, '..', 'source-snapshot');
+    const html = fs.readFileSync(path.join(sourceRoot, 'index.html'), 'utf8')
+      .replace(/(src|href)="(?!https?:|\/\/|\/|#|data:)([^"]+)"/g, (_, attribute, value) => attribute + '="/' + value + '"')
+      .replace(/<script src="\/([^"/]+\.js)"/g, '<script src="/__tests/src/$1"');
+    return send(response, 200, html, { 'Content-Type': 'text/html; charset=utf-8' });
+  }
+  if (url.pathname.startsWith('/__tests/src/')) {
+    const name = path.basename(url.pathname);
+    if (!/^[a-z][a-z0-9-]*\.js$/.test(name)) {
+      return send(response, 404, 'Not found', { 'Content-Type': 'text/plain; charset=utf-8' });
+    }
+    const file = path.resolve(__dirname, '..', 'source-snapshot', name);
+    if (!fs.existsSync(file)) {
+      return send(response, 404, 'Not found', { 'Content-Type': 'text/plain; charset=utf-8' });
+    }
+    return send(response, 200, fs.readFileSync(file), { 'Content-Type': 'text/javascript; charset=utf-8' });
+  }
   if (url.pathname.startsWith('/api/')) {
     return send(response, 503, JSON.stringify({ error: 'Sync API is not configured' }), { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store, max-age=0' });
   }

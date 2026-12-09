@@ -8,9 +8,16 @@
   const PlanEngine = window.K18Plans;
   if (!Execution) throw new Error('K18OS Execution Engine must load before the app');
   if (!PlanEngine) throw new Error('K18OS Plan Engine must load before the app');
-  const $ = (selector, root = document) => root.querySelector(selector);
-  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-  const fa = value => new Intl.NumberFormat('fa-IR').format(Number(value) || 0);
+  // The shell owns workspace state; everything stateless lives in the runtime so
+  // a view module can use it without this file having to export it first.
+  const { $, $$, fa, escapeHTML, jalaliDate, makeId, empty } = window.K18Shell;
+  const {
+    selectField, selectNodes, selectValueOf,
+    formSection, jalaliDateHint, field, setFieldDisabled, setFieldHint,
+    setSelectOptions, closeSelect, closeAllSelects, positionSelectMenu,
+    openSelect, moveSelectFocus, commitSelectOption,
+    installNativeSelectUpgrades
+  } = window.K18UI.forms;
   const faDigits = Core.faDigits;
   const localISO = Core.localISO;
   const STORAGE_KEY = 'k18os.v4';
@@ -199,15 +206,6 @@
   // <details> section the user is working in. Keep the open sections by project id.
   let openProjectPhases = new Set();
 
-  function makeId(prefix = 'id') {
-    if (window.crypto?.randomUUID) return `${prefix}-${crypto.randomUUID()}`;
-    return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
-  }
-
-  function escapeHTML(value = '') {
-    return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-  }
-
   function recordTaskHistory(action, task, changes = {}) {
     if (!task?.id) return;
     if (!Array.isArray(state.taskHistory)) state.taskHistory = [];
@@ -352,10 +350,6 @@
     const hours = Math.floor(totalMinutes/60), minutes = totalMinutes%60;
     $('#weekHours').textContent = fa(hours) + ' ساعت و ' + fa(minutes) + ' دقیقه زمان‌بندی‌شده';
     $('#weekAgenda').innerHTML = markup;
-  }
-
-  function jalaliDate(date) {
-    return new Intl.DateTimeFormat('fa-IR-u-ca-persian', {year:'numeric', month:'long', day:'numeric'}).format(date);
   }
 
   function toast(message, kind = 'success') {
@@ -823,10 +817,6 @@
     // The glass must not slide in from the left edge on first paint; it travels
     // only after it has been placed once.
     if (first) requestAnimationFrame(() => nav.classList.add('lens-animated'));
-  }
-
-  function empty(message, sub = '') {
-    return `<div class="empty"><strong>${escapeHTML(message)}</strong>${sub ? `<span>${escapeHTML(sub)}</span>` : ''}</div>`;
   }
 
   function teamById(id) {
@@ -2336,410 +2326,7 @@
     if (activeView === 'review') renderReviews();
   }
 
-  // --- Form controls -------------------------------------------------------
-  // Native <select> popups are drawn by the operating system, ignore the theme and
-  // look different on every browser. Forms use a select-only combobox
-  // (button + listbox + hidden input) instead: one look everywhere, fully
-  // keyboard operable, and still submitted through FormData.
-  function selectMarkup(label, name, value, options, full, required, hint) {
-    const list = Array.isArray(options) && options.length ? options : [['', '—']];
-    const selected = list.find(option => String(option[0]) === String(value)) || list[0];
-    const items = list.map(([optionValue, optionLabel]) => `<li role="option" tabindex="-1" data-value="${escapeHTML(optionValue)}" data-label="${escapeHTML(optionLabel)}" aria-selected="${String(optionValue) === String(selected[0])}"><span>${escapeHTML(optionLabel)}</span><svg class="select-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4 10-10"/></svg></li>`).join('');
-    return `<div class="field select-field${full ? ' full' : ''}" data-field="${escapeHTML(name)}">
-      <label id="label-${name}" for="trigger-${name}">${label}${required ? ' <span class="field-required" aria-hidden="true">*</span>' : ''}</label>
-      <div class="select-shell">
-        <button type="button" class="select-trigger" id="trigger-${name}" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="list-${name}" aria-labelledby="label-${name}" data-select-trigger="${escapeHTML(name)}">
-          <span class="select-value">${escapeHTML(selected[1])}</span>
-          <svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-        </button>
-        <ul class="select-menu" id="list-${name}" role="listbox" aria-labelledby="label-${name}" popover="manual" hidden>${items}</ul>
-        <input type="hidden" name="${escapeHTML(name)}" value="${escapeHTML(selected[0])}"${required ? ' data-required="true"' : ''}>
-      </div>
-      ${hint ? `<small class="field-hint" data-hint="${escapeHTML(name)}">${hint}</small>` : ''}
-    </div>`;
-  }
 
-  function formSection(title, body) {
-    return `<section class="form-section"><h3 class="form-section-title">${title}</h3><div class="form-section-grid">${body}</div></section>`;
-  }
-
-  function jalaliDateHint(value) {
-    if (!value) return 'تاریخ میلادی را وارد کن؛ معادل شمسی خودکار نمایش داده می‌شود.';
-    const parsed = Core.fromISO(value);
-    if (!parsed) return 'تاریخ معتبر نیست؛ قالب باید YYYY-MM-DD باشد.';
-    try { return 'معادل شمسی: ' + jalaliDate(parsed); } catch { return ''; }
-  }
-
-  function field(label, name, value = '', type = 'text', options = null, full = false, required = false, hint = '', placeholder = '') {
-    if (type === 'select') return selectMarkup(label, name, value, options, full, required, hint);
-    const placeholderAttr = placeholder ? ` placeholder="${escapeHTML(placeholder)}"` : '';
-    const requiredAttr = required ? ' required' : '';
-    let control, extra = '';
-    if (type === 'textarea') {
-      control = `<textarea id="${name}" name="${name}"${requiredAttr}${placeholderAttr}>${escapeHTML(value || '')}</textarea>`;
-    } else if (type === 'date') {
-      control = `<input id="${name}" name="${name}" type="date" dir="ltr" lang="en-CA" value="${escapeHTML(value || '')}"${requiredAttr}>`;
-      extra = `<small class="field-hint date-hint" data-date-hint="${escapeHTML(name)}">${jalaliDateHint(value)}</small>`;
-    } else if (type === 'time') {
-      control = `<input id="${name}" name="${name}" type="time" dir="ltr" value="${escapeHTML(value || '')}"${requiredAttr}>`;
-    } else if (type === 'number') {
-      control = `<input id="${name}" name="${name}" type="number" inputmode="numeric" dir="ltr" value="${escapeHTML(value || '')}"${requiredAttr}${placeholderAttr}>`;
-    } else if (type === 'url') {
-      control = `<input id="${name}" name="${name}" type="url" dir="ltr" inputmode="url" maxlength="2048" value="${escapeHTML(value || '')}"${requiredAttr}${placeholderAttr}>`;
-    } else {
-      control = `<input id="${name}" name="${name}" type="${type}" value="${escapeHTML(value || '')}"${requiredAttr}${placeholderAttr}${type === 'text' ? ' maxlength="180"' : ''}>`;
-    }
-    return `<div class="field${full ? ' full' : ''}" data-field="${escapeHTML(name)}"><label for="${name}">${label}${required ? ' <span class="field-required" aria-hidden="true">*</span>' : ''}</label>${control}${extra}${hint ? `<small class="field-hint" data-hint="${escapeHTML(name)}">${hint}</small>` : ''}</div>`;
-  }
-
-  const formField = name => $('#formFields .field[data-field="' + name + '"]');
-  const selectField = name => $('#formFields .select-field[data-field="' + name + '"]');
-  const selectNodes = fieldEl => [...fieldEl.querySelectorAll('.select-menu [role="option"]')];
-  const selectValueOf = name => selectField(name)?.querySelector('input[type="hidden"]')?.value ?? '';
-
-  function setFieldDisabled(name, disabled) {
-    const fieldEl = formField(name);
-    if (!fieldEl) return;
-    fieldEl.classList.toggle('is-disabled', Boolean(disabled));
-    // Hidden inputs keep their value on purpose: they are the submitted value, and the
-    // dependent option was already cleared when it stopped being valid.
-    for (const control of fieldEl.querySelectorAll('input:not([type="hidden"]), textarea, button.select-trigger')) {
-      control.disabled = Boolean(disabled);
-    }
-  }
-
-  function setFieldHint(name, text) {
-    const hint = $('#formFields [data-hint="' + name + '"]');
-    if (hint) hint.textContent = text;
-  }
-
-  function setSelectValue(name, value, options = {}) {
-    const fieldEl = selectField(name);
-    if (!fieldEl) return;
-    const nodes = selectNodes(fieldEl);
-    const match = nodes.find(node => node.dataset.value === String(value));
-    if (!match) return;
-    const input = fieldEl.querySelector('input[type="hidden"]');
-    const changed = input.value !== match.dataset.value;
-    input.value = match.dataset.value;
-    fieldEl.querySelector('.select-value').textContent = match.dataset.label;
-    for (const node of nodes) node.setAttribute('aria-selected', String(node === match));
-    if (changed && !options.silent) input.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-
-  function setSelectOptions(name, options, preferred) {
-    const fieldEl = selectField(name);
-    if (!fieldEl) return;
-    const list = Array.isArray(options) && options.length ? options : [['', '—']];
-    const current = preferred === undefined ? selectValueOf(name) : String(preferred ?? '');
-    fieldEl.querySelector('.select-menu').innerHTML = list.map(([optionValue, optionLabel]) => `<li role="option" tabindex="-1" data-value="${escapeHTML(optionValue)}" data-label="${escapeHTML(optionLabel)}"><span>${escapeHTML(optionLabel)}</span><svg class="select-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4 10-10"/></svg></li>`).join('');
-    const target = list.some(([optionValue]) => String(optionValue) === current) ? current : list[0][0];
-    setSelectValue(name, target, { silent: true });
-  }
-
-  function closeSelect(fieldEl, restoreFocus = false) {
-    fieldEl.classList.remove('is-open');
-    fieldEl.querySelector('.select-trigger').setAttribute('aria-expanded', 'false');
-    const menu = fieldEl.querySelector('.select-menu');
-    // The list is a manual popover: it lives in the browser's top layer so no
-    // scrolling parent or backdrop filter can clip it, and is taken out of the
-    // top layer before the field hides it again.
-    if (menu.matches?.(':popover-open')) menu.hidePopover();
-    menu.hidden = true;
-    if (restoreFocus) fieldEl.querySelector('.select-trigger').focus();
-  }
-
-  function closeAllSelects(except) {
-    for (const fieldEl of $$('#formFields .select-field.is-open')) {
-      if (fieldEl !== except) closeSelect(fieldEl);
-    }
-  }
-
-  function positionSelectMenu(fieldEl) {
-    const trigger = fieldEl.querySelector('.select-trigger');
-    const menu = fieldEl.querySelector('.select-menu');
-    const rect = trigger.getBoundingClientRect();
-    const width = Math.min(rect.width, window.innerWidth - 16);
-    menu.style.width = width + 'px';
-    menu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) + 'px';
-    menu.style.right = 'auto';
-    const below = window.innerHeight - rect.bottom;
-    const openUp = below < 240 && rect.top > below;
-    menu.style.top = openUp ? 'auto' : (rect.bottom + 6) + 'px';
-    menu.style.bottom = openUp ? (window.innerHeight - rect.top + 6) + 'px' : 'auto';
-  }
-
-  function openSelect(fieldEl, position = 'selected') {
-    closeAllSelects(fieldEl);
-    fieldEl.classList.add('is-open');
-    fieldEl.querySelector('.select-trigger').setAttribute('aria-expanded', 'true');
-    const menu = fieldEl.querySelector('.select-menu');
-    menu.hidden = false;
-    // showPopover() puts the list in the top layer: it cannot be clipped by the
-    // dialog's scroll container and always paints above the sticky footer.
-    if (typeof menu.showPopover === 'function' && !menu.matches(':popover-open')) {
-      try { menu.showPopover(); } catch { /* fall back to plain fixed positioning */ }
-    }
-    positionSelectMenu(fieldEl);
-    const nodes = selectNodes(fieldEl);
-    const target = position === 'last'
-      ? nodes[nodes.length - 1]
-      : (nodes.find(node => node.getAttribute('aria-selected') === 'true') || nodes[0]);
-    target?.focus();
-    target?.scrollIntoView({ block: 'nearest' });
-  }
-
-  function moveSelectFocus(fieldEl, delta) {
-    const nodes = selectNodes(fieldEl);
-    if (!nodes.length) return;
-    const index = nodes.indexOf(document.activeElement);
-    const next = index === -1 ? (delta > 0 ? 0 : nodes.length - 1) : (index + delta + nodes.length) % nodes.length;
-    nodes[next].focus();
-    nodes[next].scrollIntoView({ block: 'nearest' });
-  }
-
-  function commitSelectOption(option) {
-    const fieldEl = option.closest('.select-field');
-    const name = fieldEl.dataset.field;
-    closeSelect(fieldEl);
-    setSelectValue(name, option.dataset.value);
-    fieldEl.querySelector('.select-trigger').focus();
-  }
-
-  // --- Native select upgrade -----------------------------------------------
-  // The app shipped two kinds of selection UI: the combobox above, and about
-  // twenty native <select> elements (filter bar, study log, settings, project
-  // phases, time pickers). The native ones open an OS popup that ignores the
-  // theme, uses a different font and radius on every platform, and breaks the
-  // one-scale rule the rest of the UI follows. Instead of rewriting every call
-  // site, each native <select> is kept as the value source (so .value, .options
-  // and change listeners behave exactly as before) and gets the same button +
-  // listbox UI as the forms. A MutationObserver upgrades selects that views
-  // render later, so dynamically built panels are covered too.
-  const nativeSelectValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
-  let nativeSelectSeq = 0;
-
-  function nativeSelectLabel(select) {
-    const explicit = (select.getAttribute('aria-label') || '').trim();
-    if (explicit) return explicit;
-    const labels = select.labels ? [...select.labels] : [];
-    const label = labels.find(item => item.textContent.trim()) || select.closest('label');
-    if (label) {
-      // A wrapper label's textContent also contains every option string, so read
-      // the caption span first, then the label's own text nodes.
-      const caption = label.querySelector(':scope > span');
-      if (caption && caption.textContent.trim()) return caption.textContent.trim();
-      const direct = [...label.childNodes]
-        .filter(node => node.nodeType === 3)
-        .map(node => node.textContent)
-        .join(' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-      if (direct) return direct;
-      const clone = label.cloneNode(true);
-      clone.querySelectorAll('select,.ui-select,input,textarea,button').forEach(node => node.remove());
-      const text = clone.textContent.replace(/\s+/g, ' ').trim();
-      if (text) return text;
-    }
-    return (select.getAttribute('title') || '').trim();
-  }
-
-  function nativeSelectOptionNodes(select) {
-    return [...select.options].map((option, index) => {
-      const value = option.value;
-      return `<li role="option" tabindex="-1" data-value="${escapeHTML(value)}" data-index="${index}" aria-selected="${String(option.selected)}"${option.disabled ? ' aria-disabled="true"' : ''}><span>${escapeHTML(option.label || option.textContent)}</span><svg class="select-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4 4 10-10"/></svg></li>`;
-    }).join('');
-  }
-
-  function syncNativeSelect(select) {
-    const state = select._uiSelect;
-    if (!state) return;
-    const selected = select.options[select.selectedIndex];
-    state.value.textContent = selected ? (selected.label || selected.textContent) : '—';
-    state.trigger.disabled = select.disabled;
-    if (!select.disabled) state.trigger.removeAttribute('disabled');
-    state.menu.innerHTML = nativeSelectOptionNodes(select);
-  }
-
-  function closeNativeSelect(state, restoreFocus = false) {
-    state.root.classList.remove('is-open');
-    state.trigger.setAttribute('aria-expanded', 'false');
-    if (state.menu.matches?.(':popover-open')) state.menu.hidePopover();
-    state.menu.hidden = true;
-    state.menu.style.removeProperty('top');
-    state.menu.style.removeProperty('bottom');
-    if (restoreFocus) state.trigger.focus();
-  }
-
-  function closeOtherNativeSelects(except) {
-    for (const open of $$('.ui-select.is-open')) {
-      if (open !== except) closeNativeSelect(open._uiSelect);
-    }
-  }
-
-  function positionNativeMenu(state) {
-    const rect = state.trigger.getBoundingClientRect();
-    const width = Math.min(Math.max(rect.width, 180), window.innerWidth - 16);
-    state.menu.style.width = width + 'px';
-    state.menu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) + 'px';
-    state.menu.style.right = 'auto';
-    const below = window.innerHeight - rect.bottom;
-    const openUp = below < 260 && rect.top > below;
-    state.menu.style.top = openUp ? 'auto' : (rect.bottom + 6) + 'px';
-    state.menu.style.bottom = openUp ? (window.innerHeight - rect.top + 6) + 'px' : 'auto';
-  }
-
-  function openNativeSelect(state, focus = 'selected') {
-    closeOtherNativeSelects(state.root);
-    syncNativeSelect(state.select);
-    state.root.classList.add('is-open');
-    state.trigger.setAttribute('aria-expanded', 'true');
-    state.menu.hidden = false;
-    if (typeof state.menu.showPopover === 'function' && !state.menu.matches(':popover-open')) {
-      try { state.menu.showPopover(); } catch { /* plain fixed fallback */ }
-    }
-    positionNativeMenu(state);
-    const options = [...state.menu.querySelectorAll('[role="option"]:not([aria-disabled="true"])')];
-    const selected = options.find(node => node.getAttribute('aria-selected') === 'true');
-    const target = focus === 'last' ? options[options.length - 1] : (selected || options[0]);
-    target?.focus();
-    target?.scrollIntoView({ block: 'nearest' });
-  }
-
-  function commitNativeSelect(state, node) {
-    const index = Number(node.dataset.index);
-    closeNativeSelect(state);
-    if (!Number.isInteger(index)) return;
-    const option = state.select.options[index];
-    if (!option || option.disabled) return;
-    const changed = state.select.selectedIndex !== index;
-    state.select.selectedIndex = index;
-    syncNativeSelect(state);
-    state.trigger.focus();
-    if (changed) state.select.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-
-  function upgradeNativeSelect(select) {
-    if (select._uiSelect) return;
-    if (select.multiple || select.hidden || select.hasAttribute('aria-hidden')) return;
-    if (select.closest('.select-field') || select.closest('.ui-select')) return;
-    const id = select.id || ('native-select-' + (++nativeSelectSeq));
-    const caption = nativeSelectLabel(select);
-    const root = document.createElement('span');
-    root.className = 'ui-select';
-    root.innerHTML = `<button type="button" class="select-trigger" id="ui-trigger-${id}" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="ui-menu-${id}"${caption ? ` aria-label="${escapeHTML(caption)}"` : ''}><span class="select-value">—</span><svg class="select-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><ul class="select-menu" id="ui-menu-${id}" role="listbox"${caption ? ` aria-label="${escapeHTML(caption)}"` : ''} popover="manual" hidden></ul>`;
-    select.parentNode.insertBefore(root, select.nextSibling);
-    select.classList.add('ui-select-native');
-    select.setAttribute('aria-hidden', 'true');
-    select.tabIndex = -1;
-    if (!select.id) select.id = id;
-    // Every associated label (wrapper or `<label for>`) must point at the visible
-    // control; left on the hidden select, clicking the caption would do nothing.
-    for (const associated of (select.labels ? [...select.labels] : [])) {
-      associated.htmlFor = 'ui-trigger-' + id;
-    }
-
-    const state = {
-      select,
-      root,
-      trigger: root.querySelector('.select-trigger'),
-      value: root.querySelector('.select-value'),
-      menu: root.querySelector('.select-menu')
-    };
-    select._uiSelect = state;
-    root._uiSelect = state;
-
-    // Programmatic `select.value = x` must refresh the button, otherwise views
-    // that restore a filter would show the old label over the new value.
-    Object.defineProperty(select, 'value', {
-      configurable: true,
-      enumerable: true,
-      get() { return nativeSelectValue.get.call(this); },
-      set(next) { nativeSelectValue.set.call(this, next); syncNativeSelect(this); }
-    });
-
-    // Option lists are rebuilt in place by the views (study subjects, project
-    // phases, priority levels). Rebuild the listbox for any such change.
-    const observer = new MutationObserver(() => syncNativeSelect(select));
-    observer.observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'label', 'selected', 'value'] });
-    root.addEventListener('click', event => {
-      if (event.target.closest('[role="option"]')) return;
-      if (state.root.classList.contains('is-open')) closeNativeSelect(state, true);
-      else openNativeSelect(state);
-    });
-    state.menu.addEventListener('click', event => {
-      const node = event.target.closest('[role="option"]');
-      if (!node) return;
-      // Several selects sit inside a <label>. The label forwards a click on any
-      // descendant to the labelled control, so picking an option would bounce a
-      // second click onto the trigger and reopen the list we just closed.
-      event.preventDefault();
-      commitNativeSelect(state, node);
-    });
-    state.menu.addEventListener('keydown', event => {
-      const nodes = [...state.menu.querySelectorAll('[role="option"]:not([aria-disabled="true"])')];
-      const index = nodes.indexOf(document.activeElement);
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.preventDefault();
-        const step = event.key === 'ArrowDown' ? 1 : -1;
-        const next = index === -1 ? (step > 0 ? 0 : nodes.length - 1) : (index + step + nodes.length) % nodes.length;
-        nodes[next]?.focus();
-      } else if (event.key === 'Home' || event.key === 'End') {
-        event.preventDefault();
-        nodes[event.key === 'Home' ? 0 : nodes.length - 1]?.focus();
-      } else if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        if (document.activeElement.matches?.('[role="option"]')) commitNativeSelect(state, document.activeElement);
-      } else if (event.key === 'Escape') {
-        event.preventDefault();
-        closeNativeSelect(state, true);
-      } else if (event.key === 'Tab') {
-        closeNativeSelect(state);
-      }
-    });
-    state.trigger.addEventListener('keydown', event => {
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        openNativeSelect(state, event.key === 'ArrowUp' ? 'last' : 'selected');
-      } else if (event.key === 'Escape') {
-        closeNativeSelect(state, true);
-      }
-    });
-    syncNativeSelect(select);
-  }
-
-  function upgradeNativeSelects(scope = document) {
-    for (const select of scope.querySelectorAll('select')) upgradeNativeSelect(select);
-  }
-
-  function installNativeSelectUpgrades() {
-    upgradeNativeSelects(document);
-    const observer = new MutationObserver(records => {
-      for (const record of records) {
-        for (const node of record.addedNodes) {
-          if (node.nodeType !== 1) continue;
-          if (node.tagName === 'SELECT') upgradeNativeSelect(node);
-          else if (node.querySelectorAll) upgradeNativeSelects(node);
-        }
-      }
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-    document.addEventListener('click', event => {
-      for (const open of $$('.ui-select.is-open')) {
-        if (!open.contains(event.target)) closeNativeSelect(open._uiSelect);
-      }
-    }, true);
-    let frame = 0;
-    const reposition = () => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        for (const open of $$('.ui-select.is-open')) positionNativeMenu(open._uiSelect);
-      });
-    };
-    window.addEventListener('resize', reposition, { passive: true });
-    document.addEventListener('scroll', reposition, { passive: true, capture: true });
-  }
 
   let formSyncing = false;
 
@@ -2922,6 +2509,18 @@
     window.addEventListener('resize', repositionOpenSelect);
   }
 
+  const MODAL_SECTIONS = {
+    task: modalTaskSections,
+    project: modalProjectSections,
+    event: modalEventSections,
+    timeBlock: modalTimeBlockSections,
+    domain: modalDomainSections,
+    subject: modalSubjectSections,
+    note: modalNoteSections,
+    plan: modalPlanSections,
+    planPhase: modalPlanPhaseSections
+  };
+
   function openModal(type, id = null, template = null, context = null) {
     formType = type;
     editId = id;
@@ -2970,154 +2569,17 @@
     const planPhaseOptions = planId => [['','بدون فاز'], ...((planById(planId)?.phases) || []).map(phase => [phase.id, phase.title])];
     const planPhaseField = (planId, value) => field('فاز پلن','planPhaseId',value,'select',planPhaseOptions(planId),false,false,'فازهای همان پلن انتخاب‌شده.');
 
-    if (isTask) {
-      html += formSection('ماهیت کار',
-        field('عنوان کار','title',object.title,'text',null,true,true) +
-        field('توضیح','description',object.description,'textarea',null,true));
-      html += formSection('جایگاه و ارتباط',
-        field('حوزهٔ زندگی','area',object.area || pickArea(),'select',areaOptions,false,false,hub ? (hubScopedDomains.length ? `فقط حوزه‌های هاب «${hub.title}».` : `این هاب هنوز حوزه‌ای ندارد؛ اول از صفحهٔ هاب یک حوزه بساز.`) : 'کار را به یکی از حوزه‌های زندگی وصل کن.') +
-        field('پروژهٔ مرتبط','projectId',object.projectId || '','select',[['','بدون پروژه'],...state.projects.map(project => [project.id,project.name])],false,false,'با انتخاب حوزه، فهرست پروژه‌ها فیلتر می‌شود.') +
-        field('فاز','phaseId',object.phaseId || '','select',[['','بدون فاز'],...(state.projects.find(project => project.id === object.projectId)?.phases || []).map(phase => [phase.id,phase.title])],false,false,'اول پروژه را انتخاب کن تا فازهایش بیاید.') +
-        planField(initialPlanId) +
-        planPhaseField(initialPlanId, object.planPhaseId || '') +
-        field('اولویت','priority',object.priority || 'متوسط','select',[['بالا','بالا'],['متوسط','متوسط'],['پایین','پایین']],false,false,'اولویت اجرا در صفحهٔ امروز.') +
-        field('برچسب‌ها','tags',Array.isArray(object.tags)?object.tags.join('، '):object.tags || '','text',null,true,false,'با ویرگول جدا کن: تیم، مشتری، پیگیری'));
-      html += formSection('زمان و تکرار',
-        field('جایگاه در صف','lane',object.done ? (object.previousLane || 'inbox') : (object.lane || 'inbox'),'select',[['inbox','ورودی'],['now','NOW'],['next','NEXT'],['someday','SOMEDAY']],false,false,'ستون صف؛ با وضعیت «انجام‌شده» هماهنگ می‌شود.') +
-        field('وضعیت اجرا','status',object.status || (object.done?'done':'todo'),'select',[['todo','برای انجام'],['in_progress','در حال انجام'],['blocked','مسدود'],['done','انجام‌شده']],false,false,'با انتخاب «انجام‌شده» کار از صف فعال خارج می‌شود.') +
-        field('موعد (میلادی)','due',object.due || '','date',null,false,false,'برای کار تکرارشونده، این تاریخ شروع تکرار است.') +
-        field('ساعت','time',object.time || '','time',null,false,false,'اختیاری؛ فقط اگر ساعت مشخصی مدنظر داری.') +
-        field('تکرار','repeat',object.repeat || 'none','select',[['none','بدون تکرار'],['daily','روزانه'],['weekly','هفتگی'],['monthly','ماهانه']],false,false,'کار تکرارشونده بعد از اتمام دوباره ساخته می‌شود.') +
-        field('تکرار تا تاریخ (میلادی)','repeatUntil',object.repeatUntil || '','date',null,false,false,'تاریخ پایان تکرار؛ خالی بگذار تا بی‌پایان تکرار شود.') +
-        '<div class="field full"><small id="taskCapacityHint" class="field-hint">ظرفیت NOW و NEXT آزاد است؛ تعداد کارها را خودت تعیین می‌کنی و ترتیب اجرا را در میز اجرا با ▲▼ می‌چینی.</small></div>');
-      html += formSection('پیوند',
-        field('لینک مرتبط','url',object.url,'url',null,true,false,'فقط نشانی http یا https پذیرفته می‌شود.'));
-    } else if (isProject) {
-      html += formSection('شناسنامهٔ پروژه',
-        field('نام پروژه','name',object.name,'text',null,true,true) +
-        field('نوع','kind',object.kind || 'محصول','text') +
-        field('وضعیت','status',object.status || 'idea','select',[['active','فعال'],['paused','متوقف'],['idea','ایده'],['done','تمام‌شده']]) +
-        field('حوزه','area',object.area || pickArea(),'select',areaOptions,false,false,hub ? (hubScopedDomains.length ? `فقط حوزه‌های هاب «${hub.title}».` : `این هاب هنوز حوزه‌ای ندارد؛ اول یک حوزه بساز.`) : 'مشخص کن این پروژه به کدام حوزهٔ زندگی وصل است.') +
-        planField(initialPlanId) +
-        planPhaseField(initialPlanId, object.planPhaseId || '') +
-        field('توضیح','desc',object.desc,'textarea',null,true));
-      html += formSection('اجرا و اولویت',
-        field('اولویت','priority',object.priority || 'normal','select',[['critical','بحرانی'],['high','بالا'],['normal','معمولی'],['low','پایین']]) +
-        field('قدم بعدی','next',object.next,'text',null,true) +
-        field('هدف این فصل','goal',object.goal,'textarea',null,true) +
-        field('مانع فعلی','blocker',object.blocker,'textarea',null,true) +
-        field('ریسک','risk',object.risk,'textarea',null,true));
-      html += formSection('تصمیم‌ها',
-        field('آخرین تصمیم','decision',object.decision,'textarea',null,true) +
-        field('تغییر محدوده / Scope Change','scopeChange',object.scopeChange,'textarea',null,true));
-      html += formSection('پیوندها',
-        field('تکنولوژی‌ها / استک','stack',object.stack,'text',null,true) +
-        field('مخزن / GitHub','repositoryUrl',object.repositoryUrl,'url',null,true) +
-        field('دمو / نسخهٔ زنده','demoUrl',object.demoUrl,'url',null,true) +
-        field('مستندات پروژه','url',object.url,'url',null,true));
-    } else if (isEvent) {
-      const teamId = object.teamId || 'work';
-      const pills = state.teams.map(team => `<label class="team-pill"><input type="radio" name="teamId" value="${escapeHTML(team.id)}" ${teamId === team.id ? 'checked' : ''} required><span><i class="team-dot ${escapeHTML(team.color)}"></i>${escapeHTML(team.name)}</span></label>`).join('');
-      html += formSection('جزئیات رویداد',
-        field('عنوان رویداد','title',object.title,'text',null,true,true) +
-        field('تاریخ (میلادی)','date',object.date || selectedDay,'date',null,false,true) +
-        field('ساعت شروع','time',object.time || eventDraftTime || '09:00','time',null,false,true) +
-        field('مدت (دقیقه)','duration',String(object.duration || 60),'number',null,false,true) +
-        field('مکان / لینک جلسه','location',object.location,'text',null,true) +
-        planField(initialPlanId) +
-        field('توضیح','description',object.description,'textarea',null,true));
-      html += formSection('تکرار',
-        field('تکرار','repeat',object.repeat || 'none','select',[['none','بدون تکرار'],['weekly','هر هفته']],false,false,'رویداد تکرارشونده در تقویم هفتگی تکرار می‌شود.') +
-        field('تکرار تا تاریخ (میلادی)','repeatUntil',object.repeatUntil || '','date',null,false,false,'تاریخ پایان تکرار؛ خالی بگذار تا بی‌پایان تکرار شود.'));
-      html += formSection('حضور و تنظیمات زمانی',
-        `<div class="field full"><span class="field-label" id="teamLabel">تیم / افراد</span><div class="team-pills" role="radiogroup" aria-labelledby="teamLabel">${pills}</div></div>` +
-        field('منطقهٔ زمانی (IANA)','timeZone',object.timeZone || Data.normalizeSettings({}).timeZone,'text',null,true,true,'مثال: Asia/Tehran') +
-        field('رفتار ساعت تابستانی','dstDisambiguation',object.dstDisambiguation || 'ask','select',[['ask','از من بپرس اگر مبهم بود'],['earlier','وقوع زودتر'],['later','وقوع دیرتر']],true) +
-        field('پیوند رویداد','url',object.url,'url',null,true));
-    } else if (isTimeBlock) {
-      const zone=object.timeZone||Data.normalizeSettings({}).timeZone;
-      let startDate=selectedDay||localISO(),startTime='09:00',endDate=selectedDay||localISO(),endTime='10:00';
-      try{if(object.startAt){const p=Time.getZonedParts(object.startAt,zone);startDate=[p.year,String(p.month).padStart(2,'0'),String(p.day).padStart(2,'0')].join('-');startTime=String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0');}if(object.endAt){const p=Time.getZonedParts(object.endAt,zone);endDate=[p.year,String(p.month).padStart(2,'0'),String(p.day).padStart(2,'0')].join('-');endTime=String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0');}}catch{}
-      html += formSection('بازهٔ زمانی',
-        field('عنوان Time Block','title',object.title,'text',null,true,true) +
-        field('تاریخ شروع (میلادی)','date',startDate,'date',null,false,true) +
-        field('ساعت شروع','startTime',startTime,'time',null,false,true) +
-        field('تاریخ پایان (میلادی)','endDate',endDate,'date',null,false,true) +
-        field('ساعت پایان','endTime',endTime,'time',null,false,true) +
-        field('دقیقهٔ واقعی','actualMinutes',object.actualMinutesRecorded?String(object.actualMinutes):'','number',null,false,false,'اختیاری؛ تا وقتی پر نشود، این بلوک در گزارش‌ها «بدون زمان واقعی» حساب می‌شود.'));
-      html += formSection('ارتباط',
-        field('دسته','category',object.category||'work','select',[['work','کار'],['study','مطالعه'],['health','سلامت'],['project','پروژه'],['personal','شخصی'],['other','دیگر']]) +
-        field('کار مرتبط','taskId',object.taskId||'','select',[['','بدون کار'],...state.tasks.map(item=>[item.id,item.title])],true) +
-        field('پروژهٔ مرتبط','projectId',object.projectId||'','select',[['','بدون پروژه'],...state.projects.map(item=>[item.id,item.name])],true));
-      html += formSection('تنظیمات زمانی',
-        field('منطقهٔ زمانی (IANA)','timeZone',zone,'text',null,true,true) +
-        field('رفتار ساعت تابستانی','dstDisambiguation',object.dstDisambiguation||'ask','select',[['ask','از من بپرس اگر مبهم بود'],['earlier','وقوع زودتر'],['later','وقوع دیرتر']],true));
-      html += formSection('یادداشت',
-        field('یادداشت','notes',object.notes||'','textarea',null,true));
-    } else if (isDomain) {
-      const categoryValue = object.category || domainCategoryFor(object) || (template ? domainCategoryFor({id:template.id}) : '') || hub?.id || (id ? '' : selectedHubCategory);
-      const registryOptions = (hub ? Data.DOMAIN_REGISTRY.filter(item => domainCategoryFor({id:item.id}) === hub.id) : Data.DOMAIN_REGISTRY).map(item => [item.id,item.name]);
-      const taxonomyValue = object.taxonomyId || (Data.DOMAIN_REGISTRY.some(item=>item.id===object.id)?object.id:'');
-      html += formSection('شناسنامهٔ حوزه',
-        field('نام حوزه','name',object.name,'text',null,true,true, 'نامی که خودت این حوزه را با آن می‌شناسی.','مثلاً مالی شخصی') +
-        field('حوزهٔ مرجع', 'taxonomyId', taxonomyValue, 'select', [['','بدون مرجع'],...registryOptions], true, false,
-          hub ? `فقط حوزه‌های مرجع همین هاب فهرست شده‌اند.` : 'اختیاری؛ اگر این حوزه معادل یکی از حوزه‌های مرجع است، همان را انتخاب کن.') +
-        (hub
-          ? `<div class="field" data-field="category"><span class="field-label">دستهٔ هاب</span><div class="field-static"><b>${escapeHTML(hub.title)}</b><small>این حوزه به همین هاب وصل می‌شود و از این‌جا تغییر نمی‌کند.</small></div><input type="hidden" name="category" value="${escapeHTML(hub.id)}"></div>`
-          : field('دستهٔ هاب','category',categoryValue,'select',[['','بدون دسته'],...HUB_CATEGORIES.map(item=>[item.id,item.title])],false,false,'دسته‌ای که این حوزه در هاب مرکزی زیر آن دیده می‌شود.')) +
-        field('اولویت','priority',object.priority || '','select',[['','بدون اولویت'],['بالا','بالا'],['متوسط','متوسط'],['پایین','پایین']]) +
-        field('توضیح کوتاه','desc',object.desc,'text',null,true,false,'یک جملهٔ روشن؛ این حوزه دقیقاً چه چیزی را پوشش می‌دهد؟','مثلاً جریان نقدی، بدهی و بودجهٔ شخصی') +
-        field('محدودهٔ کار','scope',object.scope,'text',null,true,false,'مرز کار را مشخص کن تا همه‌چیز داخل این حوزه نریزد.','مثلاً درآمد، هزینه و پس‌انداز') +
-        field('وضعیت','status',object.status,'text',null,true,false,'وضعیت واقعی همین امروز؛ عدد و درصد خودکار ساخته نمی‌شود.','مثلاً در حال بازسازی'));
-      html += formSection('پیوند و یادداشت',
-        field('پیوند مرتبط','url',object.url,'url',null,true) +
-        field('یادداشت','notes',object.notes,'textarea',null,true));
-    } else if (type === 'subject') {
-      html += formSection('درس و ضریب',
-        field('نام درس','name',object.name,'text',null,true,true) +
-        field('ضریب','coefficient',String(object.coefficient || 1),'number',null,false,true,'ضریب درس در آزمون؛ عدد ۱ یا بیشتر.'));
-    } else if (isNote) {
-      html += formSection('منبع',
-        field('عنوان منبع / یادداشت','title',object.title,'text',null,true,true) +
-        field('نوع منبع','resourceType',object.resourceType || 'note','select',[['note','یادداشت'],['article','مقاله'],['paper','مقالهٔ علمی'],['book','کتاب'],['course','دوره'],['document','سند']]) +
-        field('سال','year',object.year,'number') +
-        field('نویسنده / منبع','authors',object.authors,'text',null,true) +
-        field('لینک / DOI','url',object.url,'url',null,true));
-      html += formSection('دسته‌بندی',
-        field('حوزهٔ زندگی','area',object.area || pickArea(),'select',areaOptions,false,false,hub ? `فقط حوزه‌های هاب «${hub.title}».` : '') +
-        planField(initialPlanId) +
-        field('برچسب‌ها','tags',object.tags,'text',null,true,false,'با ویرگول جدا کن.'));
-      html += formSection('متن',
-        field('خلاصه / یادداشت','content',object.content,'textarea',null,true,true));
-    } else if (isPlan) {
-      html += formSection('ماهیت پلن',
-        field('عنوان مسترپلن','title',object.title,'text',null,true,true,'مثلاً «سال ساختن» یا «فاز مهاجرت».') +
-        field('چشم‌انداز','vision',object.vision,'textarea',null,true,false,'این فاز از زندگی چه چیزی را باید ثابت کند؟') +
-        field('وضعیت','status',object.status || 'active','select',[['active','فعال'],['paused','متوقف'],['done','تمام‌شده'],['archived','بایگانی']]));
-      html += formSection('بازهٔ زمانی',
-        field('شروع (میلادی)','startDate',object.startDate || '','date') +
-        field('پایان (میلادی)','endDate',object.endDate || '','date'));
-    } else if (isPlanPhase) {
-      html += formSection('فاز پلن',
-        field('عنوان فاز','title',object.title,'text',null,true,true,'مثلاً «تثبیت درآمد» یا «آماده‌سازی پرونده».') +
-        field('خروجی این فاز','outcome',object.outcome,'textarea',null,true,false,'در پایان این فاز چه چیزی قابل‌مشاهده است؟') +
-        field('وضعیت','status',object.status || 'planned','select',[['planned','برنامه‌ریزی‌شده'],['active','در جریان'],['blocked','مسدود'],['done','انجام‌شده']]));
-      html += formSection('بازهٔ زمانی',
-        field('شروع (میلادی)','startDate',object.startDate || '','date') +
-        field('پایان (میلادی)','endDate',object.endDate || '','date'));
-    }
+    // One row per record type: the dialog is a table of section builders, so a
+    // new type adds a builder instead of a thirteenth branch here.
+    const modalContext = {
+      object, id, hub, hubScopedDomains, areaOptions, pickArea,
+      planOptions, initialPlanId, planField, planPhaseOptions, planPhaseField, template,
+      isTask, isProject, isEvent, isTimeBlock, isNote, isDomain, isPlan, isPlanPhase
+    };
+    const buildSections = MODAL_SECTIONS[type];
+    if (buildSections) html += buildSections(modalContext);
 
-    if (id && isEvent) html += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-event="${escapeHTML(id)}">حذف رویداد</button></div>`;
-    if (id && isTimeBlock) html += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-time-block="${escapeHTML(id)}">حذف Time Block</button></div>`;
-    if (id && isTask) {
-      html += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-task="${escapeHTML(id)}">حذف کار</button></div>`;
-      html += '<section class="field full task-history-panel"><b>تاریخچهٔ تغییرها</b>' + taskHistoryMarkup(id) + '</section>';
-    }
-    if (id && isProject) html += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-project="${escapeHTML(id)}">حذف پروژه</button></div>`;
-    if (id && isNote) html += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-note="${escapeHTML(id)}">حذف منبع</button></div>`;
-    if (id && isDomain) html += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-domain="${escapeHTML(id)}">حذف حوزه</button></div>`;
-    if (id && isPlan) html += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-plan="${escapeHTML(id)}">حذف مسترپلن</button></div>`;
-    if (id && isPlanPhase) html += `<div class="form-danger-zone"><button type="button" class="btn danger" data-plan-delete-phase="1" data-plan="${escapeHTML(planPhasePlanId)}" data-phase="${escapeHTML(id)}">حذف فاز</button></div>`;
+    html += modalDangerZone(modalContext);
 
     const formFields = $('#formFields');
     formFields.innerHTML = html;
@@ -3136,6 +2598,216 @@
       formFields.querySelector('input:not([type=radio]), textarea')?.focus();
     }, 40);
   }
+
+  // The delete button belongs to the dialog, not to the type builder: a record
+  // that is still being created has nothing to delete yet.
+  function modalDangerZone(ctx) {
+    const { id, isTask, isProject, isEvent, isTimeBlock, isNote, isDomain, isPlan, isPlanPhase } = ctx;
+    if (!id) return '';
+    let out = '';
+    if (isEvent) out += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-event="${escapeHTML(id)}">حذف رویداد</button></div>`;
+    if (isTimeBlock) out += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-time-block="${escapeHTML(id)}">حذف Time Block</button></div>`;
+    if (isTask) {
+      out += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-task="${escapeHTML(id)}">حذف کار</button></div>`;
+      out += '<section class="field full task-history-panel"><b>تاریخچهٔ تغییرها</b>' + taskHistoryMarkup(id) + '</section>';
+    }
+    if (isProject) out += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-project="${escapeHTML(id)}">حذف پروژه</button></div>`;
+    if (isNote) out += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-note="${escapeHTML(id)}">حذف منبع</button></div>`;
+    if (isDomain) out += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-domain="${escapeHTML(id)}">حذف حوزه</button></div>`;
+    if (isPlan) out += `<div class="form-danger-zone"><button type="button" class="btn danger" data-delete-plan="${escapeHTML(id)}">حذف مسترپلن</button></div>`;
+    if (isPlanPhase) out += `<div class="form-danger-zone"><button type="button" class="btn danger" data-plan-delete-phase="1" data-plan="${escapeHTML(planPhasePlanId)}" data-phase="${escapeHTML(id)}">حذف فاز</button></div>`;
+    return out;
+  }
+
+  // Returns just the markup for one record type.
+  function modalTaskSections(ctx) {
+    const { object, hub, hubScopedDomains, areaOptions, pickArea, initialPlanId, planField, planPhaseField } = ctx;
+    let out = '';
+    out += formSection('ماهیت کار',
+      field('عنوان کار','title',object.title,'text',null,true,true) +
+      field('توضیح','description',object.description,'textarea',null,true));
+    out += formSection('جایگاه و ارتباط',
+      field('حوزهٔ زندگی','area',object.area || pickArea(),'select',areaOptions,false,false,hub ? (hubScopedDomains.length ? `فقط حوزه‌های هاب «${hub.title}».` : `این هاب هنوز حوزه‌ای ندارد؛ اول از صفحهٔ هاب یک حوزه بساز.`) : 'کار را به یکی از حوزه‌های زندگی وصل کن.') +
+      field('پروژهٔ مرتبط','projectId',object.projectId || '','select',[['','بدون پروژه'],...state.projects.map(project => [project.id,project.name])],false,false,'با انتخاب حوزه، فهرست پروژه‌ها فیلتر می‌شود.') +
+      field('فاز','phaseId',object.phaseId || '','select',[['','بدون فاز'],...(state.projects.find(project => project.id === object.projectId)?.phases || []).map(phase => [phase.id,phase.title])],false,false,'اول پروژه را انتخاب کن تا فازهایش بیاید.') +
+      planField(initialPlanId) +
+      planPhaseField(initialPlanId, object.planPhaseId || '') +
+      field('اولویت','priority',object.priority || 'متوسط','select',[['بالا','بالا'],['متوسط','متوسط'],['پایین','پایین']],false,false,'اولویت اجرا در صفحهٔ امروز.') +
+      field('برچسب‌ها','tags',Array.isArray(object.tags)?object.tags.join('، '):object.tags || '','text',null,true,false,'با ویرگول جدا کن: تیم، مشتری، پیگیری'));
+    out += formSection('زمان و تکرار',
+      field('جایگاه در صف','lane',object.done ? (object.previousLane || 'inbox') : (object.lane || 'inbox'),'select',[['inbox','ورودی'],['now','NOW'],['next','NEXT'],['someday','SOMEDAY']],false,false,'ستون صف؛ با وضعیت «انجام‌شده» هماهنگ می‌شود.') +
+      field('وضعیت اجرا','status',object.status || (object.done?'done':'todo'),'select',[['todo','برای انجام'],['in_progress','در حال انجام'],['blocked','مسدود'],['done','انجام‌شده']],false,false,'با انتخاب «انجام‌شده» کار از صف فعال خارج می‌شود.') +
+      field('موعد (میلادی)','due',object.due || '','date',null,false,false,'برای کار تکرارشونده، این تاریخ شروع تکرار است.') +
+      field('ساعت','time',object.time || '','time',null,false,false,'اختیاری؛ فقط اگر ساعت مشخصی مدنظر داری.') +
+      field('تکرار','repeat',object.repeat || 'none','select',[['none','بدون تکرار'],['daily','روزانه'],['weekly','هفتگی'],['monthly','ماهانه']],false,false,'کار تکرارشونده بعد از اتمام دوباره ساخته می‌شود.') +
+      field('تکرار تا تاریخ (میلادی)','repeatUntil',object.repeatUntil || '','date',null,false,false,'تاریخ پایان تکرار؛ خالی بگذار تا بی‌پایان تکرار شود.') +
+      '<div class="field full"><small id="taskCapacityHint" class="field-hint">ظرفیت NOW و NEXT آزاد است؛ تعداد کارها را خودت تعیین می‌کنی و ترتیب اجرا را در میز اجرا با ▲▼ می‌چینی.</small></div>');
+    out += formSection('پیوند',
+      field('لینک مرتبط','url',object.url,'url',null,true,false,'فقط نشانی http یا https پذیرفته می‌شود.'));
+    return out;
+  }
+
+  // Returns just the markup for one record type.
+  function modalProjectSections(ctx) {
+    const { object, hub, hubScopedDomains, areaOptions, pickArea, initialPlanId, planField, planPhaseField } = ctx;
+    let out = '';
+    out += formSection('شناسنامهٔ پروژه',
+      field('نام پروژه','name',object.name,'text',null,true,true) +
+      field('نوع','kind',object.kind || 'محصول','text') +
+      field('وضعیت','status',object.status || 'idea','select',[['active','فعال'],['paused','متوقف'],['idea','ایده'],['done','تمام‌شده']]) +
+      field('حوزه','area',object.area || pickArea(),'select',areaOptions,false,false,hub ? (hubScopedDomains.length ? `فقط حوزه‌های هاب «${hub.title}».` : `این هاب هنوز حوزه‌ای ندارد؛ اول یک حوزه بساز.`) : 'مشخص کن این پروژه به کدام حوزهٔ زندگی وصل است.') +
+      planField(initialPlanId) +
+      planPhaseField(initialPlanId, object.planPhaseId || '') +
+      field('توضیح','desc',object.desc,'textarea',null,true));
+    out += formSection('اجرا و اولویت',
+      field('اولویت','priority',object.priority || 'normal','select',[['critical','بحرانی'],['high','بالا'],['normal','معمولی'],['low','پایین']]) +
+      field('قدم بعدی','next',object.next,'text',null,true) +
+      field('هدف این فصل','goal',object.goal,'textarea',null,true) +
+      field('مانع فعلی','blocker',object.blocker,'textarea',null,true) +
+      field('ریسک','risk',object.risk,'textarea',null,true));
+    out += formSection('تصمیم‌ها',
+      field('آخرین تصمیم','decision',object.decision,'textarea',null,true) +
+      field('تغییر محدوده / Scope Change','scopeChange',object.scopeChange,'textarea',null,true));
+    out += formSection('پیوندها',
+      field('تکنولوژی‌ها / استک','stack',object.stack,'text',null,true) +
+      field('مخزن / GitHub','repositoryUrl',object.repositoryUrl,'url',null,true) +
+      field('دمو / نسخهٔ زنده','demoUrl',object.demoUrl,'url',null,true) +
+      field('مستندات پروژه','url',object.url,'url',null,true));
+    return out;
+  }
+
+  // Returns just the markup for one record type.
+  function modalEventSections(ctx) {
+    const { object, initialPlanId, planField } = ctx;
+    let out = '';
+    const teamId = object.teamId || 'work';
+    const pills = state.teams.map(team => `<label class="team-pill"><input type="radio" name="teamId" value="${escapeHTML(team.id)}" ${teamId === team.id ? 'checked' : ''} required><span><i class="team-dot ${escapeHTML(team.color)}"></i>${escapeHTML(team.name)}</span></label>`).join('');
+    out += formSection('جزئیات رویداد',
+      field('عنوان رویداد','title',object.title,'text',null,true,true) +
+      field('تاریخ (میلادی)','date',object.date || selectedDay,'date',null,false,true) +
+      field('ساعت شروع','time',object.time || eventDraftTime || '09:00','time',null,false,true) +
+      field('مدت (دقیقه)','duration',String(object.duration || 60),'number',null,false,true) +
+      field('مکان / لینک جلسه','location',object.location,'text',null,true) +
+      planField(initialPlanId) +
+      field('توضیح','description',object.description,'textarea',null,true));
+    out += formSection('تکرار',
+      field('تکرار','repeat',object.repeat || 'none','select',[['none','بدون تکرار'],['weekly','هر هفته']],false,false,'رویداد تکرارشونده در تقویم هفتگی تکرار می‌شود.') +
+      field('تکرار تا تاریخ (میلادی)','repeatUntil',object.repeatUntil || '','date',null,false,false,'تاریخ پایان تکرار؛ خالی بگذار تا بی‌پایان تکرار شود.'));
+    out += formSection('حضور و تنظیمات زمانی',
+      `<div class="field full"><span class="field-label" id="teamLabel">تیم / افراد</span><div class="team-pills" role="radiogroup" aria-labelledby="teamLabel">${pills}</div></div>` +
+      field('منطقهٔ زمانی (IANA)','timeZone',object.timeZone || Data.normalizeSettings({}).timeZone,'text',null,true,true,'مثال: Asia/Tehran') +
+      field('رفتار ساعت تابستانی','dstDisambiguation',object.dstDisambiguation || 'ask','select',[['ask','از من بپرس اگر مبهم بود'],['earlier','وقوع زودتر'],['later','وقوع دیرتر']],true) +
+      field('پیوند رویداد','url',object.url,'url',null,true));
+    return out;
+  }
+
+  // Returns just the markup for one record type.
+  function modalTimeBlockSections(ctx) {
+    const { object } = ctx;
+    let out = '';
+    const zone=object.timeZone||Data.normalizeSettings({}).timeZone;
+    let startDate=selectedDay||localISO(),startTime='09:00',endDate=selectedDay||localISO(),endTime='10:00';
+    try{if(object.startAt){const p=Time.getZonedParts(object.startAt,zone);startDate=[p.year,String(p.month).padStart(2,'0'),String(p.day).padStart(2,'0')].join('-');startTime=String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0');}if(object.endAt){const p=Time.getZonedParts(object.endAt,zone);endDate=[p.year,String(p.month).padStart(2,'0'),String(p.day).padStart(2,'0')].join('-');endTime=String(p.hour).padStart(2,'0')+':'+String(p.minute).padStart(2,'0');}}catch{}
+    out += formSection('بازهٔ زمانی',
+      field('عنوان Time Block','title',object.title,'text',null,true,true) +
+      field('تاریخ شروع (میلادی)','date',startDate,'date',null,false,true) +
+      field('ساعت شروع','startTime',startTime,'time',null,false,true) +
+      field('تاریخ پایان (میلادی)','endDate',endDate,'date',null,false,true) +
+      field('ساعت پایان','endTime',endTime,'time',null,false,true) +
+      field('دقیقهٔ واقعی','actualMinutes',object.actualMinutesRecorded?String(object.actualMinutes):'','number',null,false,false,'اختیاری؛ تا وقتی پر نشود، این بلوک در گزارش‌ها «بدون زمان واقعی» حساب می‌شود.'));
+    out += formSection('ارتباط',
+      field('دسته','category',object.category||'work','select',[['work','کار'],['study','مطالعه'],['health','سلامت'],['project','پروژه'],['personal','شخصی'],['other','دیگر']]) +
+      field('کار مرتبط','taskId',object.taskId||'','select',[['','بدون کار'],...state.tasks.map(item=>[item.id,item.title])],true) +
+      field('پروژهٔ مرتبط','projectId',object.projectId||'','select',[['','بدون پروژه'],...state.projects.map(item=>[item.id,item.name])],true));
+    out += formSection('تنظیمات زمانی',
+      field('منطقهٔ زمانی (IANA)','timeZone',zone,'text',null,true,true) +
+      field('رفتار ساعت تابستانی','dstDisambiguation',object.dstDisambiguation||'ask','select',[['ask','از من بپرس اگر مبهم بود'],['earlier','وقوع زودتر'],['later','وقوع دیرتر']],true));
+    out += formSection('یادداشت',
+      field('یادداشت','notes',object.notes||'','textarea',null,true));
+    return out;
+  }
+
+  // Returns just the markup for one record type.
+  function modalDomainSections(ctx) {
+    const { object, id, hub, template } = ctx;
+    let out = '';
+    const categoryValue = object.category || domainCategoryFor(object) || (template ? domainCategoryFor({id:template.id}) : '') || hub?.id || (id ? '' : selectedHubCategory);
+    const registryOptions = (hub ? Data.DOMAIN_REGISTRY.filter(item => domainCategoryFor({id:item.id}) === hub.id) : Data.DOMAIN_REGISTRY).map(item => [item.id,item.name]);
+    const taxonomyValue = object.taxonomyId || (Data.DOMAIN_REGISTRY.some(item=>item.id===object.id)?object.id:'');
+    out += formSection('شناسنامهٔ حوزه',
+      field('نام حوزه','name',object.name,'text',null,true,true, 'نامی که خودت این حوزه را با آن می‌شناسی.','مثلاً مالی شخصی') +
+      field('حوزهٔ مرجع', 'taxonomyId', taxonomyValue, 'select', [['','بدون مرجع'],...registryOptions], true, false,
+        hub ? `فقط حوزه‌های مرجع همین هاب فهرست شده‌اند.` : 'اختیاری؛ اگر این حوزه معادل یکی از حوزه‌های مرجع است، همان را انتخاب کن.') +
+      (hub
+        ? `<div class="field" data-field="category"><span class="field-label">دستهٔ هاب</span><div class="field-static"><b>${escapeHTML(hub.title)}</b><small>این حوزه به همین هاب وصل می‌شود و از این‌جا تغییر نمی‌کند.</small></div><input type="hidden" name="category" value="${escapeHTML(hub.id)}"></div>`
+        : field('دستهٔ هاب','category',categoryValue,'select',[['','بدون دسته'],...HUB_CATEGORIES.map(item=>[item.id,item.title])],false,false,'دسته‌ای که این حوزه در هاب مرکزی زیر آن دیده می‌شود.')) +
+      field('اولویت','priority',object.priority || '','select',[['','بدون اولویت'],['بالا','بالا'],['متوسط','متوسط'],['پایین','پایین']]) +
+      field('توضیح کوتاه','desc',object.desc,'text',null,true,false,'یک جملهٔ روشن؛ این حوزه دقیقاً چه چیزی را پوشش می‌دهد؟','مثلاً جریان نقدی، بدهی و بودجهٔ شخصی') +
+      field('محدودهٔ کار','scope',object.scope,'text',null,true,false,'مرز کار را مشخص کن تا همه‌چیز داخل این حوزه نریزد.','مثلاً درآمد، هزینه و پس‌انداز') +
+      field('وضعیت','status',object.status,'text',null,true,false,'وضعیت واقعی همین امروز؛ عدد و درصد خودکار ساخته نمی‌شود.','مثلاً در حال بازسازی'));
+    out += formSection('پیوند و یادداشت',
+      field('پیوند مرتبط','url',object.url,'url',null,true) +
+      field('یادداشت','notes',object.notes,'textarea',null,true));
+    return out;
+  }
+
+  // Returns just the markup for one record type.
+  function modalSubjectSections(ctx) {
+    const { object } = ctx;
+    let out = '';
+    out += formSection('درس و ضریب',
+      field('نام درس','name',object.name,'text',null,true,true) +
+      field('ضریب','coefficient',String(object.coefficient || 1),'number',null,false,true,'ضریب درس در آزمون؛ عدد ۱ یا بیشتر.'));
+    return out;
+  }
+
+  // Returns just the markup for one record type.
+  function modalNoteSections(ctx) {
+    const { object, hub, areaOptions, pickArea, initialPlanId, planField } = ctx;
+    let out = '';
+    out += formSection('منبع',
+      field('عنوان منبع / یادداشت','title',object.title,'text',null,true,true) +
+      field('نوع منبع','resourceType',object.resourceType || 'note','select',[['note','یادداشت'],['article','مقاله'],['paper','مقالهٔ علمی'],['book','کتاب'],['course','دوره'],['document','سند']]) +
+      field('سال','year',object.year,'number') +
+      field('نویسنده / منبع','authors',object.authors,'text',null,true) +
+      field('لینک / DOI','url',object.url,'url',null,true));
+    out += formSection('دسته‌بندی',
+      field('حوزهٔ زندگی','area',object.area || pickArea(),'select',areaOptions,false,false,hub ? `فقط حوزه‌های هاب «${hub.title}».` : '') +
+      planField(initialPlanId) +
+      field('برچسب‌ها','tags',object.tags,'text',null,true,false,'با ویرگول جدا کن.'));
+    out += formSection('متن',
+      field('خلاصه / یادداشت','content',object.content,'textarea',null,true,true));
+    return out;
+  }
+
+  // Returns just the markup for one record type.
+  function modalPlanSections(ctx) {
+    const { object } = ctx;
+    let out = '';
+    out += formSection('ماهیت پلن',
+      field('عنوان مسترپلن','title',object.title,'text',null,true,true,'مثلاً «سال ساختن» یا «فاز مهاجرت».') +
+      field('چشم‌انداز','vision',object.vision,'textarea',null,true,false,'این فاز از زندگی چه چیزی را باید ثابت کند؟') +
+      field('وضعیت','status',object.status || 'active','select',[['active','فعال'],['paused','متوقف'],['done','تمام‌شده'],['archived','بایگانی']]));
+    out += formSection('بازهٔ زمانی',
+      field('شروع (میلادی)','startDate',object.startDate || '','date') +
+      field('پایان (میلادی)','endDate',object.endDate || '','date'));
+    return out;
+  }
+
+  // Returns just the markup for one record type.
+  function modalPlanPhaseSections(ctx) {
+    const { object } = ctx;
+    let out = '';
+    out += formSection('فاز پلن',
+      field('عنوان فاز','title',object.title,'text',null,true,true,'مثلاً «تثبیت درآمد» یا «آماده‌سازی پرونده».') +
+      field('خروجی این فاز','outcome',object.outcome,'textarea',null,true,false,'در پایان این فاز چه چیزی قابل‌مشاهده است؟') +
+      field('وضعیت','status',object.status || 'planned','select',[['planned','برنامه‌ریزی‌شده'],['active','در جریان'],['blocked','مسدود'],['done','انجام‌شده']]));
+    out += formSection('بازهٔ زمانی',
+      field('شروع (میلادی)','startDate',object.startDate || '','date') +
+      field('پایان (میلادی)','endDate',object.endDate || '','date'));
+    return out;
+  }
+
 
   function closeModal() {
     clearTimeout(modalFocusTimer);
@@ -3212,204 +2884,251 @@
     } else {
       data.planPhaseId = '';
     }
-    if (formType === 'event') {
-      if (!form.querySelector('input[name="teamId"]:checked')) { toast('تیم رویداد را انتخاب کن.', 'error'); return; }
-      if (!Core.fromISO(data.date)) { toast('تاریخ رویداد معتبر نیست.', 'error'); return; }
-      if (!/^\d{2}:\d{2}$/.test(String(data.time || ''))) { toast('ساعت شروع را کامل وارد کن.', 'error'); return; }
-      const duration = Number(data.duration);
-      if (!Number.isFinite(duration) || duration < 15 || duration > 720 || duration % 15 !== 0) {
-        toast('مدت رویداد باید مضربی از ۱۵ دقیقه، بین ۱۵ تا ۷۲۰ باشد.', 'error'); return;
-      }
-      data.duration = duration;
-    }
-    if (formType === 'event') {
-      data.repeat = data.repeat === 'weekly' ? 'weekly' : 'none';
-      if (data.repeat === 'weekly' && data.repeatUntil && data.repeatUntil < data.date) {
-        toast('تاریخ پایان تکرار نمی‌تواند قبل از شروع رویداد باشد.', 'error'); return;
-      }
-      if (data.repeat !== 'weekly') data.repeatUntil = '';
-      const zone = String(data.timeZone || Data.normalizeSettings({}).timeZone).trim();
-      if (!window.K18Time?.validTimeZone?.(zone)) { toast('منطقه زمانی معتبر نیست؛ از شناسه IANA مانند Asia/Tehran استفاده کن.', 'error'); return; }
-      const wall = window.K18Time.resolveZonedDateTime(data.date, data.time, zone);
-      if (wall.status === 'nonexistent') { toast('این ساعت به‌دلیل تغییر ساعت فصلی در منطقه زمانی انتخاب‌شده وجود ندارد؛ ساعت دیگری انتخاب کن.', 'error'); return; }
-      if (wall.status === 'ambiguous' && !['earlier','later'].includes(data.dstDisambiguation)) { toast('این ساعت دو بار رخ می‌دهد؛ زمان اول یا دوم را در گزینه مربوط انتخاب کن.', 'error'); return; }
-      data.timeZone = zone;
-      data.dstDisambiguation = ['earlier','later'].includes(data.dstDisambiguation) ? data.dstDisambiguation : 'ask';
-    }
+    // Every record type persists through one named handler; adding a type is a
+    // row in this table, not another else-if in a function that already had 199
+    // branches. saveEvent also carries the event-only preflight checks.
+    const saveRecord = SAVE_RECORDS[formType];
+    if (saveRecord && saveRecord(data, now, form) === false) return;
 
-    if (formType === 'timeBlock') {
-      const zone=String(data.timeZone||Data.normalizeSettings({}).timeZone).trim();
-      if(!Time.validTimeZone(zone)){toast('منطقه زمانی معتبر نیست.','error');return;}
-      if(!Core.fromISO(data.date)||!Core.fromISO(data.endDate)){toast('تاریخ شروع و پایان معتبر نیست.','error');return;}
-      const policy=['earlier','later'].includes(data.dstDisambiguation)?data.dstDisambiguation:'ask';
-      const resolve=(date,time,label)=>{const wall=Time.resolveZonedDateTime(date,time,zone);if(wall.status==='nonexistent')throw new Error('ساعت '+label+' به‌دلیل تغییر ساعت فصلی وجود ندارد.');if(wall.status==='ambiguous'&&policy==='ask')throw new Error('ساعت '+label+' مبهم است؛ زمان اول یا دوم را انتخاب کن.');if(!wall.instants.length)throw new Error('زمان '+label+' قابل تبدیل نیست.');return wall.instants[policy==='later'?wall.instants.length-1:0];};
-      let startAt,endAt;try{startAt=resolve(data.date,data.startTime,'شروع');endAt=resolve(data.endDate,data.endTime,'پایان');}catch(error){toast(error.message,'error');return;}
-      const actualRaw=String(data.actualMinutes??'').trim();
-      const actualMinutesRecorded=actualRaw!=='';
-      const actualMinutes=actualMinutesRecorded?Number(actualRaw):null;
-      if(actualMinutesRecorded&&(!Number.isInteger(actualMinutes)||actualMinutes<0||actualMinutes>1440)){toast('دقیقه واقعی باید عدد صحیح بین صفر تا ۱۴۴۰ باشد.','error');return;}
-      if(data.taskId&&!state.tasks.some(item=>item.id===data.taskId)){toast('کار مرتبط دیگر وجود ندارد.','error');return;}
-      if(data.projectId&&!state.projects.some(item=>item.id===data.projectId)){toast('پروژه مرتبط دیگر وجود ندارد.','error');return;}
-      const existing=editId?state.timeBlocks.find(item=>item.id===editId):null;
-      if(editId&&!existing){toast('Time Block موردنظر پیدا نشد.','error');return;}
-      let normalized;try{normalized=Time.normalizeTimeBlock({id:existing?.id||makeId('time-block'),title:data.title,startAt,endAt,timeZone:zone,category:data.category,taskId:data.taskId,projectId:data.projectId,actualMinutesRecorded,actualMinutes,notes:data.notes,createdAt:existing?.createdAt||now,updatedAt:now});}catch(error){toast(error.message,'error');return;}
-      if(existing)Object.assign(existing,normalized);else state.timeBlocks.unshift(normalized);
-    }
-
-    if (formType === 'task') {
-      const existing = editId ? state.tasks.find(task => task.id === editId) : null;
-      if (editId && !existing) { toast('این کار دیگر وجود ندارد؛ فهرست را تازه کن.', 'error'); return; }
-      const lane = data.status === 'done' ? 'done' : data.lane;
-      const recurrence = ['none','daily','weekly','monthly'].includes(data.repeat) ? data.repeat : 'none';
-      if (recurrence !== 'none' && !Core.fromISO(data.due)) { toast('برای کار تکرارشونده باید موعد شروع مشخص باشد.', 'error'); return; }
-      if (data.repeatUntil && (recurrence === 'none' || !Core.fromISO(data.repeatUntil) || data.repeatUntil < data.due)) {
-        toast('تاریخ پایان تکرار باید برابر یا بعد از موعد شروع باشد.', 'error'); return;
-      }
-      if (data.area && !state.domains.some(item => item.id === data.area)) { toast('حوزهٔ انتخاب‌شده دیگر وجود ندارد.', 'error'); return; }
-      if (data.projectId && !state.projects.some(item => item.id === data.projectId)) { toast('پروژهٔ انتخاب‌شده دیگر وجود ندارد.', 'error'); return; }
-      if (data.phaseId && !state.projects.some(project=>project.id===data.projectId&&(project.phases||[]).some(phase=>phase.id===data.phaseId))) { toast('فاز انتخاب‌شده به پروژهٔ مرتبط تعلق ندارد.', 'error'); return; }
-      if (data.status !== 'done') {
-        // V6.1.6: lanes are not quotas. Keep the guard only to reject an unknown
-        // lane, never to refuse a task because NOW or NEXT already has work.
-        const laneCheck = Execution.canMoveToLane(state.tasks, lane, editId || '');
-        if (!laneCheck.allowed) { toast(laneCheck.reason, 'error'); return; }
-      }
-      const previous = existing ? safeClone(existing) : null;
-      const normalized = Execution.normalizeTask({
-        ...(previous || {}),
-        ...data,
-        id: existing?.id || makeId('task'),
-        title: String(data.title || '').trim(),
-        lane,
-        status: data.status,
-        done: data.status === 'done',
-        priority: data.priority,
-        area: data.area || '',
-        projectId: data.projectId || '',
-        phaseId: data.phaseId || '',
-        tags: Execution.normalizeTags(data.tags),
-        repeat: recurrence,
-        repeatUntil: recurrence === 'none' ? '' : (data.repeatUntil || ''),
-        due: data.due || '',
-        time: data.time || '',
-        createdAt: previous?.createdAt || now,
-        updatedAt: now,
-        completedAt: data.status === 'done' ? (previous?.completedAt || localISO()) : null,
-        previousLane: data.status === 'done' ? (previous?.previousLane || previous?.lane || data.lane || 'inbox') : undefined
-      });
-      if (normalized.done) normalized.lane = 'done';
-      if (!normalized.done) delete normalized.previousLane;
-      if (existing) {
-        const changes = Execution.diffTask(previous, normalized);
-        if (Object.keys(changes).length) {
-          Object.assign(existing, normalized);
-          if (!previous.done && normalized.done) recordTaskHistory('completed', existing, changes);
-          else if (previous.done && !normalized.done) recordTaskHistory('reopened', existing, changes);
-          else {
-            if (previous.lane !== normalized.lane) recordTaskHistory('moved', existing, changes);
-            else if (previous.status !== normalized.status) recordTaskHistory('status_changed', existing, changes);
-            else recordTaskHistory('updated', existing, changes);
-          }
-        } else {
-          toast('تغییری برای ذخیره وجود ندارد.', 'info');
-          return;
-        }
-      } else {
-        state.tasks.unshift(normalized);
-        recordTaskHistory('created', normalized, {lane:{from:'',to:normalized.lane},status:{from:'',to:normalized.status}});
-        if (normalized.done) recordTaskHistory('completed', normalized, {status:{from:'todo',to:'done'}});
-      }
-    } else if (formType === 'project') {
-      const existing = editId ? state.projects.find(project => project.id === editId) : null;
-      const normalized = window.K18ProjectEngine.normalizeProject({
-        ...(existing || {}), ...data, id:existing?.id || makeId('project'),
-        phases:existing?.phases || [], updatedAt:now
-      });
-      const validation = window.K18ProjectEngine.validateProject(normalized);
-      if (!validation.valid) { toast(validation.errors.join('؛ '), 'error'); return; }
-      if (existing) Object.assign(existing, normalized);
-      else state.projects.unshift(normalized);
-    } else if (formType === 'event') {
-      const existing = editId ? state.events.find(item => item.id === editId) : null;
-      if (existing) Object.assign(existing, data, {updatedAt:now});
-      else state.events.push({id:makeId('event'), ...data, createdAt:now});
-    } else if (formType === 'domain') {
-      const existing = editId ? state.domains.find(item => item.id === editId) : null;
-      if (data.taxonomyId && !Data.DOMAIN_REGISTRY.some(item=>item.id===data.taxonomyId)) { toast('شناسه حوزه مادر معتبر نیست.', 'error'); return; }
-      data.taxonomyId = data.taxonomyId || '';
-      data.category = String(data.category || '').trim();
-      if (data.category && !HUB_CATEGORIES.some(category => category.id === data.category)) { toast('دستهٔ هاب معتبر نیست.', 'error'); return; }
-      for (const key of ['name','desc','scope','status','notes']) data[key] = String(data[key] || '').trim();
-      if (!data.name) { toast('نام حوزه را کامل بنویس.', 'error'); return; }
-      const duplicateName = state.domains.find(item => item.id !== existing?.id
-        && domainCategoryFor(item) === data.category
-        && item.name.trim().toLocaleLowerCase('fa') === data.name.toLocaleLowerCase('fa'));
-      if (duplicateName) { toast('در همین هاب حوزه‌ای با همین نام هست؛ همان رکورد را ویرایش کن.', 'error'); return; }
-      if (existing) {
-        const duplicate=data.taxonomyId && state.domains.find(item=>item.id!==existing.id&&(item.taxonomyId===data.taxonomyId||item.id===data.taxonomyId));
-        if(duplicate){toast('این حوزه مادر قبلاً ثبت شده است؛ همان رکورد را ویرایش کن.','error');return;}
-        const oldIdentity=existing.taxonomyId||existing.id,nextIdentity=data.taxonomyId||existing.id;
-        const oldKeys=new Set([existing.id,existing.taxonomyId].filter(Boolean));
-        const hasHistory=state.reviews.some(item=>oldKeys.has(item.domainId))||state.domainEntries.some(item=>oldKeys.has(item.domainId));
-        if(oldIdentity!==nextIdentity&&hasHistory){toast('شناسهٔ حوزه به سابقهٔ داده و مرور متصل است و قابل تغییر نیست.','error');return;}
-        Object.assign(existing,data,{updatedAt:now});
-      } else { const duplicate=data.taxonomyId && state.domains.find(item=>item.taxonomyId===data.taxonomyId || item.id===data.taxonomyId); if(duplicate){toast('این حوزه مادر قبلاً ثبت شده است؛ همان رکورد را ویرایش کن.','error');return;} const created={id:makeId('domain'),...data,createdAt:now}; state.domains.unshift(created); selectedDomain=created.id; }
-    } else if (formType === 'subject') {
-      const exam=state.exam||(state.exam={target:'',track:'',date:'',rank:'',notes:'',subjects:[],studyLogs:[]});
-      exam.subjects=Array.isArray(exam.subjects)?exam.subjects:[];
-      const name=String(data.name||'').trim();
-      const coefficient=Math.round(Number(data.coefficient));
-      if(!Number.isFinite(coefficient)||coefficient<1||coefficient>100){toast('ضریب درس باید عددی بین ۱ تا ۱۰۰ باشد.','error');return;}
-      const existing=editId?exam.subjects.find(item=>item.id===editId):null;
-      if(editId&&!existing){toast('این درس دیگر وجود ندارد؛ صفحه را تازه کن.','error');return;}
-      const duplicate=exam.subjects.find(item=>item!==existing&&item.name.trim()===name);
-      if(duplicate){toast('درسی با همین نام ثبت شده است؛ همان را ویرایش کن.','error');return;}
-      if(existing)Object.assign(existing,{name,coefficient});
-      else exam.subjects.push({id:makeId('subject'),name,coefficient});
-    } else if (formType === 'note') {
-      const existing = editId ? state.notes.find(item => item.id === editId) : null;
-      if (existing) Object.assign(existing, data, {updatedAt:now, updatedLabel:jalaliDate(new Date())});
-      else state.notes.unshift({id:makeId('note'), ...data, createdAt:now, createdLabel:jalaliDate(new Date()), updatedLabel:jalaliDate(new Date())});
-    } else if (formType === 'plan') {
-      const existing = editId ? planById(editId) : null;
-      if (editId && !existing) { toast('این پلن دیگر وجود ندارد.', 'error'); return; }
-      const candidate = {
-        ...(existing || {}), ...data,
-        id: existing?.id || makeId('plan'),
-        phases: existing?.phases || [],
-        createdAt: existing?.createdAt || now,
-        updatedAt: now
-      };
-      // Validate the raw form values, then trust the normalised plan it returns:
-      // normalisation intentionally drops unparseable dates, so validating the
-      // normalised copy would silently erase a typo instead of reporting it.
-      const validation = PlanEngine.validatePlan(candidate);
-      if (!validation.valid) { toast(validation.errors.join('؛ '), 'error'); return; }
-      if (existing) Object.assign(existing, validation.plan);
-      else state.plans.unshift(validation.plan);
-    } else if (formType === 'planPhase') {
-      const plan = planById(planPhasePlanId);
-      if (!plan) { toast('پلن این فاز پیدا نشد.', 'error'); return; }
-      plan.phases = Array.isArray(plan.phases) ? plan.phases : [];
-      const existing = editId ? plan.phases.find(phase => phase.id === editId) : null;
-      if (editId && !existing) { toast('این فاز دیگر وجود ندارد.', 'error'); return; }
-      const phaseId = existing?.id || makeId('phase');
-      const phaseRaw = {
-        ...(existing || {}), ...data,
-        id: phaseId,
-        order: existing?.order ?? plan.phases.length
-      };
-      const nextPhases = existing
-        ? plan.phases.map(phase => phase.id === existing.id ? phaseRaw : phase)
-        : plan.phases.concat(phaseRaw);
-      const validation = PlanEngine.validatePlan({ ...plan, phases: nextPhases, updatedAt: now });
-      if (!validation.valid) { toast(validation.errors.join('؛ '), 'error'); return; }
-      Object.assign(plan, validation.plan);
-    }
     persist();
     closeModal();
     render();
     toast('ذخیره شد');
+  }
+
+  const SAVE_RECORDS = {
+    timeBlock: saveTimeBlock,
+    task: saveTask,
+    project: saveProject,
+    event: saveEvent,
+    domain: saveDomain,
+    subject: saveSubject,
+    note: saveNote,
+    plan: savePlan,
+    planPhase: savePlanPhase
+  };
+
+  // One record type. Returns false when a validation error was already
+  // reported, so the caller stops before persist()/render().
+  function saveTimeBlock(data, now) {
+    const zone=String(data.timeZone||Data.normalizeSettings({}).timeZone).trim();
+    if(!Time.validTimeZone(zone)){toast('منطقه زمانی معتبر نیست.','error');return false;}
+    if(!Core.fromISO(data.date)||!Core.fromISO(data.endDate)){toast('تاریخ شروع و پایان معتبر نیست.','error');return false;}
+    const policy=['earlier','later'].includes(data.dstDisambiguation)?data.dstDisambiguation:'ask';
+    const resolve=(date,time,label)=>{const wall=Time.resolveZonedDateTime(date,time,zone);if(wall.status==='nonexistent')throw new Error('ساعت '+label+' به‌دلیل تغییر ساعت فصلی وجود ندارد.');if(wall.status==='ambiguous'&&policy==='ask')throw new Error('ساعت '+label+' مبهم است؛ زمان اول یا دوم را انتخاب کن.');if(!wall.instants.length)throw new Error('زمان '+label+' قابل تبدیل نیست.');return wall.instants[policy==='later'?wall.instants.length-1:0];};
+    let startAt,endAt;try{startAt=resolve(data.date,data.startTime,'شروع');endAt=resolve(data.endDate,data.endTime,'پایان');}catch(error){toast(error.message,'error');return false;}
+    const actualRaw=String(data.actualMinutes??'').trim();
+    const actualMinutesRecorded=actualRaw!=='';
+    const actualMinutes=actualMinutesRecorded?Number(actualRaw):null;
+    if(actualMinutesRecorded&&(!Number.isInteger(actualMinutes)||actualMinutes<0||actualMinutes>1440)){toast('دقیقه واقعی باید عدد صحیح بین صفر تا ۱۴۴۰ باشد.','error');return false;}
+    if(data.taskId&&!state.tasks.some(item=>item.id===data.taskId)){toast('کار مرتبط دیگر وجود ندارد.','error');return false;}
+    if(data.projectId&&!state.projects.some(item=>item.id===data.projectId)){toast('پروژه مرتبط دیگر وجود ندارد.','error');return false;}
+    const existing=editId?state.timeBlocks.find(item=>item.id===editId):null;
+    if(editId&&!existing){toast('Time Block موردنظر پیدا نشد.','error');return false;}
+    let normalized;try{normalized=Time.normalizeTimeBlock({id:existing?.id||makeId('time-block'),title:data.title,startAt,endAt,timeZone:zone,category:data.category,taskId:data.taskId,projectId:data.projectId,actualMinutesRecorded,actualMinutes,notes:data.notes,createdAt:existing?.createdAt||now,updatedAt:now});}catch(error){toast(error.message,'error');return false;}
+    if(existing)Object.assign(existing,normalized);else state.timeBlocks.unshift(normalized);
+    return true;
+  }
+  // One record type. Returns false when a validation error was already
+  // reported, so the caller stops before persist()/render().
+  function saveTask(data, now) {
+    const existing = editId ? state.tasks.find(task => task.id === editId) : null;
+    if (editId && !existing) { toast('این کار دیگر وجود ندارد؛ فهرست را تازه کن.', 'error'); return false; }
+    const lane = data.status === 'done' ? 'done' : data.lane;
+    const recurrence = ['none','daily','weekly','monthly'].includes(data.repeat) ? data.repeat : 'none';
+    if (recurrence !== 'none' && !Core.fromISO(data.due)) { toast('برای کار تکرارشونده باید موعد شروع مشخص باشد.', 'error'); return false; }
+    if (data.repeatUntil && (recurrence === 'none' || !Core.fromISO(data.repeatUntil) || data.repeatUntil < data.due)) {
+      toast('تاریخ پایان تکرار باید برابر یا بعد از موعد شروع باشد.', 'error'); return false;
+    }
+    if (data.area && !state.domains.some(item => item.id === data.area)) { toast('حوزهٔ انتخاب‌شده دیگر وجود ندارد.', 'error'); return false; }
+    if (data.projectId && !state.projects.some(item => item.id === data.projectId)) { toast('پروژهٔ انتخاب‌شده دیگر وجود ندارد.', 'error'); return false; }
+    if (data.phaseId && !state.projects.some(project=>project.id===data.projectId&&(project.phases||[]).some(phase=>phase.id===data.phaseId))) { toast('فاز انتخاب‌شده به پروژهٔ مرتبط تعلق ندارد.', 'error'); return false; }
+    if (data.status !== 'done') {
+      // V6.1.6: lanes are not quotas. Keep the guard only to reject an unknown
+      // lane, never to refuse a task because NOW or NEXT already has work.
+      const laneCheck = Execution.canMoveToLane(state.tasks, lane, editId || '');
+      if (!laneCheck.allowed) { toast(laneCheck.reason, 'error'); return false; }
+    }
+    const previous = existing ? safeClone(existing) : null;
+    const normalized = Execution.normalizeTask({
+      ...(previous || {}),
+      ...data,
+      id: existing?.id || makeId('task'),
+      title: String(data.title || '').trim(),
+      lane,
+      status: data.status,
+      done: data.status === 'done',
+      priority: data.priority,
+      area: data.area || '',
+      projectId: data.projectId || '',
+      phaseId: data.phaseId || '',
+      tags: Execution.normalizeTags(data.tags),
+      repeat: recurrence,
+      repeatUntil: recurrence === 'none' ? '' : (data.repeatUntil || ''),
+      due: data.due || '',
+      time: data.time || '',
+      createdAt: previous?.createdAt || now,
+      updatedAt: now,
+      completedAt: data.status === 'done' ? (previous?.completedAt || localISO()) : null,
+      previousLane: data.status === 'done' ? (previous?.previousLane || previous?.lane || data.lane || 'inbox') : undefined
+    });
+    if (normalized.done) normalized.lane = 'done';
+    if (!normalized.done) delete normalized.previousLane;
+    if (existing) {
+      const changes = Execution.diffTask(previous, normalized);
+      if (Object.keys(changes).length) {
+        Object.assign(existing, normalized);
+        if (!previous.done && normalized.done) recordTaskHistory('completed', existing, changes);
+        else if (previous.done && !normalized.done) recordTaskHistory('reopened', existing, changes);
+        else {
+          if (previous.lane !== normalized.lane) recordTaskHistory('moved', existing, changes);
+          else if (previous.status !== normalized.status) recordTaskHistory('status_changed', existing, changes);
+          else recordTaskHistory('updated', existing, changes);
+        }
+      } else {
+        toast('تغییری برای ذخیره وجود ندارد.', 'info');
+        return false;
+      }
+    } else {
+      state.tasks.unshift(normalized);
+      recordTaskHistory('created', normalized, {lane:{from:'',to:normalized.lane},status:{from:'',to:normalized.status}});
+      if (normalized.done) recordTaskHistory('completed', normalized, {status:{from:'todo',to:'done'}});
+    }
+    return true;
+  }
+  // One record type. Returns false when a validation error was already
+  // reported, so the caller stops before persist()/render().
+  function saveProject(data, now) {
+    const existing = editId ? state.projects.find(project => project.id === editId) : null;
+    const normalized = window.K18ProjectEngine.normalizeProject({
+      ...(existing || {}), ...data, id:existing?.id || makeId('project'),
+      phases:existing?.phases || [], updatedAt:now
+    });
+    const validation = window.K18ProjectEngine.validateProject(normalized);
+    if (!validation.valid) { toast(validation.errors.join('؛ '), 'error'); return false; }
+    if (existing) Object.assign(existing, normalized);
+    else state.projects.unshift(normalized);
+    return true;
+  }
+  // One record type. Returns false when a validation error was already
+  // reported, so the caller stops before persist()/render().
+  function saveEvent(data, now, form) {
+    if (!form.querySelector('input[name="teamId"]:checked')) { toast('تیم رویداد را انتخاب کن.', 'error'); return false; }
+    if (!Core.fromISO(data.date)) { toast('تاریخ رویداد معتبر نیست.', 'error'); return false; }
+    if (!/^\d{2}:\d{2}$/.test(String(data.time || ''))) { toast('ساعت شروع را کامل وارد کن.', 'error'); return false; }
+    const duration = Number(data.duration);
+    if (!Number.isFinite(duration) || duration < 15 || duration > 720 || duration % 15 !== 0) {
+      toast('مدت رویداد باید مضربی از ۱۵ دقیقه، بین ۱۵ تا ۷۲۰ باشد.', 'error'); return false;
+    }
+    data.duration = duration;
+    data.repeat = data.repeat === 'weekly' ? 'weekly' : 'none';
+    if (data.repeat === 'weekly' && data.repeatUntil && data.repeatUntil < data.date) {
+      toast('تاریخ پایان تکرار نمی‌تواند قبل از شروع رویداد باشد.', 'error'); return false;
+    }
+    if (data.repeat !== 'weekly') data.repeatUntil = '';
+    const zone = String(data.timeZone || Data.normalizeSettings({}).timeZone).trim();
+    if (!window.K18Time?.validTimeZone?.(zone)) { toast('منطقه زمانی معتبر نیست؛ از شناسه IANA مانند Asia/Tehran استفاده کن.', 'error'); return false; }
+    const wall = window.K18Time.resolveZonedDateTime(data.date, data.time, zone);
+    if (wall.status === 'nonexistent') { toast('این ساعت به‌دلیل تغییر ساعت فصلی در منطقه زمانی انتخاب‌شده وجود ندارد؛ ساعت دیگری انتخاب کن.', 'error'); return false; }
+    if (wall.status === 'ambiguous' && !['earlier','later'].includes(data.dstDisambiguation)) { toast('این ساعت دو بار رخ می‌دهد؛ زمان اول یا دوم را در گزینه مربوط انتخاب کن.', 'error'); return false; }
+    data.timeZone = zone;
+    data.dstDisambiguation = ['earlier','later'].includes(data.dstDisambiguation) ? data.dstDisambiguation : 'ask';
+    const existing = editId ? state.events.find(item => item.id === editId) : null;
+    if (existing) Object.assign(existing, data, {updatedAt:now});
+    else state.events.push({id:makeId('event'), ...data, createdAt:now});
+    return true;
+  }
+  // One record type. Returns false when a validation error was already
+  // reported, so the caller stops before persist()/render().
+  function saveDomain(data, now) {
+    const existing = editId ? state.domains.find(item => item.id === editId) : null;
+    if (data.taxonomyId && !Data.DOMAIN_REGISTRY.some(item=>item.id===data.taxonomyId)) { toast('شناسه حوزه مادر معتبر نیست.', 'error'); return false; }
+    data.taxonomyId = data.taxonomyId || '';
+    data.category = String(data.category || '').trim();
+    if (data.category && !HUB_CATEGORIES.some(category => category.id === data.category)) { toast('دستهٔ هاب معتبر نیست.', 'error'); return false; }
+    for (const key of ['name','desc','scope','status','notes']) data[key] = String(data[key] || '').trim();
+    if (!data.name) { toast('نام حوزه را کامل بنویس.', 'error'); return false; }
+    const duplicateName = state.domains.find(item => item.id !== existing?.id
+      && domainCategoryFor(item) === data.category
+      && item.name.trim().toLocaleLowerCase('fa') === data.name.toLocaleLowerCase('fa'));
+    if (duplicateName) { toast('در همین هاب حوزه‌ای با همین نام هست؛ همان رکورد را ویرایش کن.', 'error'); return false; }
+    if (existing) {
+      const duplicate=data.taxonomyId && state.domains.find(item=>item.id!==existing.id&&(item.taxonomyId===data.taxonomyId||item.id===data.taxonomyId));
+      if(duplicate){toast('این حوزه مادر قبلاً ثبت شده است؛ همان رکورد را ویرایش کن.','error');return false;}
+      const oldIdentity=existing.taxonomyId||existing.id,nextIdentity=data.taxonomyId||existing.id;
+      const oldKeys=new Set([existing.id,existing.taxonomyId].filter(Boolean));
+      const hasHistory=state.reviews.some(item=>oldKeys.has(item.domainId))||state.domainEntries.some(item=>oldKeys.has(item.domainId));
+      if(oldIdentity!==nextIdentity&&hasHistory){toast('شناسهٔ حوزه به سابقهٔ داده و مرور متصل است و قابل تغییر نیست.','error');return false;}
+      Object.assign(existing,data,{updatedAt:now});
+    } else { const duplicate=data.taxonomyId && state.domains.find(item=>item.taxonomyId===data.taxonomyId || item.id===data.taxonomyId); if(duplicate){toast('این حوزه مادر قبلاً ثبت شده است؛ همان رکورد را ویرایش کن.','error');return false;} const created={id:makeId('domain'),...data,createdAt:now}; state.domains.unshift(created); selectedDomain=created.id; }
+    return true;
+  }
+  // One record type. Returns false when a validation error was already
+  // reported, so the caller stops before persist()/render().
+  function saveSubject(data, now) {
+    const exam=state.exam||(state.exam={target:'',track:'',date:'',rank:'',notes:'',subjects:[],studyLogs:[]});
+    exam.subjects=Array.isArray(exam.subjects)?exam.subjects:[];
+    const name=String(data.name||'').trim();
+    const coefficient=Math.round(Number(data.coefficient));
+    if(!Number.isFinite(coefficient)||coefficient<1||coefficient>100){toast('ضریب درس باید عددی بین ۱ تا ۱۰۰ باشد.','error');return false;}
+    const existing=editId?exam.subjects.find(item=>item.id===editId):null;
+    if(editId&&!existing){toast('این درس دیگر وجود ندارد؛ صفحه را تازه کن.','error');return false;}
+    const duplicate=exam.subjects.find(item=>item!==existing&&item.name.trim()===name);
+    if(duplicate){toast('درسی با همین نام ثبت شده است؛ همان را ویرایش کن.','error');return false;}
+    if(existing)Object.assign(existing,{name,coefficient});
+    else exam.subjects.push({id:makeId('subject'),name,coefficient});
+    return true;
+  }
+  // One record type. Returns false when a validation error was already
+  // reported, so the caller stops before persist()/render().
+  function saveNote(data, now) {
+    const existing = editId ? state.notes.find(item => item.id === editId) : null;
+    if (existing) Object.assign(existing, data, {updatedAt:now, updatedLabel:jalaliDate(new Date())});
+    else state.notes.unshift({id:makeId('note'), ...data, createdAt:now, createdLabel:jalaliDate(new Date()), updatedLabel:jalaliDate(new Date())});
+    return true;
+  }
+  // One record type. Returns false when a validation error was already
+  // reported, so the caller stops before persist()/render().
+  function savePlan(data, now) {
+    const existing = editId ? planById(editId) : null;
+    if (editId && !existing) { toast('این پلن دیگر وجود ندارد.', 'error'); return false; }
+    const candidate = {
+      ...(existing || {}), ...data,
+      id: existing?.id || makeId('plan'),
+      phases: existing?.phases || [],
+      createdAt: existing?.createdAt || now,
+      updatedAt: now
+    };
+    // Validate the raw form values, then trust the normalised plan it returns:
+    // normalisation intentionally drops unparseable dates, so validating the
+    // normalised copy would silently erase a typo instead of reporting it.
+    const validation = PlanEngine.validatePlan(candidate);
+    if (!validation.valid) { toast(validation.errors.join('؛ '), 'error'); return false; }
+    if (existing) Object.assign(existing, validation.plan);
+    else state.plans.unshift(validation.plan);
+    return true;
+  }
+  // One record type. Returns false when a validation error was already
+  // reported, so the caller stops before persist()/render().
+  function savePlanPhase(data, now) {
+    const plan = planById(planPhasePlanId);
+    if (!plan) { toast('پلن این فاز پیدا نشد.', 'error'); return false; }
+    plan.phases = Array.isArray(plan.phases) ? plan.phases : [];
+    const existing = editId ? plan.phases.find(phase => phase.id === editId) : null;
+    if (editId && !existing) { toast('این فاز دیگر وجود ندارد.', 'error'); return false; }
+    const phaseId = existing?.id || makeId('phase');
+    const phaseRaw = {
+      ...(existing || {}), ...data,
+      id: phaseId,
+      order: existing?.order ?? plan.phases.length
+    };
+    const nextPhases = existing
+      ? plan.phases.map(phase => phase.id === existing.id ? phaseRaw : phase)
+      : plan.phases.concat(phaseRaw);
+    const validation = PlanEngine.validatePlan({ ...plan, phases: nextPhases, updatedAt: now });
+    if (!validation.valid) { toast(validation.errors.join('؛ '), 'error'); return false; }
+    Object.assign(plan, validation.plan);
+    return true;
   }
 
   function recordDeletionTombstone(collection, record) {
@@ -3762,12 +3481,30 @@
   }
 
   function bind() {
+    bindNavigation();
+    bindCreateAndDialogs();
+    bindFiltersAndPanels();
+    bindFormDelegation();
+    bindCalendarAndReview();
+    bindDataAndSearch();
+    bindDelegatedClicks();
+    bindGlobalKeys();
+    bindInstallAndLens();
+    bindFormControls();
+  }
+
+  // Destination changes: the rail, the shortcuts and the hub tabs.
+  function bindNavigation() {
     $$('[data-view]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.view)));
     $$('[data-go]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.go)));
     $$('[data-hub-nav]').forEach(button => button.addEventListener('click', () => {
       navigate('domains', { hubCategory: button.dataset.hubNav });
     }));
 
+  }
+
+  // Create buttons and the dialog controls that open, cancel and confirm.
+  function bindCreateAndDialogs() {
     ['newTask','newTask2','quickBtn'].forEach(id => { const element = $('#'+id); if (element) element.addEventListener('click', () => openModal('task')); });
     $('#newProject').addEventListener('click', () => openModal('project'));
     $('#newPlan')?.addEventListener('click', () => openModal('plan'));
@@ -3797,6 +3534,10 @@
     $('#entityForm').addEventListener('submit', saveForm);
     $('#modal').addEventListener('click', event => { if (event.target.id === 'modal') closeModal(); });
 
+  }
+
+  // List filters, the home range switch and the dashboard details panel.
+  function bindFiltersAndPanels() {
     $('#taskFilters').addEventListener('click', event => {
       const button = event.target.closest('[data-filter]'); if (!button) return;
       taskFilter = button.dataset.filter;
@@ -3829,6 +3570,10 @@
         renderSankeyChart();
       });
     });
+  }
+
+  // Events that bubble from a rendered field to the document.
+  function bindFormDelegation() {
     document.addEventListener('submit', event => {
       const phaseForm = event.target.closest('[data-add-project-phase]');
       const deliverableForm = event.target.closest('[data-add-project-deliverable]');
@@ -3864,6 +3609,10 @@
         persist(); renderProjects(); renderHome(); toast('ساختار پروژه به‌روزرسانی شد.');
       } catch(error) { toast(error.message || 'تغییر انجام نشد.','error'); renderProjects(); }
     });
+  }
+
+  // Calendar navigation, drag and drop, teams and the review form.
+  function bindCalendarAndReview() {
     $('#projectFilters').addEventListener('click', event => {
       const button = event.target.closest('[data-pfilter]'); if (!button) return;
       projectFilter = button.dataset.pfilter;
@@ -3893,6 +3642,10 @@
     ['reviewWins','reviewBlocks','reviewStop','reviewNext'].forEach(id => {
       $('#'+id)?.addEventListener('input', () => { reviewDraftDirty = true; });
     });
+  }
+
+  // Notes, backup, restore, reset and the search dialog.
+  function bindDataAndSearch() {
     $('#addNote').addEventListener('click', () => openModal('note'));
     $('#noteSearch').addEventListener('input', event => renderNotes(event.target.value));
 
@@ -3906,219 +3659,256 @@
     $('#searchInput').addEventListener('input', event => runSearch(event.target.value));
     $('#searchOverlay').addEventListener('click', event => { if (event.target.id === 'searchOverlay') closeSearch(); });
 
-    document.body.addEventListener('click', async event => {
-      const homeDrill = event.target.closest('[data-home-drill]');
-      if (homeDrill) { openHomeDrill(homeDrill.dataset.homeDrill,homeDrill.dataset.value || ''); return; }
-      const hubCategoryButton = event.target.closest('[data-hub-category]');
-      if (hubCategoryButton) {
-        navigate('domains', { hubCategory: hubCategoryButton.dataset.hubCategory });
-        return;
-      }
-      const allDomainsButton = event.target.closest('[data-domain-all], [data-hub-all-domains]');
-      if (allDomainsButton) {
-        selectedHubCategory = '';
-        selectedDomain = state.domains[0]?.id || '';
-        navigate('domains');
-        return;
-      }
-      const heatLegend = event.target.closest('[data-heat-legend]');
-      if (heatLegend) { toast('این نمودار یک طیف تک‌رنگ دارد؛ برای حفظ معنای شدت، سری رنگی قابل‌حذف نیست.', 'info'); return; }
-      const matrixLegend = event.target.closest('[data-matrix-legend]');
-      if (matrixLegend) { toast('ماتریس یک سری فعالیت تک‌رنگ دارد و برای حفظ مقیاس شدت مخفی نمی‌شود.', 'info'); return; }
-      const moveButton = event.target.closest('[data-task-move]');
-      if (moveButton) {
-        const direction = moveButton.dataset.taskMove === 'up' ? 'up' : 'down';
-        const taskId = moveButton.dataset.taskId || '';
-        if (Execution.reorderWithinLane(state.tasks, taskId, direction)) {
-          persist(false);
-          render();
-          const restored = document.querySelector(`[data-task-move="${direction}"][data-task-id="${CSS.escape(taskId)}"]`);
-          restored?.focus({ preventScroll: true });
-        }
-        return;
-      }
-      const treemapLegend = event.target.closest('[data-treemap-legend]');
-      if (treemapLegend) {
-        const key = treemapLegend.dataset.treemapLegend;
-        const area = key === '__none__' ? '' : key;
-        const hidden = treemapHiddenAreas.has(area);
-        const visibleCount = treemapVisibleItems().length;
-        if (!hidden && visibleCount <= 1) { toast('حداقل یک حوزه باید در نقشه باقی بماند.', 'info'); return; }
-        if (hidden) treemapHiddenAreas.delete(area); else treemapHiddenAreas.add(area);
-        treemapActiveCell = -1;
-        renderTreemapLegend();
-        renderProjectTreemap();
-        return;
-      }
-      const sankeyLegend = event.target.closest('[data-sankey-legend]');
-      if (sankeyLegend) {
-        const id = sankeyLegend.dataset.sankeyLegend;
-        const visible = sankeyFullModel?.series.filter(series => !sankeyHiddenDomains.has(series.id)).length || 0;
-        const isVisible = !sankeyHiddenDomains.has(id);
-        if (isVisible && visible <= 1) { toast('حداقل یک حوزه باید در نمودار باقی بماند.', 'info'); return; }
-        if (isVisible) sankeyHiddenDomains.add(id); else sankeyHiddenDomains.delete(id);
-        sankeyActiveLink = -1;
-        renderSankeyLegend(); renderSankeyChart();
-        return;
-      }
-      const removeSubject=event.target.closest('[data-remove-subject]');
-      if(removeSubject){state.exam.subjects=(state.exam.subjects||[]).filter(s=>s.id!==removeSubject.dataset.removeSubject);persist();renderExam();return;}
-      const editSubject=event.target.closest('[data-edit-subject]');
-      if(editSubject){openModal('subject',editSubject.dataset.editSubject);return;}
-      const complete = event.target.closest('[data-complete]');
-      if (complete) {
-        const task = state.tasks.find(item => item.id === complete.dataset.complete);
-        if (!task) return;
-        if (task.done) {
-          const before = safeClone(task);
-          task.done = false;
-          task.lane = task.previousLane || 'inbox';
-          task.status = task.previousStatus || 'todo';
-          task.completedAt = null;
-          delete task.previousLane;
-          delete task.previousStatus;
-          task.updatedAt = new Date().toISOString();
-          recordTaskHistory('reopened',task,Execution.diffTask(before,task));
-        } else {
-          const before = safeClone(task);
-          task.previousLane = task.lane;
-          task.previousStatus = task.status || 'todo';
-          task.done = true;
-          task.status = 'done';
-          task.lane = 'done';
-          task.completedAt = localISO();
-          task.updatedAt = new Date().toISOString();
-          recordTaskHistory('completed',task,{...Execution.diffTask(before,task),completedAt:{from:'',to:task.completedAt}});
-          if (task.repeat && task.repeat !== 'none' && task.due) {
-            let nextDue = Execution.nextOccurrenceDate(task.due,task.repeat);
-            let attempts = 0;
-            while (nextDue && nextDue <= localISO() && attempts < 366) {
-              nextDue = Execution.nextOccurrenceDate(nextDue,task.repeat);
-              attempts++;
-            }
-            const withinEnd = nextDue && nextDue > localISO() && (!task.repeatUntil || nextDue <= task.repeatUntil);
-            if (withinEnd) {
-              const requestedLane = task.previousLane || 'inbox';
-              const capacity = Execution.canMoveToLane(state.tasks,requestedLane);
-              const nextLane = capacity.allowed ? requestedLane : 'inbox';
-              const nextTask = Execution.normalizeTask({
-                ...safeClone(task),
-                id:makeId('task'),
-                lane:nextLane,
-                status:'todo',
-                done:false,
-                due:nextDue,
-                completedAt:null,
-                createdAt:new Date().toISOString(),
-                updatedAt:new Date().toISOString(),
-                previousLane:undefined,
-                previousStatus:undefined
-              });
-              delete nextTask.previousLane;
-              delete nextTask.previousStatus;
-              state.tasks.unshift(nextTask);
-              recordTaskHistory('recurrence_created',nextTask,{sourceTaskId:{from:'',to:task.id},due:{from:'',to:nextDue},lane:{from:'',to:nextLane}});
-            }
-          }
-        }
-        persist(); render(); return;
-      }
-      const planNewTask = event.target.closest('[data-plan-new-task]');
-      if (planNewTask) { openModal('task', null, null, { planId: planNewTask.dataset.plan }); return; }
-      const planNewProject = event.target.closest('[data-plan-new-project]');
-      if (planNewProject) { openModal('project', null, null, { planId: planNewProject.dataset.plan }); return; }
-      const planEdit = event.target.closest('[data-plan-edit]');
-      if (planEdit) { openModal('plan', planEdit.dataset.plan); return; }
-      const planAddPhase = event.target.closest('[data-plan-add-phase]');
-      if (planAddPhase) { openModal('planPhase', null, null, { planId: planAddPhase.dataset.plan }); return; }
-      const planEditPhase = event.target.closest('[data-plan-edit-phase]');
-      if (planEditPhase) { openModal('planPhase', planEditPhase.dataset.phase, null, { planId: planEditPhase.dataset.plan }); return; }
-      const planMovePhase = event.target.closest('[data-plan-phase-move]');
-      if (planMovePhase) {
-        const plan = planById(planMovePhase.dataset.plan);
-        if (!plan) return;
-        try {
-          Object.assign(plan, PlanEngine.movePhase(plan, planMovePhase.dataset.phase, planMovePhase.dataset.planPhaseMove));
-          persist(); render();
-        } catch (error) { toast(error.message || 'جابه‌جایی فاز انجام نشد.', 'error'); }
-        return;
-      }
-      const planPhaseStatus = event.target.closest('[data-plan-phase-status]');
-      if (planPhaseStatus) {
-        const plan = planById(planPhaseStatus.dataset.plan);
-        if (!plan) return;
-        try {
-          Object.assign(plan, PlanEngine.setPhaseStatus(plan, planPhaseStatus.dataset.phase, planPhaseStatus.dataset.planPhaseStatus));
-          persist(); render();
-        } catch (error) { toast(error.message || 'تغییر وضعیت فاز انجام نشد.', 'error'); }
-        return;
-      }
-      const planDeletePhase = event.target.closest('[data-plan-delete-phase]');
-      if (planDeletePhase) {
-        const plan = planById(planDeletePhase.dataset.plan);
-        const phaseId = planDeletePhase.dataset.phase;
-        const phase = plan ? (plan.phases || []).find(item => item.id === phaseId) : null;
-        if (!plan || !phase) return;
-        const accepted = await askConfirm({
-          title: 'حذف فاز',
-          message: `فاز «${phase.title}» حذف شود؟ کارها و پروژه‌های زیر آن حذف نمی‌شوند و فقط برچسب فازشان پاک می‌شود.`,
-          confirmLabel: 'حذف فاز'
-        });
-        if (!accepted) return;
-        // A phase lives inside the plan row, so its deletion needs its own
-        // tombstone; otherwise the other device's older plan snapshot would
-        // resurrect the phase on the next merge.
-        if (!recordDeletionTombstone('planPhases', { id: plan.id + ':' + phaseId })) return;
-        for (const collection of ['tasks','projects','events','notes','timeBlocks','domains']) {
-          for (const record of state[collection] || []) {
-            if (record.planId === plan.id && record.planPhaseId === phaseId) record.planPhaseId = '';
-          }
-        }
-        plan.phases = (plan.phases || []).filter(item => item.id !== phaseId).map((item, index) => ({ ...item, order: index }));
-        plan.updatedAt = new Date().toISOString();
-        persist(); render();
-        if ($('#modal').classList.contains('open')) closeModal();
-        return;
-      }
-      const planCardDelete = event.target.closest('[data-plan-delete]');
-      if (planCardDelete) { deleteItem('plan', planCardDelete.dataset.plan); return; }
-      const planDelete = event.target.closest('[data-delete-plan]');
-      if (planDelete) { deleteItem('plan', planDelete.dataset.plan); return; }
-      const editTask = event.target.closest('[data-edit-task]');
-      if (editTask) { openModal('task',editTask.dataset.editTask); return; }      const deleteTask = event.target.closest('[data-delete-task]');
-      if (deleteTask) { deleteItem('task',deleteTask.dataset.deleteTask); return; }
-      const editProject = event.target.closest('[data-edit-project]');
-      if (editProject) { openModal('project',editProject.dataset.editProject); return; }
-      const deleteProject = event.target.closest('[data-delete-project]');
-      if (deleteProject) { deleteItem('project',deleteProject.dataset.deleteProject); return; }
-      const editEvent = event.target.closest('[data-edit-event]');
-      if (editEvent) { openModal('event',editEvent.dataset.editEvent); return; }
-      const deleteEvent = event.target.closest('[data-delete-event]');
-      if (deleteEvent) { deleteItem('event',deleteEvent.dataset.deleteEvent); return; }
-      const editTimeBlock = event.target.closest('[data-edit-time-block]');
-      if (editTimeBlock) { openModal('timeBlock',editTimeBlock.dataset.editTimeBlock); return; }
-      const deleteTimeBlock = event.target.closest('[data-delete-time-block]');
-      if (deleteTimeBlock) { deleteItem('timeBlock',deleteTimeBlock.dataset.deleteTimeBlock); return; }
-      const editNote = event.target.closest('[data-edit-note]');
-      if (editNote) { openModal('note',editNote.dataset.editNote); return; }
-      const deleteNote = event.target.closest('[data-delete-note]');
-      if (deleteNote) { deleteItem('note',deleteNote.dataset.deleteNote); return; }
-      const deleteDomain = event.target.closest('[data-delete-domain]');
-      if (deleteDomain) { deleteItem('domain',deleteDomain.dataset.deleteDomain); return; }
-      const editDomain = event.target.closest('[data-edit-domain]');
-      if (editDomain) { openModal('domain',editDomain.dataset.editDomain); return; }
-      const addDomain = event.target.closest('[data-add-domain]');
-      if (addDomain) { openModal('domain', null, null, { hubCategory: selectedHubCategory || undefined }); return; }
-      const domainButton = event.target.closest('[data-domain]');
-      if (domainButton) { selectedDomain = domainButton.dataset.domain; renderDomains(); return; }
-      const dayButton = event.target.closest('[data-day]');
-      if (dayButton) { selectedDay = dayButton.dataset.day; renderMonthCalendar(); return; }
-      const reviewButton = event.target.closest('[data-review]');
-      if (reviewButton) { openReview(reviewButton.dataset.review); return; }
-      const searchResult = event.target.closest('[data-search-type]');
-      if (searchResult) { openSearchResult(searchResult.dataset.searchType,searchResult.dataset.searchId); return; }
-    });
+  }
 
+  // One router for clicks on rendered rows, cards and cells.
+  function bindDelegatedClicks() {
+    document.body.addEventListener('click', async event => {
+      for (const route of CLICK_ROUTES) if (await route(event)) return;
+    });
+  }
+
+  // One function per subject; order matters, and the first route that claims
+  // the click stops the rest. Each block is a closest() lookup plus an action.
+  const CLICK_ROUTES = [
+    routeHomeAndLegends,
+    routeTasksAndSubjects,
+    routePlans,
+    routeRecordActions
+  ];
+
+  // Dashboard drills, hub tabs and the chart legends.
+  async function routeHomeAndLegends(event) {
+    const homeDrill = event.target.closest('[data-home-drill]');
+    if (homeDrill) { openHomeDrill(homeDrill.dataset.homeDrill,homeDrill.dataset.value || ''); return true; }
+    const hubCategoryButton = event.target.closest('[data-hub-category]');
+    if (hubCategoryButton) {
+      navigate('domains', { hubCategory: hubCategoryButton.dataset.hubCategory });
+      return true;
+    }
+    const allDomainsButton = event.target.closest('[data-domain-all], [data-hub-all-domains]');
+    if (allDomainsButton) {
+      selectedHubCategory = '';
+      selectedDomain = state.domains[0]?.id || '';
+      navigate('domains');
+      return true;
+    }
+    const heatLegend = event.target.closest('[data-heat-legend]');
+    if (heatLegend) { toast('این نمودار یک طیف تک‌رنگ دارد؛ برای حفظ معنای شدت، سری رنگی قابل‌حذف نیست.', 'info'); return true; }
+    const matrixLegend = event.target.closest('[data-matrix-legend]');
+    if (matrixLegend) { toast('ماتریس یک سری فعالیت تک‌رنگ دارد و برای حفظ مقیاس شدت مخفی نمی‌شود.', 'info'); return true; }
+    const moveButton = event.target.closest('[data-task-move]');
+    if (moveButton) {
+      const direction = moveButton.dataset.taskMove === 'up' ? 'up' : 'down';
+      const taskId = moveButton.dataset.taskId || '';
+      if (Execution.reorderWithinLane(state.tasks, taskId, direction)) {
+        persist(false);
+        render();
+        const restored = document.querySelector(`[data-task-move="${direction}"][data-task-id="${CSS.escape(taskId)}"]`);
+        restored?.focus({ preventScroll: true });
+      }
+      return true;
+    }
+    const treemapLegend = event.target.closest('[data-treemap-legend]');
+    if (treemapLegend) {
+      const key = treemapLegend.dataset.treemapLegend;
+      const area = key === '__none__' ? '' : key;
+      const hidden = treemapHiddenAreas.has(area);
+      const visibleCount = treemapVisibleItems().length;
+      if (!hidden && visibleCount <= 1) { toast('حداقل یک حوزه باید در نقشه باقی بماند.', 'info'); return true; }
+      if (hidden) treemapHiddenAreas.delete(area); else treemapHiddenAreas.add(area);
+      treemapActiveCell = -1;
+      renderTreemapLegend();
+      renderProjectTreemap();
+      return true;
+    }
+    const sankeyLegend = event.target.closest('[data-sankey-legend]');
+    if (sankeyLegend) {
+      const id = sankeyLegend.dataset.sankeyLegend;
+      const visible = sankeyFullModel?.series.filter(series => !sankeyHiddenDomains.has(series.id)).length || 0;
+      const isVisible = !sankeyHiddenDomains.has(id);
+      if (isVisible && visible <= 1) { toast('حداقل یک حوزه باید در نمودار باقی بماند.', 'info'); return true; }
+      if (isVisible) sankeyHiddenDomains.add(id); else sankeyHiddenDomains.delete(id);
+      sankeyActiveLink = -1;
+      renderSankeyLegend(); renderSankeyChart();
+      return true;
+    }
+    return false;
+  }
+
+  // Exam subjects and the task board: complete, move, edit, delete.
+  async function routeTasksAndSubjects(event) {
+    const removeSubject=event.target.closest('[data-remove-subject]');
+    if(removeSubject){state.exam.subjects=(state.exam.subjects||[]).filter(s=>s.id!==removeSubject.dataset.removeSubject);persist();renderExam();return true;}
+    const editSubject=event.target.closest('[data-edit-subject]');
+    if(editSubject){openModal('subject',editSubject.dataset.editSubject);return true;}
+    const complete = event.target.closest('[data-complete]');
+    if (complete) {
+      const task = state.tasks.find(item => item.id === complete.dataset.complete);
+      if (!task) return true;
+      if (task.done) {
+        const before = safeClone(task);
+        task.done = false;
+        task.lane = task.previousLane || 'inbox';
+        task.status = task.previousStatus || 'todo';
+        task.completedAt = null;
+        delete task.previousLane;
+        delete task.previousStatus;
+        task.updatedAt = new Date().toISOString();
+        recordTaskHistory('reopened',task,Execution.diffTask(before,task));
+      } else {
+        const before = safeClone(task);
+        task.previousLane = task.lane;
+        task.previousStatus = task.status || 'todo';
+        task.done = true;
+        task.status = 'done';
+        task.lane = 'done';
+        task.completedAt = localISO();
+        task.updatedAt = new Date().toISOString();
+        recordTaskHistory('completed',task,{...Execution.diffTask(before,task),completedAt:{from:'',to:task.completedAt}});
+        if (task.repeat && task.repeat !== 'none' && task.due) {
+          let nextDue = Execution.nextOccurrenceDate(task.due,task.repeat);
+          let attempts = 0;
+          while (nextDue && nextDue <= localISO() && attempts < 366) {
+            nextDue = Execution.nextOccurrenceDate(nextDue,task.repeat);
+            attempts++;
+          }
+          const withinEnd = nextDue && nextDue > localISO() && (!task.repeatUntil || nextDue <= task.repeatUntil);
+          if (withinEnd) {
+            const requestedLane = task.previousLane || 'inbox';
+            const capacity = Execution.canMoveToLane(state.tasks,requestedLane);
+            const nextLane = capacity.allowed ? requestedLane : 'inbox';
+            const nextTask = Execution.normalizeTask({
+              ...safeClone(task),
+              id:makeId('task'),
+              lane:nextLane,
+              status:'todo',
+              done:false,
+              due:nextDue,
+              completedAt:null,
+              createdAt:new Date().toISOString(),
+              updatedAt:new Date().toISOString(),
+              previousLane:undefined,
+              previousStatus:undefined
+            });
+            delete nextTask.previousLane;
+            delete nextTask.previousStatus;
+            state.tasks.unshift(nextTask);
+            recordTaskHistory('recurrence_created',nextTask,{sourceTaskId:{from:'',to:task.id},due:{from:'',to:nextDue},lane:{from:'',to:nextLane}});
+          }
+        }
+      }
+      persist(); render(); return true;
+    }
+    return false;
+  }
+
+  // Master plans, their phases and the plan cards.
+  async function routePlans(event) {
+    const planNewTask = event.target.closest('[data-plan-new-task]');
+    if (planNewTask) { openModal('task', null, null, { planId: planNewTask.dataset.plan }); return true; }
+    const planNewProject = event.target.closest('[data-plan-new-project]');
+    if (planNewProject) { openModal('project', null, null, { planId: planNewProject.dataset.plan }); return true; }
+    const planEdit = event.target.closest('[data-plan-edit]');
+    if (planEdit) { openModal('plan', planEdit.dataset.plan); return true; }
+    const planAddPhase = event.target.closest('[data-plan-add-phase]');
+    if (planAddPhase) { openModal('planPhase', null, null, { planId: planAddPhase.dataset.plan }); return true; }
+    const planEditPhase = event.target.closest('[data-plan-edit-phase]');
+    if (planEditPhase) { openModal('planPhase', planEditPhase.dataset.phase, null, { planId: planEditPhase.dataset.plan }); return true; }
+    const planMovePhase = event.target.closest('[data-plan-phase-move]');
+    if (planMovePhase) {
+      const plan = planById(planMovePhase.dataset.plan);
+      if (!plan) return true;
+      try {
+        Object.assign(plan, PlanEngine.movePhase(plan, planMovePhase.dataset.phase, planMovePhase.dataset.planPhaseMove));
+        persist(); render();
+      } catch (error) { toast(error.message || 'جابه‌جایی فاز انجام نشد.', 'error'); }
+      return true;
+    }
+    const planPhaseStatus = event.target.closest('[data-plan-phase-status]');
+    if (planPhaseStatus) {
+      const plan = planById(planPhaseStatus.dataset.plan);
+      if (!plan) return true;
+      try {
+        Object.assign(plan, PlanEngine.setPhaseStatus(plan, planPhaseStatus.dataset.phase, planPhaseStatus.dataset.planPhaseStatus));
+        persist(); render();
+      } catch (error) { toast(error.message || 'تغییر وضعیت فاز انجام نشد.', 'error'); }
+      return true;
+    }
+    const planDeletePhase = event.target.closest('[data-plan-delete-phase]');
+    if (planDeletePhase) {
+      const plan = planById(planDeletePhase.dataset.plan);
+      const phaseId = planDeletePhase.dataset.phase;
+      const phase = plan ? (plan.phases || []).find(item => item.id === phaseId) : null;
+      if (!plan || !phase) return true;
+      const accepted = await askConfirm({
+        title: 'حذف فاز',
+        message: `فاز «${phase.title}» حذف شود؟ کارها و پروژه‌های زیر آن حذف نمی‌شوند و فقط برچسب فازشان پاک می‌شود.`,
+        confirmLabel: 'حذف فاز'
+      });
+      if (!accepted) return true;
+      // A phase lives inside the plan row, so its deletion needs its own
+      // tombstone; otherwise the other device's older plan snapshot would
+      // resurrect the phase on the next merge.
+      if (!recordDeletionTombstone('planPhases', { id: plan.id + ':' + phaseId })) return true;
+      for (const collection of ['tasks','projects','events','notes','timeBlocks','domains']) {
+        for (const record of state[collection] || []) {
+          if (record.planId === plan.id && record.planPhaseId === phaseId) record.planPhaseId = '';
+        }
+      }
+      plan.phases = (plan.phases || []).filter(item => item.id !== phaseId).map((item, index) => ({ ...item, order: index }));
+      plan.updatedAt = new Date().toISOString();
+      persist(); render();
+      if ($('#modal').classList.contains('open')) closeModal();
+      return true;
+    }
+    return false;
+  }
+
+  // Edit, delete and open actions for every other record type.
+  async function routeRecordActions(event) {
+    const planCardDelete = event.target.closest('[data-plan-delete]');
+    if (planCardDelete) { deleteItem('plan', planCardDelete.dataset.plan); return true; }
+    const planDelete = event.target.closest('[data-delete-plan]');
+    if (planDelete) { deleteItem('plan', planDelete.dataset.plan); return true; }
+    const editTask = event.target.closest('[data-edit-task]');
+    if (editTask) { openModal('task',editTask.dataset.editTask); return true; }      const deleteTask = event.target.closest('[data-delete-task]');
+    if (deleteTask) { deleteItem('task',deleteTask.dataset.deleteTask); return true; }
+    const editProject = event.target.closest('[data-edit-project]');
+    if (editProject) { openModal('project',editProject.dataset.editProject); return true; }
+    const deleteProject = event.target.closest('[data-delete-project]');
+    if (deleteProject) { deleteItem('project',deleteProject.dataset.deleteProject); return true; }
+    const editEvent = event.target.closest('[data-edit-event]');
+    if (editEvent) { openModal('event',editEvent.dataset.editEvent); return true; }
+    const deleteEvent = event.target.closest('[data-delete-event]');
+    if (deleteEvent) { deleteItem('event',deleteEvent.dataset.deleteEvent); return true; }
+    const editTimeBlock = event.target.closest('[data-edit-time-block]');
+    if (editTimeBlock) { openModal('timeBlock',editTimeBlock.dataset.editTimeBlock); return true; }
+    const deleteTimeBlock = event.target.closest('[data-delete-time-block]');
+    if (deleteTimeBlock) { deleteItem('timeBlock',deleteTimeBlock.dataset.deleteTimeBlock); return true; }
+    const editNote = event.target.closest('[data-edit-note]');
+    if (editNote) { openModal('note',editNote.dataset.editNote); return true; }
+    const deleteNote = event.target.closest('[data-delete-note]');
+    if (deleteNote) { deleteItem('note',deleteNote.dataset.deleteNote); return true; }
+    const deleteDomain = event.target.closest('[data-delete-domain]');
+    if (deleteDomain) { deleteItem('domain',deleteDomain.dataset.deleteDomain); return true; }
+    const editDomain = event.target.closest('[data-edit-domain]');
+    if (editDomain) { openModal('domain',editDomain.dataset.editDomain); return true; }
+    const addDomain = event.target.closest('[data-add-domain]');
+    if (addDomain) { openModal('domain', null, null, { hubCategory: selectedHubCategory || undefined }); return true; }
+    const domainButton = event.target.closest('[data-domain]');
+    if (domainButton) { selectedDomain = domainButton.dataset.domain; renderDomains(); return true; }
+    const dayButton = event.target.closest('[data-day]');
+    if (dayButton) { selectedDay = dayButton.dataset.day; renderMonthCalendar(); return true; }
+    const reviewButton = event.target.closest('[data-review]');
+    if (reviewButton) { openReview(reviewButton.dataset.review); return true; }
+    const searchResult = event.target.closest('[data-search-type]');
+    if (searchResult) { openSearchResult(searchResult.dataset.searchType,searchResult.dataset.searchId); return true; }
+    return false;
+  }
+
+  // Document-level keys: dialogs, search and the treemap cursor.
+  function bindGlobalKeys() {
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape') {
         if (confirmResolve) { event.preventDefault(); settleConfirm(false); return; }
@@ -4143,6 +3933,10 @@
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
       }
     });
+  }
+
+  // Install prompt and the mobile lens re-measure.
+  function bindInstallAndLens() {
 
     // PWA install prompt is optional; normal browser use remains available.
     let installPrompt = null;
@@ -4172,7 +3966,6 @@
     };
     window.addEventListener('resize', placeLensNow, {passive:true});
     window.visualViewport?.addEventListener('resize', placeLensNow, {passive:true});
-    bindFormControls();
   }
 
   bind();

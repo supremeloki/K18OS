@@ -5,6 +5,9 @@
   const api = factory(core, projectEngine, planEngine);
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.K18Data = api;
+  // The UMD factory is the module scope: its budget is the file-level max-lines
+  // ratchet, so a per-function ceiling would only restate it.
+  // eslint-disable-next-line max-lines-per-function
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (Core, ProjectEngine, PlanEngine) {
   'use strict';
   if (!Core || typeof Core.normaliseState !== 'function') throw new Error('K18OS Core must load before Data Layer');
@@ -149,6 +152,154 @@
     return normalized;
   }
 
+  // One validator per collection: these are the field rules for a single
+  // record type, kept apart so the loop below only holds what every record
+  // shares (object-ness, a stable id, no duplicates).
+  const STABLE_ID_COLLECTIONS = [
+    'tasks', 'projects', 'domains', 'domainEntries', 'events', 'timeBlocks',
+    'teams', 'taskHistory', 'plans'
+  ];
+
+  const COLLECTION_RULES = {
+    tasks: validateTaskRecord,
+    taskHistory: validateTaskHistoryRecord,
+    projects: validateProjectRecord,
+    domains: validateDomainRecord,
+    domainEntries: validateDomainEntryRecord,
+    events: validateEventRecord,
+    timeBlocks: validateTimeBlockRecord,
+    reviews: validateReviewRecord,
+    plans: validatePlanRecord,
+    teams: validateTeamRecord
+  };
+
+  function validateTaskRecord(item,index,errors){
+    if(!String(item.title||'').trim()) errors.push('tasks['+index+'] requires a title');
+    if(!TASK_LANES.includes(item.lane)) errors.push('tasks['+index+'] has an invalid lane');
+    if(typeof item.done!=='boolean') errors.push('tasks['+index+'].done must be boolean');
+    if(!TASK_STATUSES.includes(item.status)) errors.push('tasks['+index+'] has an invalid status');
+    if(!TASK_RECURRENCES.includes(item.repeat)) errors.push('tasks['+index+'] has an invalid recurrence');
+    if(!Array.isArray(item.tags)) errors.push('tasks['+index+'].tags must be an array');
+    else if(item.tags.length>12||item.tags.some(tag=>typeof tag!=='string'||!tag.trim()||tag.length>40)) errors.push('tasks['+index+'].tags contains an invalid value');
+    if(item.due&&!validDate(item.due)) errors.push('tasks['+index+'].due must be a valid ISO date');
+    if(item.repeatUntil&&(!validDate(item.repeatUntil)||!validDate(item.due)||item.repeatUntil<item.due)) errors.push('tasks['+index+'].repeatUntil must be on/after the due date');
+    if(item.time&&!validTime(item.time)) errors.push('tasks['+index+'].time must be HH:mm');
+    if(item.order!==undefined&&item.order!==null&&(!Number.isInteger(item.order)||item.order<0)) errors.push('tasks['+index+'].order must be a non-negative integer or null');
+    if(item.projectId!==undefined&&typeof item.projectId!=='string') errors.push('tasks['+index+'].projectId must be a string');
+    if(item.phaseId!==undefined&&typeof item.phaseId!=='string') errors.push('tasks['+index+'].phaseId must be a string');
+    if(item.area!==undefined&&typeof item.area!=='string') errors.push('tasks['+index+'].area must be a string');
+    if(item.done&&item.status!=='done') errors.push('tasks['+index+'] completed state must use status=done');
+    if(!item.done&&item.status==='done') errors.push('tasks['+index+'] status=done requires done=true');
+  }
+
+  function validateTaskHistoryRecord(item,index,errors){
+    if(!String(item.taskId||'').trim()) errors.push('taskHistory['+index+'] requires taskId');
+    if(!String(item.title||'').trim()) errors.push('taskHistory['+index+'] requires a title snapshot');
+    if(!TASK_HISTORY_ACTIONS.includes(item.action)) errors.push('taskHistory['+index+'] has an invalid action');
+    if(!validDate(item.date)) errors.push('taskHistory['+index+'] requires a valid local ISO date');
+    if(typeof item.at!=='string'||!Number.isFinite(Date.parse(item.at))) errors.push('taskHistory['+index+'] requires a valid timestamp');
+    if(!isRecord(item.changes)) errors.push('taskHistory['+index+'].changes must be an object');
+  }
+
+  function validateProjectRecord(item,index,errors){
+    if(!String(item.name||'').trim()) errors.push('projects['+index+'] requires a name');
+    if(!PROJECT_STATUSES.includes(item.status)) errors.push('projects['+index+'] has an invalid status');
+    if(item.phases!==undefined&&!Array.isArray(item.phases)) errors.push('projects['+index+'].phases must be an array');
+    if(ProjectEngine){const result=ProjectEngine.validateProject(item);if(!result.valid)errors.push(...result.errors.map(error=>'projects['+index+']: '+error));}
+    if(Array.isArray(item.phases)) item.phases.forEach((phase,pIndex)=>{
+      if(!isRecord(phase)||!String(phase.id||'').trim()||!String(phase.title||'').trim()) errors.push('projects['+index+'].phases['+pIndex+'] requires id and title');
+      if(isRecord(phase)&&!['planned','active','blocked','done'].includes(phase.status)) errors.push('phase status must be planned/active/blocked/done');
+      if(isRecord(phase)&&!Number.isInteger(phase.order)) errors.push('phase order must be an integer');
+      if(isRecord(phase)&&phase.dependencies!==undefined&&!Array.isArray(phase.dependencies)) errors.push('phase dependencies must be an array');
+      if(isRecord(phase)&&phase.deliverables!==undefined&&!Array.isArray(phase.deliverables)) errors.push('phase deliverables must be an array');
+    });
+  }
+
+  function validateDomainRecord(item,index,errors){
+    if(!String(item.name||'').trim()) errors.push('domains['+index+'] requires a name');
+    if(item.taxonomyId!==undefined&&item.taxonomyId!==''&&!DOMAIN_REGISTRY.some(domain=>domain.id===item.taxonomyId)) errors.push('domains['+index+'].taxonomyId references an unknown canonical domain');
+  }
+
+  function validateDomainEntryRecord(item,index,errors){
+    if(typeof item.domainId!=='string'||!item.domainId.trim()) errors.push('domainEntries['+index+'].domainId is required');
+    if(!validDate(item.recordedAt)) errors.push('domainEntries['+index+'].recordedAt must be a valid ISO date');
+    if(!DOMAIN_ENTRY_TYPES.includes(item.valueType)) errors.push('domainEntries['+index+'].valueType is invalid');
+    if(!DOMAIN_ENTRY_SOURCES.includes(item.sourceType)) errors.push('domainEntries['+index+'].sourceType is invalid');
+    if(item.sourceType!=='objective_metric'&&item.valueType!=='text') errors.push('self-assessment and qualitative observations must remain text until a scoring rubric is approved');
+    if(typeof item.value!=='string'||!item.value.trim()||item.value.length>2000) errors.push('domainEntries['+index+'].value must be a non-empty string of at most 2000 characters');
+    if(['number','duration','currency','percentage'].includes(item.valueType)){
+      if(!Number.isFinite(Number(item.value))) errors.push('domainEntries['+index+'].value must be numeric for its valueType');
+      if(typeof item.unit!=='string'||!item.unit.trim()||item.unit.length>40) errors.push('domainEntries['+index+'].unit is required for numeric values');
+    } else if(item.unit!==undefined&&(typeof item.unit!=='string'||item.unit.length>40)) errors.push('domainEntries['+index+'].unit must be at most 40 characters');
+    if(item.valueType==='date'&&!validDate(item.value)) errors.push('domainEntries['+index+'].value must be a valid ISO date');
+    if(item.valueType==='boolean'&&!['true','false'].includes(item.value)) errors.push('domainEntries['+index+'].value must be true or false');
+    if(item.note!==undefined&&(typeof item.note!=='string'||item.note.length>2000)) errors.push('domainEntries['+index+'].note must be at most 2000 characters');
+    if(item.evidenceUri!==undefined&&(typeof item.evidenceUri!=='string'||item.evidenceUri.length>2048||(item.evidenceUri&&!validHttpUrl(item.evidenceUri)))) errors.push('domainEntries['+index+'].evidenceUri must be an HTTP(S) URL');
+    if(item.sourceType==='objective_metric'&&!String(item.note||'').trim()&&!String(item.evidenceUri||'').trim()) errors.push('domainEntries['+index+'] objective metrics require a note or evidence URL');
+    if(typeof item.createdAt!=='string'||!Number.isFinite(Date.parse(item.createdAt))) errors.push('domainEntries['+index+'].createdAt must be a valid timestamp');
+  }
+
+  function validateEventRecord(item,index,errors){
+    if(!String(item.title||'').trim()) errors.push('events['+index+'] requires a title');
+    if(!validDate(item.date)) errors.push('events['+index+'] requires a valid ISO date');
+    if(!validTime(item.time)) errors.push('events['+index+'] requires a valid HH:mm time');
+    if(!Number.isFinite(Number(item.duration))||Number(item.duration)<15||Number(item.duration)>720) errors.push('events['+index+'] duration must be 15..720 minutes');
+    if(item.repeat!==undefined&&!['none','weekly'].includes(item.repeat)) errors.push('events['+index+'] has an invalid recurrence');
+    if(item.timeZone!==undefined&&!Core.validTimeZone(item.timeZone)) errors.push('events['+index+'].timeZone must be a valid IANA identifier');
+    if(item.dstDisambiguation!==undefined&&!['ask','earlier','later'].includes(item.dstDisambiguation)) errors.push('events['+index+'].dstDisambiguation is invalid');
+  }
+
+  function validateTimeBlockRecord(item,index,errors){
+    if(!String(item.title||'').trim()) errors.push('timeBlocks['+index+'] requires a title');
+    const instant=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)&&validDate(value.slice(0,10))&&Number.isFinite(Date.parse(value));
+    if(!instant(item.startAt)||!instant(item.endAt)||Date.parse(item.endAt)<=Date.parse(item.startAt)) errors.push('timeBlocks['+index+'] requires an ordered absolute ISO interval');
+    else if(Date.parse(item.endAt)-Date.parse(item.startAt)>86400000) errors.push('timeBlocks['+index+'] cannot exceed 24 hours');
+    if(!Core.validTimeZone(item.timeZone)) errors.push('timeBlocks['+index+'].timeZone must be a valid IANA identifier');
+    if(!['work','study','health','project','personal','other'].includes(item.category)) errors.push('timeBlocks['+index+'] has an invalid category');
+    if(item.actualMinutesRecorded!==true&&item.actualMinutesRecorded!==false) errors.push('timeBlocks['+index+'].actualMinutesRecorded must be boolean');
+    if(item.actualMinutesRecorded===true&&(!Number.isInteger(item.actualMinutes)||item.actualMinutes<0||item.actualMinutes>1440)) errors.push('timeBlocks['+index+'].actualMinutes must be 0..1440 when recorded');
+    if(item.actualMinutesRecorded===false&&item.actualMinutes!==null&&item.actualMinutes!==undefined) errors.push('timeBlocks['+index+'] cannot contain unrecorded actual minutes');
+    if(item.taskId!==undefined&&typeof item.taskId!=='string') errors.push('timeBlocks['+index+'].taskId must be a string');
+    if(item.projectId!==undefined&&typeof item.projectId!=='string') errors.push('timeBlocks['+index+'].projectId must be a string');
+    if(item.notes!==undefined&&(typeof item.notes!=='string'||item.notes.length>2000)) errors.push('timeBlocks['+index+'].notes must be at most 2000 characters');
+    if(typeof item.createdAt!=='string'||!Number.isFinite(Date.parse(item.createdAt))) errors.push('timeBlocks['+index+'].createdAt must be a valid timestamp');
+    if(typeof item.updatedAt!=='string'||!Number.isFinite(Date.parse(item.updatedAt))) errors.push('timeBlocks['+index+'].updatedAt must be a valid timestamp');
+  }
+
+  function validateReviewRecord(item,index,errors){
+    // A legacy review may carry no domain id; the old loop skipped those records
+    // entirely, so keep the same rule now that the body is its own function.
+    if(!item.domainId) return;
+    if(typeof item.domainId!=='string'||!item.domainId.trim()) errors.push('reviews['+index+'].domainId must be a non-empty string');
+    if(!['weekly','monthly'].includes(item.period)) errors.push('reviews['+index+'].period must be weekly or monthly');
+    if(!validDate(item.date)) errors.push('reviews['+index+'].date must be a valid ISO date');
+    if(typeof item.createdAt!=='string'||!Number.isFinite(Date.parse(item.createdAt))) errors.push('reviews['+index+'].createdAt must be a valid timestamp');
+    const fields=['wins','blocks','decision','nextAction','evidence'];
+    for(const field of fields) if(item[field]!==undefined&&(typeof item[field]!=='string'||item[field].length>2000)) errors.push('reviews['+index+'].'+field+' must be at most 2000 characters');
+    if(!fields.some(field=>String(item[field]||'').trim())) errors.push('reviews['+index+'] requires real evidence or a decision');
+  }
+
+  function validatePlanRecord(item,index,errors){
+    if(!String(item.title||'').trim()) errors.push('plans['+index+'] requires a title');
+    if(!['active','paused','done','archived'].includes(item.status)) errors.push('plans['+index+'] has an invalid status');
+    if(item.startDate&&!validDate(item.startDate)) errors.push('plans['+index+'].startDate must be a valid ISO date');
+    if(item.endDate&&!validDate(item.endDate)) errors.push('plans['+index+'].endDate must be a valid ISO date');
+    if(item.startDate&&item.endDate&&item.endDate<item.startDate) errors.push('plans['+index+'] ends before it starts');
+    if(item.phases!==undefined&&!Array.isArray(item.phases)) errors.push('plans['+index+'].phases must be an array');
+    if(Array.isArray(item.phases)) item.phases.forEach((phase,pIndex)=>{
+      if(!isRecord(phase)||!String(phase.id||'').trim()||!String(phase.title||'').trim()) errors.push('plans['+index+'].phases['+pIndex+'] requires id and title');
+      if(isRecord(phase)&&!['planned','active','blocked','done'].includes(phase.status)) errors.push('plan phase status must be planned/active/blocked/done');
+      if(isRecord(phase)&&!Number.isInteger(phase.order)) errors.push('plan phase order must be an integer');
+      if(isRecord(phase)&&phase.startDate&&!validDate(phase.startDate)) errors.push('plan phase startDate must be a valid ISO date');
+      if(isRecord(phase)&&phase.endDate&&!validDate(phase.endDate)) errors.push('plan phase endDate must be a valid ISO date');
+      if(isRecord(phase)&&phase.startDate&&phase.endDate&&phase.endDate<phase.startDate) errors.push('plan phase ends before it starts');
+    });
+  }
+
+  function validateTeamRecord(item,index,errors){
+    if(!String(item.name||'').trim()) errors.push('teams['+index+'] requires a name');
+  }
+
   function validateWorkspace(value) {
     const errors=[];
     if(!isRecord(value)) return {valid:false,errors:['workspace must be an object']};
@@ -167,119 +318,8 @@
         if(id&&seen.has(id)) errors.push(key+' contains duplicate id: '+id);
         if(id) seen.add(id);
         if(!strict)return;
-        if(['tasks','projects','domains','domainEntries','events','timeBlocks','teams','taskHistory','plans'].includes(key)&&!id) errors.push(key+'['+index+'] requires a stable id');
-        if(key==='tasks'){
-          if(!String(item.title||'').trim()) errors.push('tasks['+index+'] requires a title');
-          if(!TASK_LANES.includes(item.lane)) errors.push('tasks['+index+'] has an invalid lane');
-          if(typeof item.done!=='boolean') errors.push('tasks['+index+'].done must be boolean');
-          if(!TASK_STATUSES.includes(item.status)) errors.push('tasks['+index+'] has an invalid status');
-          if(!TASK_RECURRENCES.includes(item.repeat)) errors.push('tasks['+index+'] has an invalid recurrence');
-          if(!Array.isArray(item.tags)) errors.push('tasks['+index+'].tags must be an array');
-          else if(item.tags.length>12||item.tags.some(tag=>typeof tag!=='string'||!tag.trim()||tag.length>40)) errors.push('tasks['+index+'].tags contains an invalid value');
-          if(item.due&&!validDate(item.due)) errors.push('tasks['+index+'].due must be a valid ISO date');
-          if(item.repeatUntil&&(!validDate(item.repeatUntil)||!validDate(item.due)||item.repeatUntil<item.due)) errors.push('tasks['+index+'].repeatUntil must be on/after the due date');
-          if(item.time&&!validTime(item.time)) errors.push('tasks['+index+'].time must be HH:mm');
-          if(item.order!==undefined&&item.order!==null&&(!Number.isInteger(item.order)||item.order<0)) errors.push('tasks['+index+'].order must be a non-negative integer or null');
-          if(item.projectId!==undefined&&typeof item.projectId!=='string') errors.push('tasks['+index+'].projectId must be a string');
-          if(item.phaseId!==undefined&&typeof item.phaseId!=='string') errors.push('tasks['+index+'].phaseId must be a string');
-          if(item.area!==undefined&&typeof item.area!=='string') errors.push('tasks['+index+'].area must be a string');
-          if(item.done&&item.status!=='done') errors.push('tasks['+index+'] completed state must use status=done');
-          if(!item.done&&item.status==='done') errors.push('tasks['+index+'] status=done requires done=true');
-        }
-        if(key==='taskHistory'){
-          if(!String(item.taskId||'').trim()) errors.push('taskHistory['+index+'] requires taskId');
-          if(!String(item.title||'').trim()) errors.push('taskHistory['+index+'] requires a title snapshot');
-          if(!TASK_HISTORY_ACTIONS.includes(item.action)) errors.push('taskHistory['+index+'] has an invalid action');
-          if(!validDate(item.date)) errors.push('taskHistory['+index+'] requires a valid local ISO date');
-          if(typeof item.at!=='string'||!Number.isFinite(Date.parse(item.at))) errors.push('taskHistory['+index+'] requires a valid timestamp');
-          if(!isRecord(item.changes)) errors.push('taskHistory['+index+'].changes must be an object');
-        }
-        if(key==='projects'){
-          if(!String(item.name||'').trim()) errors.push('projects['+index+'] requires a name');
-          if(!PROJECT_STATUSES.includes(item.status)) errors.push('projects['+index+'] has an invalid status');
-          if(item.phases!==undefined&&!Array.isArray(item.phases)) errors.push('projects['+index+'].phases must be an array');
-          if(ProjectEngine){const result=ProjectEngine.validateProject(item);if(!result.valid)errors.push(...result.errors.map(error=>'projects['+index+']: '+error));}
-          if(Array.isArray(item.phases)) item.phases.forEach((phase,pIndex)=>{
-            if(!isRecord(phase)||!String(phase.id||'').trim()||!String(phase.title||'').trim()) errors.push('projects['+index+'].phases['+pIndex+'] requires id and title');
-            if(isRecord(phase)&&!['planned','active','blocked','done'].includes(phase.status)) errors.push('phase status must be planned/active/blocked/done');
-            if(isRecord(phase)&&!Number.isInteger(phase.order)) errors.push('phase order must be an integer');
-            if(isRecord(phase)&&phase.dependencies!==undefined&&!Array.isArray(phase.dependencies)) errors.push('phase dependencies must be an array');
-            if(isRecord(phase)&&phase.deliverables!==undefined&&!Array.isArray(phase.deliverables)) errors.push('phase deliverables must be an array');
-          });
-        }
-        if(key==='domains'){
-          if(!String(item.name||'').trim()) errors.push('domains['+index+'] requires a name');
-          if(item.taxonomyId!==undefined&&item.taxonomyId!==''&&!DOMAIN_REGISTRY.some(domain=>domain.id===item.taxonomyId)) errors.push('domains['+index+'].taxonomyId references an unknown canonical domain');
-        }
-        if(key==='domainEntries'){
-          if(typeof item.domainId!=='string'||!item.domainId.trim()) errors.push('domainEntries['+index+'].domainId is required');
-          if(!validDate(item.recordedAt)) errors.push('domainEntries['+index+'].recordedAt must be a valid ISO date');
-          if(!DOMAIN_ENTRY_TYPES.includes(item.valueType)) errors.push('domainEntries['+index+'].valueType is invalid');
-          if(!DOMAIN_ENTRY_SOURCES.includes(item.sourceType)) errors.push('domainEntries['+index+'].sourceType is invalid');
-          if(item.sourceType!=='objective_metric'&&item.valueType!=='text') errors.push('self-assessment and qualitative observations must remain text until a scoring rubric is approved');
-          if(typeof item.value!=='string'||!item.value.trim()||item.value.length>2000) errors.push('domainEntries['+index+'].value must be a non-empty string of at most 2000 characters');
-          if(['number','duration','currency','percentage'].includes(item.valueType)){
-            if(!Number.isFinite(Number(item.value))) errors.push('domainEntries['+index+'].value must be numeric for its valueType');
-            if(typeof item.unit!=='string'||!item.unit.trim()||item.unit.length>40) errors.push('domainEntries['+index+'].unit is required for numeric values');
-          } else if(item.unit!==undefined&&(typeof item.unit!=='string'||item.unit.length>40)) errors.push('domainEntries['+index+'].unit must be at most 40 characters');
-          if(item.valueType==='date'&&!validDate(item.value)) errors.push('domainEntries['+index+'].value must be a valid ISO date');
-          if(item.valueType==='boolean'&&!['true','false'].includes(item.value)) errors.push('domainEntries['+index+'].value must be true or false');
-          if(item.note!==undefined&&(typeof item.note!=='string'||item.note.length>2000)) errors.push('domainEntries['+index+'].note must be at most 2000 characters');
-          if(item.evidenceUri!==undefined&&(typeof item.evidenceUri!=='string'||item.evidenceUri.length>2048||(item.evidenceUri&&!validHttpUrl(item.evidenceUri)))) errors.push('domainEntries['+index+'].evidenceUri must be an HTTP(S) URL');
-          if(item.sourceType==='objective_metric'&&!String(item.note||'').trim()&&!String(item.evidenceUri||'').trim()) errors.push('domainEntries['+index+'] objective metrics require a note or evidence URL');
-          if(typeof item.createdAt!=='string'||!Number.isFinite(Date.parse(item.createdAt))) errors.push('domainEntries['+index+'].createdAt must be a valid timestamp');
-        }
-        if(key==='events'){
-          if(!String(item.title||'').trim()) errors.push('events['+index+'] requires a title');
-          if(!validDate(item.date)) errors.push('events['+index+'] requires a valid ISO date');
-          if(!validTime(item.time)) errors.push('events['+index+'] requires a valid HH:mm time');
-          if(!Number.isFinite(Number(item.duration))||Number(item.duration)<15||Number(item.duration)>720) errors.push('events['+index+'] duration must be 15..720 minutes');
-          if(item.repeat!==undefined&&!['none','weekly'].includes(item.repeat)) errors.push('events['+index+'] has an invalid recurrence');
-          if(item.timeZone!==undefined&&!Core.validTimeZone(item.timeZone)) errors.push('events['+index+'].timeZone must be a valid IANA identifier');
-          if(item.dstDisambiguation!==undefined&&!['ask','earlier','later'].includes(item.dstDisambiguation)) errors.push('events['+index+'].dstDisambiguation is invalid');
-        }
-        if(key==='timeBlocks'){
-          if(!String(item.title||'').trim()) errors.push('timeBlocks['+index+'] requires a title');
-          const instant=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)&&validDate(value.slice(0,10))&&Number.isFinite(Date.parse(value));
-          if(!instant(item.startAt)||!instant(item.endAt)||Date.parse(item.endAt)<=Date.parse(item.startAt)) errors.push('timeBlocks['+index+'] requires an ordered absolute ISO interval');
-          else if(Date.parse(item.endAt)-Date.parse(item.startAt)>86400000) errors.push('timeBlocks['+index+'] cannot exceed 24 hours');
-          if(!Core.validTimeZone(item.timeZone)) errors.push('timeBlocks['+index+'].timeZone must be a valid IANA identifier');
-          if(!['work','study','health','project','personal','other'].includes(item.category)) errors.push('timeBlocks['+index+'] has an invalid category');
-          if(item.actualMinutesRecorded!==true&&item.actualMinutesRecorded!==false) errors.push('timeBlocks['+index+'].actualMinutesRecorded must be boolean');
-          if(item.actualMinutesRecorded===true&&(!Number.isInteger(item.actualMinutes)||item.actualMinutes<0||item.actualMinutes>1440)) errors.push('timeBlocks['+index+'].actualMinutes must be 0..1440 when recorded');
-          if(item.actualMinutesRecorded===false&&item.actualMinutes!==null&&item.actualMinutes!==undefined) errors.push('timeBlocks['+index+'] cannot contain unrecorded actual minutes');
-          if(item.taskId!==undefined&&typeof item.taskId!=='string') errors.push('timeBlocks['+index+'].taskId must be a string');
-          if(item.projectId!==undefined&&typeof item.projectId!=='string') errors.push('timeBlocks['+index+'].projectId must be a string');
-          if(item.notes!==undefined&&(typeof item.notes!=='string'||item.notes.length>2000)) errors.push('timeBlocks['+index+'].notes must be at most 2000 characters');
-          if(typeof item.createdAt!=='string'||!Number.isFinite(Date.parse(item.createdAt))) errors.push('timeBlocks['+index+'].createdAt must be a valid timestamp');
-          if(typeof item.updatedAt!=='string'||!Number.isFinite(Date.parse(item.updatedAt))) errors.push('timeBlocks['+index+'].updatedAt must be a valid timestamp');
-        }
-        if(key==='reviews'&&item.domainId){
-          if(typeof item.domainId!=='string'||!item.domainId.trim()) errors.push('reviews['+index+'].domainId must be a non-empty string');
-          if(!['weekly','monthly'].includes(item.period)) errors.push('reviews['+index+'].period must be weekly or monthly');
-          if(!validDate(item.date)) errors.push('reviews['+index+'].date must be a valid ISO date');
-          if(typeof item.createdAt!=='string'||!Number.isFinite(Date.parse(item.createdAt))) errors.push('reviews['+index+'].createdAt must be a valid timestamp');
-          const fields=['wins','blocks','decision','nextAction','evidence'];
-          for(const field of fields) if(item[field]!==undefined&&(typeof item[field]!=='string'||item[field].length>2000)) errors.push('reviews['+index+'].'+field+' must be at most 2000 characters');
-          if(!fields.some(field=>String(item[field]||'').trim())) errors.push('reviews['+index+'] requires real evidence or a decision');
-        }
-        if(key==='plans'){
-          if(!String(item.title||'').trim()) errors.push('plans['+index+'] requires a title');
-          if(!['active','paused','done','archived'].includes(item.status)) errors.push('plans['+index+'] has an invalid status');
-          if(item.startDate&&!validDate(item.startDate)) errors.push('plans['+index+'].startDate must be a valid ISO date');
-          if(item.endDate&&!validDate(item.endDate)) errors.push('plans['+index+'].endDate must be a valid ISO date');
-          if(item.startDate&&item.endDate&&item.endDate<item.startDate) errors.push('plans['+index+'] ends before it starts');
-          if(item.phases!==undefined&&!Array.isArray(item.phases)) errors.push('plans['+index+'].phases must be an array');
-          if(Array.isArray(item.phases)) item.phases.forEach((phase,pIndex)=>{
-            if(!isRecord(phase)||!String(phase.id||'').trim()||!String(phase.title||'').trim()) errors.push('plans['+index+'].phases['+pIndex+'] requires id and title');
-            if(isRecord(phase)&&!['planned','active','blocked','done'].includes(phase.status)) errors.push('plan phase status must be planned/active/blocked/done');
-            if(isRecord(phase)&&!Number.isInteger(phase.order)) errors.push('plan phase order must be an integer');
-            if(isRecord(phase)&&phase.startDate&&!validDate(phase.startDate)) errors.push('plan phase startDate must be a valid ISO date');
-            if(isRecord(phase)&&phase.endDate&&!validDate(phase.endDate)) errors.push('plan phase endDate must be a valid ISO date');
-            if(isRecord(phase)&&phase.startDate&&phase.endDate&&phase.endDate<phase.startDate) errors.push('plan phase ends before it starts');
-          });
-        }
-        if(key==='teams'&&!String(item.name||'').trim()) errors.push('teams['+index+'] requires a name');
+        if(STABLE_ID_COLLECTIONS.includes(key)&&!id) errors.push(key+'['+index+'] requires a stable id');
+        COLLECTION_RULES[key]?.(item,index,errors);
       });
     }
     if(strict&&Array.isArray(value.tasks)&&Array.isArray(value.projects)&&Array.isArray(value.timeBlocks)){
