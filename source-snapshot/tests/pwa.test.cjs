@@ -321,6 +321,21 @@ test('the home portfolio chart is a data-driven treemap, not a doughnut', () => 
   assert.match(app, /پروژه‌ای برای نمایش نیست/);
 });
 
+test('Escape clears the treemap cursor even when a re-render dropped focus to <body>', () => {
+  // The SVG keeps its own keydown handler, but a ResizeObserver rewrite detaches the
+  // focused node for a task; a document-level fallback clears the cursor in that gap
+  // and must yield to a modal, the search overlay or an open option list.
+  assert.match(app, /function clearTreemapActiveFromDocument\(event\)/);
+  assert.match(app, /document\.addEventListener\('keydown', clearTreemapActiveFromDocument\)/);
+  const handler = app.slice(app.indexOf('function clearTreemapActiveFromDocument'));
+  const body = handler.slice(0, handler.indexOf('document.addEventListener'));
+  assert.match(body, /event\.defaultPrevented/, 'the fallback must not re-handle a key the SVG already consumed');
+  assert.match(body, /#modal'\)\.classList\.contains\('open'\)/, 'a modal Escape must close the dialog, not the treemap cursor');
+  assert.match(body, /#searchOverlay'\)\.classList\.contains\('open'\)/, 'the search overlay owns Escape while it is open');
+  assert.match(body, /select-field\.is-open/, 'an open option list consumes Escape first');
+  assert.match(body, /setTreemapActive\(-1\)/);
+});
+
 test('V4.6 domain create, edit and delete actions are wired', () => {
   assert.match(html, /id="newDomain"/);
   assert.match(app, /openModal\('domain'/);
