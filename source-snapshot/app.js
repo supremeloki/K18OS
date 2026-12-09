@@ -191,6 +191,7 @@
   let treemapAreaRank = new Map();
   let treemapHiddenAreas = new Set();
   let treemapActiveCell = -1;
+  let treemapHoverCell = -1;
   let matrixHeatmapModel = null;
   let matrixActiveIndex = -1;
   let homeChartResizeObserver = null;
@@ -1147,11 +1148,14 @@
 
   function setTreemapActive(index) {
     const svg = $('#projectTreemapSvg');
-    if (!svg || !treemapLayout) return;
-    const cells = [...svg.querySelectorAll('[data-treemap-cell]')];
-    if (!cells.length) return;
-    if (index < -1 || index >= cells.length) index = -1;
+    const cells = svg ? [...svg.querySelectorAll('[data-treemap-cell]')] : [];
+    // The cursor state must never depend on the DOM surviving: a re-render detaches
+    // the SVG for one task, and an Escape landing in that gap would otherwise be
+    // dropped, leaving the next render free to restore the old selection.
+    const total = cells.length || (treemapLayout?.cells?.length || 0);
+    if (index < -1 || index >= total) index = -1;
     treemapActiveCell = index;
+    if (!svg || !cells.length) return;
     cells.forEach((cell, position) => {
       const active = position === index;
       cell.classList.toggle('is-active', active);
@@ -1256,16 +1260,27 @@
     // A ResizeObserver re-render must not steal the keyboard cursor: whatever the
     // rewrite (fresh layout on any width change), the focused map stays focused.
     const hadFocus = document.activeElement?.id === 'projectTreemapSvg';
+    // The fresh SVG starts with no hovered tile, so the next real movement is
+    // never swallowed by a stale index carried over from the previous markup.
+    treemapHoverCell = -1;
     container.innerHTML = `<svg id="projectTreemapSvg" class="treemap-svg" xmlns="http://www.w3.org/2000/svg" width="${layout.width}" height="${layout.height}" style="width:${layout.width}px;max-width:100%;height:${layout.height}px" role="listbox" aria-label="نقشهٔ درختی ترکیب سبد پروژه‌ها" tabindex="0" aria-describedby="projectTreemapStatus"${treemapActiveCell >= 0 && treemapActiveCell < layout.cells.length ? ` aria-activedescendant="treemap-cell-${treemapActiveCell}"` : ''}>${defs}${cellMarkup}</svg>${table}`;
     const svg = $('#projectTreemapSvg');
     if (hadFocus && svg) svg.focus({ preventScroll: true });
     svg.addEventListener('keydown', handleTreemapKeydown);
-    svg.addEventListener('pointerover', event => {
+    // Hover follows real pointer movement, not entry: a re-render swaps the SVG
+    // under a resting mouse and the browser replays pointerover into the new tile,
+    // which would silently undo an Escape that had just cleared the cursor. Only a
+    // pointermove proves the hand moved, so it is the only thing allowed to set it.
+    svg.addEventListener('pointermove', event => {
       const cell = event.target.closest?.('[data-treemap-cell]');
-      if (cell) setTreemapActive(Number(cell.dataset.treemapCell));
-    });
-    svg.addEventListener('pointerout', event => {
-      if (event.relatedTarget && svg.contains(event.relatedTarget)) return;
+      const index = cell ? Number(cell.dataset.treemapCell) : -1;
+      if (index === treemapHoverCell) return;
+      treemapHoverCell = index;
+      if (index >= 0) setTreemapActive(index);
+      else if (treemapActiveCell >= 0) setTreemapActive(-1);
+    }, { passive: true });
+    svg.addEventListener('pointerleave', () => {
+      treemapHoverCell = -1;
       if (treemapActiveCell >= 0) setTreemapActive(-1);
     });
     svg.addEventListener('click', event => {

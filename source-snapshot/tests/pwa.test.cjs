@@ -336,6 +336,18 @@ test('Escape clears the treemap cursor even when a re-render dropped focus to <b
   assert.match(body, /setTreemapActive\(-1\)/);
 });
 
+test('the treemap cursor follows real pointer movement, never a replayed hover', () => {
+  // A re-render swaps the SVG under a resting mouse and the browser replays
+  // pointerover into the new tile, which silently undid an Escape that had just
+  // cleared the cursor. Only pointermove proves the hand moved.
+  const start = app.indexOf('function renderProjectTreemap');
+  const render = app.slice(start, app.indexOf('function openHomeDrill'));
+  assert.match(render, /addEventListener\('pointermove'/);
+  assert.doesNotMatch(render, /addEventListener\('pointerover'/,
+    'a replayed pointerover re-selects a tile the user just cleared');
+  assert.match(render, /treemapHoverCell = -1;/, 'each fresh SVG must drop the stale hover index');
+});
+
 test('V4.6 domain create, edit and delete actions are wired', () => {
   assert.match(html, /id="newDomain"/);
   assert.match(app, /openModal\('domain'/);
