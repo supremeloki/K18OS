@@ -348,6 +348,15 @@ test('the treemap cursor follows real pointer movement, never a replayed hover',
   assert.match(render, /treemapHoverCell = -1;/, 'each fresh SVG must drop the stale hover index');
 });
 
+test('an explicit sync click is queued, not dropped, while a pass runs', () => {
+  const start = app.indexOf('async function syncCloudState');
+  const body = app.slice(start, app.indexOf('function queueCloudSync'));
+  assert.match(body, /if \(cloudSyncBusy\) \{ cloudSyncFollowUp = true; return; \}/,
+    'a click during an in-flight pass must be remembered');
+  assert.match(body, /if \(cloudSyncFollowUp\) \{[\s\S]*setTimeout\(syncCloudState, 0\)/,
+    'the remembered click must run as soon as the current pass ends');
+});
+
 test('V4.6 domain create, edit and delete actions are wired', () => {
   assert.match(html, /id="newDomain"/);
   assert.match(app, /openModal\('domain'/);

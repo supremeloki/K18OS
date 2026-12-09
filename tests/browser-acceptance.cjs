@@ -234,7 +234,10 @@ async function auditTwoDevices(browser, backupJson) {
     const pulledProjects = await second.page.evaluate(() => window.K18OS.getState().projects.map(project => project.name));
 
     await createProject(second, 'پروژهٔ دستگاه دوم');
-    for (let attempt = 0; attempt < 80 && cloud.etag < 2; attempt += 1) await second.page.waitForTimeout(100);
+    // The pull below can only see this project once the upload has landed; waiting
+    // for that explicitly turns a 20s "not converged" timeout into a clear failure.
+    for (let attempt = 0; attempt < 200 && cloud.etag < 2; attempt += 1) await second.page.waitForTimeout(100);
+    assert.ok(cloud.etag >= 2, 'the second device must upload its project before the first one pulls');
 
     // The first device already knows this second project from the pull, so the
     // claim worth asserting is convergence plus the source line on the second one.

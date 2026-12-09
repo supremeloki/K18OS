@@ -154,7 +154,7 @@
   // Must be in scope before loadState() runs: loadState() marks it during boot.
   let localHadStoredState = false;
   let state = loadState();
-  let localRevision = 0, cloudEtag = null, cloudReady = false, cloudSyncTimer = null, cloudSyncBusy = false;
+  let localRevision = 0, cloudEtag = null, cloudReady = false, cloudSyncTimer = null, cloudSyncBusy = false, cloudSyncFollowUp = false;
   let activeView = 'home';
   let taskFilter = 'all';
   let taskStatusFilter = 'all';
@@ -648,7 +648,11 @@
 
   async function syncCloudState() {
     renderSyncProvenance();
-    if (cloudSyncBusy || !navigator.onLine) return;
+    if (!navigator.onLine) return;
+    // An explicit "sync now" must never be dropped because a background pass is
+    // already in flight: record the intent and run again as soon as it finishes,
+    // otherwise the button reports a request that never happened.
+    if (cloudSyncBusy) { cloudSyncFollowUp = true; return; }
     cloudSyncBusy = true;
     const revisionAtStart = localRevision;
     const localSnapshot = cloudSnapshot();
@@ -690,6 +694,10 @@
       setCloudStatus('ذخیرهٔ محلی فعال', 'اتصال ابری برقرار نشد؛ اطلاعات روی همین دستگاه محفوظ است و با اتصال دوباره تلاش می‌شود.');
     } finally {
       cloudSyncBusy = false;
+      if (cloudSyncFollowUp) {
+        cloudSyncFollowUp = false;
+        setTimeout(syncCloudState, 0);
+      }
     }
   }
 
