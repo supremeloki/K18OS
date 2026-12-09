@@ -46,7 +46,7 @@
   }
   function jalaliToGregorian(year,month,day){
     if(!Number.isInteger(year)||!Number.isInteger(month)||!Number.isInteger(day)||month<1||month>12||day<1||day>31)return null;
-    const target={year,month,day},start=Date.UTC(year+621,0,1,12);
+    const start=Date.UTC(year+621,0,1,12);
     for(let offset=0;offset<450;offset++){
       const candidate=new Date(start+offset*86400000),p=gregorianToJalali(candidate);
       if(p.year===year&&p.month===month&&p.day===day)return new Date(Date.UTC(candidate.getUTCFullYear(),candidate.getUTCMonth(),candidate.getUTCDate()));

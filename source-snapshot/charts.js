@@ -16,7 +16,6 @@
 
   function buildActivityMap(tasks = [], studyLogs = []) {
     const activity = new Map();
-    const domains = new Map();
     const add = (date, area, amount = 1, kind = 'task') => {
       if (!Core?.fromISO?.(date)) return;
       const value = Math.max(0, Number(amount) || 0);

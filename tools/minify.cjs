@@ -148,7 +148,6 @@ function tokenizeJS(src) {
   const length = src.length;
   let i = 0;
   let newlineBefore = false;
-  let pendingSpace = false;
 
   const last = () => tokens[tokens.length - 1];
 
@@ -169,7 +168,6 @@ function tokenizeJS(src) {
 
     if (WHITESPACE.test(char)) {
       if (char === '\n' || char === '\r' || char === '\u2028' || char === '\u2029') newlineBefore = true;
-      pendingSpace = true;
       i++;
       continue;
     }
@@ -184,7 +182,6 @@ function tokenizeJS(src) {
       const end = src.indexOf('*/', i + 2);
       const stop = end < 0 ? length : end + 2;
       if (/[\r\n]/.test(src.slice(i, stop))) newlineBefore = true;
-      pendingSpace = true;
       i = stop;
       continue;
     }
@@ -193,7 +190,7 @@ function tokenizeJS(src) {
       const end = skipStringBody(src, i);
       tokens.push({ type: 'string', value: src.slice(i, end), newlineBefore });
       i = end;
-      newlineBefore = false; pendingSpace = false;
+      newlineBefore = false;
       continue;
     }
 
@@ -201,7 +198,7 @@ function tokenizeJS(src) {
       const end = skipTemplate(src, i);
       tokens.push({ type: 'template', value: src.slice(i, end), newlineBefore });
       i = end;
-      newlineBefore = false; pendingSpace = false;
+      newlineBefore = false;
       continue;
     }
 
@@ -209,7 +206,7 @@ function tokenizeJS(src) {
       const end = skipRegexBody(src, i);
       tokens.push({ type: 'regex', value: src.slice(i, end), newlineBefore });
       i = end;
-      newlineBefore = false; pendingSpace = false;
+      newlineBefore = false;
       continue;
     }
 
@@ -233,7 +230,7 @@ function tokenizeJS(src) {
       if (src[j] === 'n') j++;
       tokens.push({ type: 'number', value: src.slice(i, j), newlineBefore });
       i = j;
-      newlineBefore = false; pendingSpace = false;
+      newlineBefore = false;
       continue;
     }
 
@@ -252,7 +249,7 @@ function tokenizeJS(src) {
       }
       tokens.push({ type: 'name', value: src.slice(i, j), newlineBefore });
       i = j;
-      newlineBefore = false; pendingSpace = false;
+      newlineBefore = false;
       continue;
     }
 
@@ -273,7 +270,7 @@ function tokenizeJS(src) {
     }
     tokens.push(token);
     i += punct.length;
-    newlineBefore = false; pendingSpace = false;
+    newlineBefore = false;
   }
 
   return tokens;
