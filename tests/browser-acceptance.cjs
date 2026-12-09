@@ -209,6 +209,13 @@ async function auditTwoDevices(browser, backupJson) {
     });
     await first.page.locator('#confirmAccept').click();
     await first.page.locator('#confirmDialog').waitFor({ state: 'hidden' });
+    // importData replaces the workspace and persists it before it resolves; the
+    // confirmation closing first means the imported records are already in memory
+    // and in local storage, so the sync below pushes them and not the pre-import copy.
+    await first.page.waitForFunction(
+      () => window.K18OS.getState().projects.length > 0,
+      null, { timeout: 20_000 }
+    );
     // An idle boot may not have reached the cloud yet; an explicit sync makes the
     // first write deterministic instead of racing the 3s idle callback.
     await first.page.evaluate(() => window.K18OS.navigate('settings'));

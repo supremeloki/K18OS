@@ -1131,6 +1131,20 @@
     }).join('');
   }
 
+  // Escape must clear the treemap cursor even when the key lands on <body>: a
+  // ResizeObserver rewrite detaches the focused SVG for one task, so a keystroke
+  // arriving in that gap would otherwise be swallowed and the cursor restored by
+  // the next render. The document-level handler is the fallback, not the primary:
+  // the SVG keeps its own listener so arrows, Home/End and Enter stay scoped to it.
+  function clearTreemapActiveFromDocument(event) {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (activeView !== 'home' || treemapActiveCell < 0) return;
+    if ($('#modal').classList.contains('open') || $('#searchOverlay').classList.contains('open')) return;
+    if ($('#formFields .select-field.is-open')) return;
+    setTreemapActive(-1);
+  }
+  document.addEventListener('keydown', clearTreemapActiveFromDocument);
+
   function setTreemapActive(index) {
     const svg = $('#projectTreemapSvg');
     if (!svg || !treemapLayout) return;
