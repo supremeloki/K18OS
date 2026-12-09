@@ -124,7 +124,7 @@
     let gl = null;
     try {
       gl = canvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power' });
-    } catch (error) { gl = null; }
+    } catch { gl = null; }
     if (!gl) { document.documentElement.classList.add('glass-fold-fallback'); return; }
 
     let program = null;
@@ -135,7 +135,7 @@
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error('K18OS_GLASS_LINK');
       gl.useProgram(program);
-    } catch (error) {
+    } catch {
       document.documentElement.classList.add('glass-fold-fallback');
       return;
     }

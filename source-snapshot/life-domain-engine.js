@@ -24,7 +24,6 @@
     if(![review.wins,review.blocks,review.decision,review.nextAction,review.evidence].some(Boolean))throw new TypeError('A review needs at least one real note or evidence item');
     return review;
   }
-  function dayDifference(from,to){return Math.floor((Date.parse(to+'T12:00:00Z')-Date.parse(from+'T12:00:00Z'))/86400000);}
   function addCalendarDays(dateISO,amount){const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(dateISO);if(!match)return dateISO;const [,year,month,day]=match.map(Number),date=new Date(Date.UTC(year,month-1,day+amount));return date.toISOString().slice(0,10);}
   function addCalendarMonths(dateISO,amount){const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(dateISO);if(!match)return dateISO;const [,year,month,day]=match.map(Number),base=new Date(Date.UTC(year,month-1+amount,1)),last=new Date(Date.UTC(base.getUTCFullYear(),base.getUTCMonth()+1,0)).getUTCDate();return [base.getUTCFullYear(),String(base.getUTCMonth()+1).padStart(2,'0'),String(Math.min(day,last)).padStart(2,'0')].join('-');}
   function latestForPeriod(entries,period){

@@ -21,6 +21,8 @@
   let externalWorkspaceRaw = null;
   const CLOUD_KEY_STORAGE = 'k18os.cloud-key.v1';
   const CLOUD_KEY_MIN_LENGTH = 24;
+  const PROVENANCE_KEY = 'k18os.last-cloud-write.v1';
+  let pendingCloudEdits = 0;
   let storageRecoveryBlocked = false;
   let storageRecoveryAvailable = false;
   const localStore = Data.createLocalStore({
@@ -381,6 +383,36 @@
     toast('یک عملیات کامل نشد؛ داده‌های محلی حفظ شده‌اند. وضعیت اتصال یا ذخیره‌سازی را بررسی کن.', 'error');
   });
 
+  // "Which copy am I looking at, and is anything still waiting to leave this
+  // device?" is the question a second device raises. It is answered from one
+  // small record and the in-memory queue depth, not from a guess.
+  function noteCloudWrite(by) {
+    try {
+      localStorage.setItem(PROVENANCE_KEY, JSON.stringify({ by, at: new Date().toISOString() }));
+    } catch {}
+    renderSyncProvenance();
+  }
+
+  function renderSyncProvenance() {
+    const node = $('#syncProvenance');
+    if (!node) return;
+    let record = null;
+    try { record = JSON.parse(localStorage.getItem(PROVENANCE_KEY) || 'null'); } catch {}
+    const pending = pendingCloudEdits
+      ? fa(pendingCloudEdits) + ' تغییر در انتظار ارسال · '
+      : '';
+    if (!navigator.onLine) {
+      node.textContent = pending + 'آفلاین؛ تغییرات روی همین دستگاه می‌ماند و پس از اتصال ارسال می‌شود.';
+      return;
+    }
+    if (!record?.at || !Number.isFinite(Date.parse(record.at))) {
+      node.textContent = pending + 'هنوز نوشتن ابری ثبت نشده است.';
+      return;
+    }
+    const when = new Intl.DateTimeFormat('fa-IR', { timeStyle: 'short' }).format(new Date(record.at));
+    node.textContent = pending + (record.by === 'this' ? 'آخرین نوشتن ابری از این دستگاه' : 'آخرین نوشتن ابری از دستگاه دیگر') + ' · ' + when;
+  }
+
   function setCloudStatus(message, detail = message) {
     const status = $('#storageStatus'), info = $('#cloudSyncDetail');
     if (status) status.textContent = message;
@@ -427,6 +459,7 @@
     setCloudKeyStatus(saved
       ? 'کلید روی همین دستگاه ذخیره شده است؛ در خروجی پشتیبان نوشته نمی‌شود.'
       : 'هنوز کلیدی روی این دستگاه ذخیره نشده است؛ بدون کلید، همگام‌سازی ابری کار نمی‌کند.', saved ? 'ok' : 'warn');
+    renderSyncProvenance();
   }
 
   $('#saveCloudKey')?.addEventListener('click', () => {
@@ -441,6 +474,34 @@
     syncCloudState();
   });
 
+  // A key has to be long and random, and asking a person to invent 32 characters
+  // is how weak keys get chosen. The wizard generates one locally, never sends it
+  // anywhere, and states the one host-side step the operator still owns.
+  $('#generateCloudKey')?.addEventListener('click', async () => {
+    const bytes = new Uint8Array(24);
+    crypto.getRandomValues(bytes);
+    const key = 'K18OS-' + btoa(String.fromCharCode(...bytes)).replace(/[+/=]/g, '').slice(0, 32);
+    const input = $('#cloudSyncKey');
+    if (input) {
+      input.value = key;
+      input.type = 'text';
+      input.focus();
+      input.select();
+    }
+    let copied = false;
+    try {
+      await navigator.clipboard?.writeText(key);
+      copied = true;
+    } catch {
+      copied = false;
+    }
+    setCloudKeyStatus(
+      (copied ? 'کلید تازه ساخته و در حافظه کپی شد. ' : 'کلید تازه ساخته شد؛ از کادر کپی کن. ') +
+      'آن را در تنظیمات استقرار (همان متغیر محیطی که در همین کارت توضیح داده شده) ثبت کن، بعد «ذخیره و همگام‌سازی» را بزن.',
+      'warn'
+    );
+  });
+
   $('#testCloudKey')?.addEventListener('click', async () => {
     const input = $('#cloudSyncKey');
     const key = String(input?.value || '').trim() || cloudSyncKey();
@@ -452,7 +513,7 @@
       if (response.status === 503) { setCloudKeyStatus('سرور کلید همگام‌سازی را تنظیم نکرده است.', 'error'); return; }
       if (!response.ok) { setCloudKeyStatus('اتصال برقرار نشد (HTTP ' + response.status + ').', 'error'); return; }
       setCloudKeyStatus('اتصال و کلید تأیید شد.', 'ok');
-    } catch (error) {
+    } catch {
       setCloudKeyStatus('تست اتصال ناموفق بود؛ شبکه را بررسی کن.', 'error');
     }
   });
@@ -541,7 +602,8 @@
   // A merge that only bumps updatedAt must not turn every page load into a cloud write.
   function snapshotFingerprint(snapshot) {
     if (!snapshot || typeof snapshot !== 'object') return '';
-    const { updatedAt, ...rest } = snapshot;
+    const rest = { ...snapshot };
+    delete rest.updatedAt;
     return JSON.stringify(rest);
   }
 
@@ -570,6 +632,7 @@
       if (mergedHasNewData) merged.updatedAt = new Date().toISOString();
       cloudEtag = latest.etag;
       applyCloudState(merged);
+      noteCloudWrite('other');
       if (mergedHasNewData) return writeCloudState(cloudSnapshot(), cloudEtag, attempt + 1);
       setCloudStatus('اطلاعات دو دستگاه ادغام شد', 'تغییر هم‌زمان دستگاه دیگر بدون از دست رفتن کار این دستگاه اعمال شد.');
       return true;
@@ -577,10 +640,13 @@
     if (!response.ok) throw new Error('Cloud write failed: HTTP ' + response.status);
     const result = await response.json();
     cloudEtag = strongEtag(response.headers.get('ETag') || result.etag) || cloudEtag;
+    pendingCloudEdits = 0;
+    noteCloudWrite('this');
     return true;
   }
 
   async function syncCloudState() {
+    renderSyncProvenance();
     if (cloudSyncBusy || !navigator.onLine) return;
     cloudSyncBusy = true;
     const revisionAtStart = localRevision;
@@ -600,11 +666,15 @@
         setCloudStatus('همگام‌سازی فعال', 'فضای ابری خصوصی آماده است؛ اطلاعات این دستگاه بارگذاری شد.');
       } else if (!hasUserData(localSnapshot) || !localHadStoredState) {
         applyCloudState(remote.state);
+        noteCloudWrite('other');
         setCloudStatus('همگام‌سازی فعال', 'آخرین اطلاعات مشترک از فضای ابری دریافت شد.');
         cloudReady = true;
       } else {
         const merged = Data.mergeWorkspaceStates(localSnapshot, remote.state);
         applyCloudState(merged);
+        // The screen now shows records this device did not create, so the status
+        // line says so instead of claiming a local write.
+        noteCloudWrite('other');
         cloudReady = true;
         if (snapshotFingerprint(cloudSnapshot()) !== snapshotFingerprint(remote.state)) {
           await writeCloudState(cloudSnapshot(), cloudEtag);
@@ -662,6 +732,8 @@
         }
       }
       localStore.write(state);
+      if (cloudSyncKey()) pendingCloudEdits += 1;
+      renderSyncProvenance();
       if (cloudReady) queueCloudSync();
       else setCloudStatus('ذخیرهٔ محلی فعال', 'در حال آماده‌سازی همگام‌سازی ابری…');
       return true;
@@ -728,9 +800,14 @@
     if (!rect.width || !navRect.width) return;
     const LENS_BLEED = 4;   // each side of the glass overhangs its cell by 4px
     const LENS_MIN = 56;    // narrower than this and the glass stops reading as a lens
+    // On the first and last tab an overhanging glass reaches past the cell and
+    // paints over the capsule's rim, which reads as a broken, clipped edge. The
+    // travel is therefore clamped inside the rim; the glass still covers its cell.
+    const LENS_INSET = 2;
     const first = !nav.classList.contains('has-lens');
-    const width = Math.max(LENS_MIN, rect.width + LENS_BLEED * 2);
-    const x = rect.left - navRect.left - nav.clientLeft - LENS_BLEED;
+    const width = Math.round(Math.max(LENS_MIN, rect.width + LENS_BLEED * 2));
+    const travel = rect.left - navRect.left - nav.clientLeft - LENS_BLEED;
+    const x = Math.round(Math.max(LENS_INSET, Math.min(travel, nav.clientWidth - width - LENS_INSET)));
     nav.style.setProperty('--lens-x', `${Math.round(x)}px`);
     nav.style.setProperty('--lens-w', `${Math.round(width)}px`);
     nav.classList.add('has-lens');
@@ -836,7 +913,7 @@
     try {
       const list = JSON.parse(localStorage.getItem(CHECKIN_KEY) || '[]');
       return Array.isArray(list) ? list.find(entry => entry?.date === today) || null : null;
-    } catch (error) { return null; }
+    } catch { return null; }
   }
   // The check-in form lives in the notification centre; this card is the home entry
   // point so the daily ritual is not hidden behind the bell.
@@ -892,7 +969,7 @@
     $('#homeNow').innerHTML = nowTasks.length ? nowTasks.map(taskCard).join('') : empty('هنوز اولویتی برای امروز انتخاب نشده', 'از میز اجرا هر تعداد کاری که می‌خواهی به NOW بیاور؛ ترتیب را خودت با ▲▼ تعیین می‌کنی.');
     $('#homeInbox').innerHTML = inbox.length ? inbox.slice(0,4).map(task => `<div class="inbox-item"><span>${escapeHTML(task.title)}</span><small>${escapeHTML(domainById(task.area)?.name || 'عمومی')}</small></div>`).join('') : empty('ورودی بررسی‌نشده‌ای نداری', 'ذهن آزادتر، تصمیم دقیق‌تر.');
     $('#inboxCount').textContent = `${fa(inbox.length)} مورد`;
-    $('#homeProjects').innerHTML = activeProjects.length ? activeProjects.slice(0,4).map(projectCard).join('') : empty('پروژه فعالی نیست');
+    $('#homeProjects').innerHTML = activeProjects.length ? activeProjects.slice(0,4).map(projectCard).join('') : empty('پروژه فعالی نیست', 'از هاب یا صفحهٔ پروژه‌ها اولین پروژه را بساز تا پیشرفتش اینجا دیده شود.');
     $('#systemHealth').innerHTML = `
       <div class="health-row"><span>پروژه‌های فعال</span><b id="statProjects">${fa(activeProjects.length)}</b></div>
       <div class="health-row"><span>حوزه‌های پیکربندی‌شده</span><b id="statDomains">${fa(metrics.trackedDomains.length)}</b></div>
@@ -1097,7 +1174,6 @@
     if (event.key === 'ArrowRight') { setTreemapActive(current ? Math.max(0, treemapActiveCell - 1) : 0); return; }
     if (!current) { setTreemapActive(0); return; }
     // Up/down: nearest tile whose band sits above/below the active tile centre.
-    const cx = current.x + current.w / 2;
     const cy = current.y + current.h / 2;
     let best = -1, bestDistance = Infinity;
     cells.forEach((cell, position) => {
@@ -1552,7 +1628,6 @@
   }
 
   function setSankeyActiveLink(index, rerender = true) {
-    const container = $('#sankeyPlot');
     const svg = $('#sankeySvg');
     if (!svg) return;
     const links = [...svg.querySelectorAll('[data-sankey-link]')];
@@ -4042,9 +4117,24 @@
       installPrompt = null; $('#installApp').hidden = true;
     });
     // Keep the mobile glass lens glued to the active destination through rotation,
-    // keyboard resize and font-size changes.
-    window.addEventListener('resize', () => { syncMobileNavLens(); }, {passive:true});
-    window.visualViewport?.addEventListener('resize', () => { syncMobileNavLens(); }, {passive:true});
+    // keyboard resize and font-size changes. A width change is not a tab change:
+    // the glass is placed instantly so it cannot be caught mid-flight sliding
+    // across the bar (and, on a slow device, briefly past the capsule rim). A
+    // height-only change — a phone URL bar collapsing — keeps the normal travel.
+    let lastLensNavWidth = document.getElementById('mobileNav')?.clientWidth || 0;
+    const placeLensNow = () => {
+      const nav = document.getElementById('mobileNav');
+      if (!nav) return;
+      const width = nav.clientWidth;
+      const widthChanged = width !== lastLensNavWidth;
+      lastLensNavWidth = width;
+      if (!widthChanged) { syncMobileNavLens(); return; }
+      nav.classList.remove('lens-animated');
+      syncMobileNavLens();
+      requestAnimationFrame(() => requestAnimationFrame(() => nav.classList.add('lens-animated')));
+    };
+    window.addEventListener('resize', placeLensNow, {passive:true});
+    window.visualViewport?.addEventListener('resize', placeLensNow, {passive:true});
     bindFormControls();
   }
 
@@ -4114,6 +4204,7 @@
     else openProjectPhases.delete(details.dataset.projectDetails);
   }, true);
   window.addEventListener('online', syncCloudState);
+  window.addEventListener('offline', renderSyncProvenance);
   window.addEventListener('focus', syncCloudState);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncCloudState(); });
   // This event only fires in *other* tabs, so it is the one reliable signal that

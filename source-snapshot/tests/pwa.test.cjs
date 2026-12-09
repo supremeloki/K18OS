@@ -599,8 +599,8 @@ test('deployment applies baseline browser security headers without an unsafe bla
   assert.match(values['Permissions-Policy'],/camera=\(\)/);
   assert.match(values['Strict-Transport-Security'],/max-age=31536000/);
   const cspKey = Object.keys(values).find(key => /Content-Security-Policy/i.test(key));
-  assert.equal(cspKey, 'Content-Security-Policy-Report-Only',
-    'CSP must stay report-only until the hash-verified policy has run in production');
+  assert.equal(cspKey, 'Content-Security-Policy',
+    'CSP ships enforcing: the hash-pinned policy ran with zero refusals in the browser suite first');
 });
 
 test('PWA update uses a distinct cache namespace and retires the old cache only on activation', () => {
@@ -621,7 +621,11 @@ test('the glass backdrop and the mobile lens ship in the offline shell', () => {
   assert.match(glass, /getContext\('webgl'/);
   assert.match(app, /function syncMobileNavLens/);
   assert.match(app, /mobile-nav-lens/);
-  assert.match(app, /window\.addEventListener\('resize', \(\) => \{ syncMobileNavLens\(\); \}/);
+  assert.match(app, /const placeLensNow = \(\) => \{/);
+  // A width change must place the glass instead of animating it across the bar,
+  // and the lens must still be re-measured on every resize.
+  assert.match(app, /if \(!widthChanged\) \{ syncMobileNavLens\(\); return; \}/);
+  assert.match(app, /window\.addEventListener\('resize', placeLensNow, \{passive:true\}\)/);
   assert.match(designSystem, /\.glass-fold\{/);
   assert.match(designSystem, /--glass-tint:/);
   assert.match(designSystem, /\.mobile-nav-lens\{/);
@@ -632,21 +636,33 @@ test('the glass backdrop and the mobile lens ship in the offline shell', () => {
   assert.match(read('package.json'), /node --check glass-fold\.js/);
 });
 
-test('the mobile bar is a dark capsule with a travelling glass lens', () => {
+test('the mobile bar is a themed capsule with a travelling glass lens', () => {
   assert.match(app, /LENS_BLEED = 4/, 'the lens overhang is one constant, not a magic number twice');
+  assert.match(app, /LENS_INSET = 2/, 'the glass keeps a fixed inset from the capsule rim');
+  assert.match(app, /Math\.min\(travel, nav\.clientWidth - width - LENS_INSET\)/, 'the glass travel is clamped so it cannot paint over the rim on the last tab');
   assert.match(app, /--lens-x/, 'the lens position is measured from the active button');
   assert.match(app, /--lens-w/, 'the lens width is measured from the active button');
-  assert.match(designSystem, /\.mobile-nav\{[\s\S]{0,700}background:#0a0d0e!important/, 'the bar is a near-black capsule');
+  assert.match(designSystem, /\.mobile-nav\{[\s\S]{0,700}background:linear-gradient\(180deg,var\(--nav-shell-top\)/, 'the capsule is built from the theme surfaces');
+  assert.match(designSystem, /--nav-shell-top:color-mix\(in srgb,var\(--surface2\)/, 'the capsule follows the active theme, not a fixed black');
+  assert.match(designSystem, /:root\[data-theme="light"\]\{[\s\S]{0,600}--nav-ink-active:#071416/, 'light theme flips the ink instead of faking a dark bar');
   assert.match(designSystem, /\.mobile-nav\{[\s\S]{0,700}border-radius:999px!important/, 'the capsule has no corner');
   assert.match(designSystem, /\.mobile-nav-lens\{[\s\S]{0,220}width:var\(--lens-w,58px\)/, 'the glass is a full-height cell-wide capsule');
-  assert.match(designSystem, /\.mobile-nav-lens\{[\s\S]{0,900}inset 0 0 0 1px #ffffff33/, 'the glass carries a 1px rim');
+  assert.match(designSystem, /\.mobile-nav-lens\{[\s\S]{0,900}inset 0 0 0 1px var\(--nav-lens-edge\)/, 'the glass carries a 1px rim');
   assert.match(designSystem, /\.mobile-nav-lens__band\{/, 'the top band is its own painted layer');
-  assert.match(designSystem, /\.mobile-nav-lens__glint\{[\s\S]{0,200}inset 3px 0 3px -2px/, 'the refracted edges are painted, not faked with a border');
+  assert.match(designSystem, /\.mobile-nav-lens__glint\{[\s\S]{0,220}inset 3px 0 3px -2px var\(--nav-glint\)/, 'the refracted edges are painted, not faked with a border');
   assert.match(designSystem, /\.mobile-nav button svg\{[\s\S]{0,400}opacity:\.62/, 'inactive icons sit back like the reference component');
-  assert.match(designSystem, /\.mobile-nav button\.active svg\{[\s\S]{0,160}drop-shadow\(0 0 9px #ffffff73\)/, 'the active icon glows on the glass');
+  assert.match(designSystem, /--nav-icon-glow:drop-shadow\(0 1px 0 #ffffffb3\)/, 'the active icon glow is a token the light theme can swap');
+  assert.match(designSystem, /\.mobile-nav button\.active svg\{[\s\S]{0,160}filter:var\(--nav-icon-glow\)/, 'the active icon uses that token');
   assert.match(designSystem, /\.mobile-nav button\.active\{[\s\S]{0,200}transform:translateY\(-2px\)/, 'the active item lifts inside the capsule');
   assert.match(designSystem, /lens-animated/, 'the lens only travels after it has been placed once');
   assert.match(app, /nav\.classList\.remove\('has-lens'\)/, 'a view with no tab must hide the glass instead of parking it');
+});
+
+test('the top strip is one control row', () => {
+  assert.match(designSystem, /\.topbar \.avatar\{[\s\S]{0,260}width:44px;height:44px;padding:4px;border-radius:var\(--r-3\)/, 'the logo is the same 44px glass tile as the action buttons');
+  assert.match(designSystem, /\.topbar \.avatar\{[\s\S]{0,420}border:1px solid var\(--glass-border\)/, 'the logo shares the same hairline as its siblings');
+  assert.match(designSystem, /\.topbar \.avatar\{[\s\S]{0,520}inset 0 1px 0 var\(--glass-shine\)/, 'the logo shares the same inset shine');
+  assert.match(designSystem, /\.topbar \.avatar img\{[\s\S]{0,160}box-shadow:inset 0 0 0 1px/, 'the dark artwork keeps a hairline edge on the light theme');
 });
 
 test('the infinity logo is the single brand mark in every icon slot', () => {
@@ -766,8 +782,10 @@ test('deployment headers harden the shell and pin the CSP hash to the real inlin
   assert.match(headers['Strict-Transport-Security'], /max-age=\d+/);
   assert.match(headers['Permissions-Policy'], /camera=\(\)/);
 
-  const csp = headers['Content-Security-Policy-Report-Only'];
-  assert.ok(csp, 'CSP must ship in report-only mode before enforcement');
+  const csp = headers['Content-Security-Policy'];
+  assert.ok(csp, 'CSP ships in enforcing mode, not report-only');
+  assert.equal(headers['Content-Security-Policy-Report-Only'], undefined,
+    'the report-only copy is retired, otherwise the browser would evaluate two policies');
   const scriptSrc = csp.split(';').map(part => part.trim()).find(part => part.startsWith('script-src'));
   assert.match(scriptSrc, /'self'/, 'same-origin scripts must stay allowed');
   assert.doesNotMatch(scriptSrc, /'unsafe-inline'/, 'script-src must not fall back to unsafe-inline');
@@ -797,17 +815,16 @@ test('user-supplied text inside generated markup always goes through an escaping
   // tests/browser-acceptance.cjs, which poisons real records and asserts the
   // payload never becomes an element or an inline handler.
   const readTemplate = (src, index, exprs) => {
-    let body = '';
     while (index < src.length) {
       const char = src[index];
-      if (char === '\\') { body += char + src[index + 1]; index += 2; continue; }
+      if (char === '\\') { index += 2; continue; }
       if (char === '`') return index + 1;
       if (char === '$' && src[index + 1] === '{') {
         const end = readExpr(src, index + 2, exprs);
         index = end;
         continue;
       }
-      body += char; index++;
+      index++;
     }
     return index;
   };
@@ -833,8 +850,7 @@ test('user-supplied text inside generated markup always goes through an escaping
 
   let sinks = 0;
   const offenders = [];
-  let match;
-  while ((match = sink.exec(app))) {
+  while (sink.exec(app)) {
     sinks++;
     const exprs = [];
     readTemplate(app, sink.lastIndex, exprs);
@@ -1143,4 +1159,70 @@ test('the boot path renders once and leaves the heavy charts and the cloud read 
   assert.ok(!/backdrop-filter/.test(panelRule[1]), 'cards must not pay for a backdrop blur over an opaque background');
   const topbarRule = styles.match(/\n\.topbar\{([^}]*)\}/);
   assert.ok(topbarRule && /backdrop-filter:blur/.test(topbarRule[1]), 'the top bar keeps its blur over scrolling content');
+});
+
+test('the built shell starts the kernel download before the CSS finishes', () => {
+  const bundle = read('../tools/bundle.cjs');
+  assert.match(bundle, /rel="preload" href="kernel\.js" as="script"/, 'the kernel must be preloaded from the head, not discovered at the end of the body');
+  assert.match(bundle, /rel="preload" href="orb-loader\.js" as="script"/, 'the splash engine must be preloaded too');
+});
+
+test('the release gate owns a named payload budget and a lab performance budget', () => {
+  const buildScript = read('../vercel-build.sh');
+  assert.match(buildScript, /node tools\/budget\.cjs public/, 'the build must print and enforce the named budgets');
+  const budget = read('../tools/budget.cjs');
+  for (const name of ['kernel', 'styles', 'shell', 'fonts', 'artifact']) {
+    assert.match(budget, new RegExp("name: '" + name + "'"), 'budget "' + name + '" must exist');
+  }
+  assert.match(budget, /\*\*\/\*/, 'the artifact budget must cover the whole directory');
+  const perf = read('../tests/perf-budget.cjs');
+  assert.match(perf, /lcp: 2500/, 'LCP budget must stay at 2.5s');
+  assert.match(perf, /PERF_ENFORCE/, 'the lab run must be enforceable in CI');
+  const workflow = read('../.github/workflows/deploy.yml');
+  assert.match(workflow, /PERF_ENFORCE: "1"/, 'CI must enforce the performance budget, not only report it');
+  assert.match(workflow, /node tests\/perf-budget\.cjs/);
+});
+
+test('failed sync keys also spend a budget shared by every instance', () => {
+  const api = read('../api/state.js');
+  assert.match(api, /import \{ createFailureBudget \} from '\.\/failure-budget\.js'/);
+  assert.match(api, /const GLOBAL_FAILURE_LIMIT = 150/);
+  assert.match(api, /const global = await globalFailureBudget\.count\(\)/);
+  assert.match(api, /if \(global && !global\.allowed\) return rateLimited\(global\.retryAfter\)/);
+  const budget = read('../api/failure-budget.js');
+  assert.match(budget, /error\?\.precondition/, 'a lost increment race must be retried, not dropped');
+  assert.match(budget, /return null;/, 'an unreachable store must degrade to the per-address budget');
+  assert.match(read('../vercel-build.sh'), /test -s api\/failure-budget\.js/);
+});
+
+test('the storage card names the last writer and the number of queued edits', () => {
+  assert.match(html, /id="syncProvenance"/, 'settings must expose the last-writer line');
+  assert.match(app, /const PROVENANCE_KEY = 'k18os\.last-cloud-write\.v1'/);
+  assert.match(app, /noteCloudWrite\('other'\)/, 'a merge from the other device must be recorded as such');
+  assert.match(app, /noteCloudWrite\('this'\)/, 'a successful write is recorded as this device');
+  assert.equal((app.match(/noteCloudWrite\('other'\)/g) || []).length, 3, 'pulling a copy, merging a copy and a 409 merge must all record the other device');
+  assert.match(app, /pendingCloudEdits \+= 1/);
+  assert.match(app, /pendingCloudEdits = 0/, 'a completed write clears the queue depth');
+  assert.match(app, /آفلاین؛ تغییرات روی همین دستگاه می‌ماند/);
+  assert.match(app, /addEventListener\('offline', renderSyncProvenance\)/);
+});
+
+test('the sync key wizard generates a strong key locally and names the host step', () => {
+  assert.match(html, /id="generateCloudKey"/, 'settings must offer a generate-key action');
+  assert.match(app, /crypto\.getRandomValues\(bytes\)/, 'the key must come from the platform CSPRNG');
+  assert.match(app, /const key = 'K18OS-' \+ btoa/, 'the generated key keeps the documented prefix');
+  assert.match(html, /K18OS_SYNC_KEY/, 'settings must name the environment variable the operator sets');
+  assert.match(html, /چرخش کلید/, 'the rotation steps must be visible in settings');
+  assert.ok(!/fetch\([^)]*generateCloudKey/.test(app), 'the generated key must never leave the device before the operator saves it');
+});
+
+test('the uptime probe checks the shell, the header set and the key gate', () => {
+  const probe = read('../.github/workflows/uptime.yml');
+  assert.match(probe, /cron: "\*\/15 \* \* \* \*"/, 'the deployment is probed every 15 minutes');
+  assert.match(probe, /K18OS V6\.1\.6\.0/, 'the probe asserts the released version');
+  assert.match(probe, /content-security-policy/, 'the probe asserts the shipped header set');
+  assert.match(probe, /\$code" != "401"/, 'an unauthenticated API call must be a 401, not an outage');
+  assert.match(probe, /announce:/, 'a failing probe must have an alert job, not only a red run');
+  assert.match(probe, /issues: write/, 'the alert job needs permission to open its own issue');
+  assert.match(probe, /actions\/github-script/, 'the alert uses the maintained GitHub script action');
 });

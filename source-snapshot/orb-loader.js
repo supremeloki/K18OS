@@ -21,7 +21,7 @@
   const MIN_VISIBLE_MS = 250;
   const BOOT_TIMEOUT_MS = 8000;
   const splashStartedAt = performance.now();
-  let raf = 0, startedAt = 0, finished = false, finishing = false, finishTimer = 0, bootTimer = 0;
+  let raf = 0, startedAt = 0, finished = false, finishing = false, bootTimer = 0;
   const fibonacci = (i, n) => {
     const golden = Math.PI * (3 - Math.sqrt(5));
     const y = 1 - (2 * (i + 0.5)) / n, radial = Math.sqrt(1 - y * y), angle = i * golden;
@@ -120,7 +120,7 @@
     window.clearTimeout(bootTimer);
     const elapsed = performance.now() - splashStartedAt;
     const remaining = Math.max(0, MIN_VISIBLE_MS - elapsed);
-    finishTimer = window.setTimeout(() => {
+    window.setTimeout(() => {
       if (finished) return;
       finished = true;
       stop();

@@ -1,8 +1,7 @@
-// Serves the built artifact with the exact header set declared in vercel.json,
-// except that the report-only CSP is promoted to an enforcing one. The browser
-// acceptance suite therefore proves enforcement before production turns it on:
-// any refused script, style, font, image or worker shows up as a console error
-// and fails the run.
+// Serves the built artifact with the exact header set declared in vercel.json
+// (including the now-enforcing CSP). The browser acceptance suite therefore
+// proves the shipped policy: any refused script, style, font, image or worker
+// shows up as a console error and fails the run.
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -16,8 +15,7 @@ if (!globalEntry) throw new Error('vercel.json is missing the global header bloc
 
 const GLOBAL_HEADERS = {};
 for (const header of globalEntry.headers) {
-  const key = header.key === 'Content-Security-Policy-Report-Only' ? 'Content-Security-Policy' : header.key;
-  GLOBAL_HEADERS[key] = header.value;
+  GLOBAL_HEADERS[header.key] = header.value;
 }
 const SW_HEADERS = Object.fromEntries(
   (config.headers.find(entry => entry.source === '/sw.js')?.headers || []).map(header => [header.key, header.value])
@@ -39,6 +37,10 @@ const TYPES = {
   '.woff2': 'font/woff2',
   '.txt': 'text/plain; charset=utf-8'
 };
+// Vercel compresses the static artifact with gzip/brotli. Copying the header set
+// but shipping raw bytes made every local performance number look worse than the
+// site users actually load, so the lab now compresses the same way the edge does.
+const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.webmanifest', '.svg', '.txt']);
 
 function send(response, status, body, headers = {}) {
   response.writeHead(status, { ...GLOBAL_HEADERS, ...headers });
@@ -63,10 +65,17 @@ const server = http.createServer((request, response) => {
     return send(response, 404, 'Not found', { 'Content-Type': 'text/plain; charset=utf-8' });
   }
   const name = path.basename(file);
-  const extra = { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' };
+  const ext = path.extname(file);
+  const body = fs.readFileSync(file);
+  const extra = { 'Content-Type': TYPES[ext] || 'application/octet-stream' };
   if (name === 'sw.js') Object.assign(extra, SW_HEADERS);
   if (name === 'index.html') Object.assign(extra, INDEX_HEADERS);
-  send(response, 200, fs.readFileSync(file), extra);
+  if (COMPRESSIBLE.has(ext) && body.length > 1024 && /\bgzip\b/.test(String(request.headers['accept-encoding'] || ''))) {
+    extra['Content-Encoding'] = 'gzip';
+    extra.Vary = 'Accept-Encoding';
+    return send(response, 200, require('node:zlib').gzipSync(body, { level: 9 }), extra);
+  }
+  send(response, 200, body, extra);
 });
 
 server.listen(PORT, '127.0.0.1', () => {

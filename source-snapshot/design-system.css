@@ -1022,15 +1022,28 @@ small,.eyebrow,.stat-label,.stat-note,.pill,.tag,.task-tag,.task-status,.task-me
   .home-insight-row>.panel:last-child{grid-column:1/-1}
 }
 @media(max-width:760px){
+  /* The command centre stays one card, but its five pulse tiles no longer
+     become outlined boxes inside it: a 2-column grid with hairline dividers,
+     exactly like the desktop strip, keeps one frame, one radius and one
+     gutter on a 390px screen. */
   .home-command{padding:var(--sp-4)}
   .home-command-head{flex-direction:column;align-items:stretch;gap:var(--sp-3)}
   .home-command-actions .btn{flex:1;justify-content:center}
-  .home-pulse{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-2);border-top:0;padding-top:var(--sp-4)}
-  .pulse-cell{padding:var(--sp-2);border:1px solid var(--line);border-radius:var(--r-3)}
-  .pulse-cell + .pulse-cell{border-inline-start:1px solid var(--line)}
-  .pulse-cell:nth-child(3n+1){border-inline-start:1px solid var(--line);padding-inline-start:var(--sp-2)}
+  .home-pulse{
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:0;
+    border-top:1px solid var(--line);padding-top:0;margin-top:var(--sp-4)
+  }
+  .pulse-cell{
+    padding:var(--sp-3) var(--sp-2);border:0;border-radius:0;background:transparent;
+    border-inline-start:0
+  }
+  .pulse-cell:nth-child(even){border-inline-start:1px solid var(--line)}
+  .pulse-cell:nth-child(n+3){border-top:1px solid var(--line)}
   .pulse-body b{font-size:21px}
-  .pulse-focus{border:1px solid var(--line);border-radius:var(--r-3);padding:var(--sp-3);margin:0}
+  .pulse-focus{
+    border:0;border-top:1px solid var(--line);border-radius:0;padding:var(--sp-3) 0 0;
+    margin:0;background:transparent
+  }
   .focus-dial{width:64px;height:64px}
   .home-section-head{margin-top:var(--sp-5);align-items:flex-start;flex-direction:column;gap:var(--sp-2)}
   .section-note{display:none}
@@ -1168,6 +1181,22 @@ body{background:transparent}
 /* The logo tile follows the same radius as every other surface. */
 .brand-mark{border-radius:14px;background:var(--glass-tint-2)!important;border-color:var(--glass-border)!important}
 .avatar{background:var(--glass-tint-2);border-color:var(--glass-border)}
+/* The shell is one control row: the logo is the same 44px glass square, with
+   the same 12px corner, hairline, inset shine and drop shadow as the three
+   action buttons beside it. Before this it was a 34px circle floating in a
+   row of 44px tiles, which is the misalignment that made the top strip read
+   as assembled rather than designed. The orb keeps its own circle inside. */
+.topbar .avatar{
+  width:44px;height:44px;padding:4px;border-radius:var(--r-3);
+  background:var(--surface2);
+  border:1px solid var(--glass-border);
+  box-shadow:inset 0 1px 0 var(--glass-shine),0 4px 14px #00000018;
+  transition:border-color .18s ease,box-shadow .18s ease
+}
+.topbar .avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover;background:#05090b;box-shadow:inset 0 0 0 1px #ffffff1f}
+@media(hover:hover){
+  .topbar .avatar:hover{border-color:color-mix(in srgb,var(--accent) 44%,var(--line));box-shadow:0 6px 18px var(--accent-glow)}
+}
 
 /* --- home: one tidy column, analytics folded away ----------------------- */
 .home-today{align-items:start}
@@ -1197,6 +1226,20 @@ body{background:transparent}
 .home-more[open]>summary::after{transform:rotate(-135deg)}
 .home-more-body{display:grid;gap:var(--sp-4);padding:16px 18px 18px}
 .home-more-head{margin:0}
+@media(max-width:760px){
+  .content{padding-bottom:calc(122px + env(safe-area-inset-bottom))}
+  /* The folded analytics row is the last thing on the page, so on a phone the
+     one-line summary used to squeeze the title into three lines beside a long
+     sentence. Title and sentence become two tidy rows and the chevron spans
+     both, which keeps every summary in the app on the same rhythm. */
+  .home-more>summary{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;
+    align-items:center;gap:2px 10px;padding:14px 16px
+  }
+  .home-more>summary span{grid-column:1}
+  .home-more>summary small{grid-column:1;font-size:10.5px;line-height:1.7}
+  .home-more>summary::after{grid-column:2;grid-row:1/span 2;justify-self:end;margin:0}
+}
 .portfolio-panel .chart-live{margin-top:8px}
 .portfolio-panel .chart-legend{margin-bottom:10px}
 
@@ -1240,7 +1283,56 @@ body{background:transparent}
   .treemap-tile,.task-move,.home-more>summary::after{transition:none}
 }
 
-/* --- liquid glass mobile bar: dark capsule and a travelling lens --------- */
+/* --- liquid glass mobile bar: themed capsule and a travelling lens ------- */
+/* The bar is part of the theme, not a black island on top of it: the capsule is
+   built from the theme's own surfaces, its rim carries the accent, and the lens
+   picks up the accent in the band and the edge glints. Light theme inverts the
+   ink instead of pretending the page is dark. */
+:root{
+  --nav-shell-top:color-mix(in srgb,var(--surface2) 84%,#000);
+  --nav-shell-bottom:color-mix(in srgb,var(--surface) 90%,#000);
+  --nav-border:color-mix(in srgb,var(--accent) 28%,var(--line));
+  --nav-inset-top:color-mix(in srgb,var(--text) 20%,transparent);
+  --nav-inset-bottom:color-mix(in srgb,var(--text) 7%,transparent);
+  --nav-shadow:0 18px 40px -14px #000000bf,0 2px 10px #0000004d;
+  --nav-ink:color-mix(in srgb,var(--text) 74%,transparent);
+  --nav-ink-active:#08120f;
+  --nav-icon-glow:drop-shadow(0 1px 0 #ffffffb3);
+  --nav-glass:color-mix(in srgb,var(--accent) 9%,#fff);
+  --nav-lens:linear-gradient(180deg,
+    color-mix(in srgb,var(--nav-glass) 66%,transparent),
+    color-mix(in srgb,var(--nav-glass) 58%,transparent) 46%,
+    color-mix(in srgb,var(--nav-glass) 52%,transparent) 62%,
+    color-mix(in srgb,var(--nav-glass) 58%,transparent));
+  --nav-lens-edge:color-mix(in srgb,#fff 52%,transparent);
+  --nav-lens-shine:#fff;
+  --nav-lens-band:linear-gradient(180deg,
+    color-mix(in srgb,var(--accent) 18%,#ffffff5c),
+    color-mix(in srgb,var(--accent) 10%,transparent) 58%,transparent);
+  --nav-glint:color-mix(in srgb,var(--accent) 55%,#fff)
+}
+:root[data-theme="light"]{
+  --nav-shell-top:#fff;
+  --nav-shell-bottom:color-mix(in srgb,var(--accent) 9%,#fff);
+  --nav-border:color-mix(in srgb,var(--accent) 34%,var(--line));
+  --nav-inset-top:#fff;
+  --nav-inset-bottom:color-mix(in srgb,var(--text) 5%,transparent);
+  --nav-shadow:0 18px 36px -16px #0b2a3326,0 2px 8px #0b2a3214;
+  --nav-ink:color-mix(in srgb,var(--text) 62%,transparent);
+  --nav-ink-active:#071416;
+  --nav-icon-glow:drop-shadow(0 1px 0 #ffffffcc);
+  --nav-lens:linear-gradient(180deg,
+    color-mix(in srgb,var(--accent) 30%,#fff),
+    color-mix(in srgb,var(--accent) 22%,#fff) 46%,
+    color-mix(in srgb,var(--accent) 18%,#fff) 62%,
+    color-mix(in srgb,var(--accent) 24%,#fff));
+  --nav-lens-edge:color-mix(in srgb,var(--accent) 40%,transparent);
+  --nav-lens-shine:#fff;
+  --nav-lens-band:linear-gradient(180deg,
+    #ffffffcc,
+    color-mix(in srgb,var(--accent) 10%,transparent) 58%,transparent);
+  --nav-glint:color-mix(in srgb,var(--accent) 60%,#fff)
+}
 @media(max-width:760px){
   .mobile-nav{
     inset-inline:10px!important;inset-block-end:calc(10px + env(safe-area-inset-bottom))!important;
@@ -1248,14 +1340,13 @@ body{background:transparent}
     display:grid;grid-template-columns:repeat(6,minmax(0,1fr));
     min-height:calc(68px + env(safe-area-inset-bottom))!important;
     padding:6px 5px calc(6px + env(safe-area-inset-bottom))!important;
-    border:1px solid #ffffff1f!important;border-radius:999px!important;
-    background:#0a0d0e!important;
+    border:1px solid var(--nav-border)!important;border-radius:999px!important;
+    background:linear-gradient(180deg,var(--nav-shell-top),var(--nav-shell-bottom))!important;
     -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
     box-shadow:
-      inset 0 1px 0 #ffffff26,
-      inset 0 -1px 0 #ffffff0f,
-      0 18px 40px -14px #000000bf,
-      0 2px 10px #0000004d!important;
+      inset 0 1px 0 var(--nav-inset-top),
+      inset 0 -1px 0 var(--nav-inset-bottom),
+      var(--nav-shadow)!important;
     overflow:visible;
   }
   /* The reference component's glass: a frosted capsule, one cell wide, that
@@ -1266,11 +1357,11 @@ body{background:transparent}
     bottom:calc(2px + env(safe-area-inset-bottom));
     width:var(--lens-w,58px);border-radius:999px;pointer-events:none;overflow:hidden;
     transform:translateX(var(--lens-x,0px));
-    background:linear-gradient(180deg,#ffffff42,#ffffff14 44%,#ffffff08 60%,#ffffff2e);
+    background:var(--nav-lens);
     box-shadow:
-      inset 0 1px 0 #ffffff9e,
+      inset 0 1px 0 var(--nav-lens-shine),
       inset 0 -1px 0 #ffffff4d,
-      inset 0 0 0 1px #ffffff33,
+      inset 0 0 0 1px var(--nav-lens-edge),
       0 12px 26px -14px #000000d9;
     -webkit-backdrop-filter:blur(16px) saturate(170%) brightness(1.35);
     backdrop-filter:blur(16px) saturate(170%) brightness(1.35);
@@ -1281,12 +1372,12 @@ body{background:transparent}
   .mobile-nav-lens__band{
     position:absolute;inset-inline:7px;top:0;height:54%;
     border-radius:999px 999px 42% 42%/999px 999px 84% 84%;
-    background:linear-gradient(180deg,#ffffff5c,#ffffff1a 58%,transparent);
+    background:var(--nav-lens-band);
     mix-blend-mode:screen
   }
   .mobile-nav-lens__glint{
     position:absolute;inset-block:8px;inset-inline:0;
-    box-shadow:inset 3px 0 3px -2px #a8d8ffd9,inset -3px 0 3px -2px #a8d8ffd9;
+    box-shadow:inset 3px 0 3px -2px var(--nav-glint),inset -3px 0 3px -2px var(--nav-glint);
     -webkit-mask:linear-gradient(90deg,transparent,#000 24%,#000 76%,transparent);
     mask:linear-gradient(90deg,transparent,#000 24%,#000 76%,transparent)
   }
@@ -1301,11 +1392,11 @@ body{background:transparent}
     align-content:center;justify-items:center;gap:3px;
     min-width:0;min-height:56px;padding:6px 2px;
     border:0!important;border-radius:999px!important;background:transparent!important;
-    color:#aab4b8;
+    color:var(--nav-ink);
     transition:color .22s ease,transform .46s cubic-bezier(.2,.85,.25,1)
   }
   .mobile-nav button.active{
-    color:#fff;background:transparent!important;border-color:transparent!important;
+    color:var(--nav-ink-active);background:transparent!important;border-color:transparent!important;
     box-shadow:none!important;transform:translateY(-2px)
   }
   .mobile-nav button svg{
@@ -1316,17 +1407,17 @@ body{background:transparent}
   }
   .mobile-nav button.active svg{
     opacity:1;stroke-width:2;
-    filter:drop-shadow(0 0 3px #ffffffe6) drop-shadow(0 0 9px #ffffff73)
+    filter:var(--nav-icon-glow)
   }
   .mobile-nav button span{
     max-width:100%;overflow:visible;text-overflow:clip;
-    font-size:9.5px;font-weight:600;line-height:1.5;letter-spacing:0;
-    white-space:nowrap;color:inherit;opacity:.6;
+    font-size:10px;font-weight:500;line-height:1.5;letter-spacing:0;
+    white-space:nowrap;color:inherit;opacity:.66;
     transition:opacity .22s ease
   }
   .mobile-nav button.active span{opacity:1;font-weight:700}
   .mobile-nav button:active{transform:scale(.94)}
-  .mobile-nav button:focus-visible{outline:2px solid #fff;outline-offset:-4px;border-radius:999px}
+  .mobile-nav button:focus-visible{outline:2px solid var(--accent);outline-offset:-4px;border-radius:999px}
   @media(prefers-reduced-motion:reduce){
     .mobile-nav.lens-animated .mobile-nav-lens{transition:opacity .15s ease!important}
     .mobile-nav button,.mobile-nav button svg,.mobile-nav button span{transition:none!important}
@@ -1340,6 +1431,14 @@ body{background:transparent}
   input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),
   select:not([multiple]),
   textarea:not([disabled]){font-size:16px!important}
+}
+@media(max-width:380px){
+  /* At 320px the brand prefix and the view name cannot share the strip without
+     wrapping into two lines, so the prefix steps aside and the view name stays
+     on one line. */
+  .crumb{font-size:0}
+  .crumb span{font-size:12px}
+  .crumb b{display:none}
 }
 /* WCAG 2.2 target size (2.5.8): the compact chips keep their 36px look on a
    desktop mouse but grow to a 44px target on a phone, where the thumb decides. */

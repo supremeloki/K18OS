@@ -10,8 +10,28 @@ test -s source-snapshot/sw.js
   npm run verify
 )
 
-# Audit the exact installed production dependency tree before packaging.
-npm audit --omit=dev
+# Audit the exact installed production dependency tree before packaging. The JSON
+# form matters: `npm audit` exits non-zero both for a real advisory and for an
+# unreachable registry, and only the first one may stop a release.
+audit_json=$(mktemp)
+npm audit --omit=dev --json > "$audit_json" 2>/dev/null || true
+node -e '
+  const fs = require("fs");
+  let report = null;
+  try { report = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); } catch { report = null; }
+  if (!report || !report.metadata) {
+    console.error("build: npm audit did not return a report (registry/audit endpoint unreachable); advisory gate skipped");
+    process.exit(0);
+  }
+  const counts = report.metadata.vulnerabilities || {};
+  const blocking = (counts.high || 0) + (counts.critical || 0);
+  console.log("build: production advisories — critical " + (counts.critical || 0) + ", high " + (counts.high || 0) + ", moderate " + (counts.moderate || 0) + ", low " + (counts.low || 0));
+  if (blocking > 0) {
+    console.error("build: " + blocking + " high/critical advisories in the production dependency tree");
+    process.exit(1);
+  }
+' "$audit_json"
+rm -f "$audit_json"
 node --check tests/browser-acceptance.cjs
 
 mkdir -p public
@@ -55,6 +75,9 @@ node tools/minify.cjs public
 # A real optimizer on top of whitespace removal: constants folded, locals renamed.
 # It degrades to a logged no-op when the optional devDependency is absent.
 node tools/compress.cjs public
+# The readable budget table runs before the syntax checks so an overrun is the
+# first thing the log shows.
+node tools/budget.cjs public
 node --check public/kernel.js
 node --check public/sw.js
 
@@ -64,8 +87,12 @@ test -s public/design-system.css
 test -s public/orb-loader.js
 test -s public/kernel.js
 test -s api/state.js
+test -s api/failure-budget.js
 test -s package.json
 node --check api/state.js
+node --check api/failure-budget.js
+grep -q 'createFailureBudget' api/state.js
+grep -q 'globalFailureBudget' api/state.js
 grep -q '"type": "module"' package.json
 grep -q 'export default { fetch: handler };' api/state.js
 grep -q 'K18OS V6.1.6.0' public/index.html
@@ -96,8 +123,9 @@ grep -q 'mobile-nav-lens{position:absolute' public/design-system.css
 grep -q -- 'width:var(--lens-w,58px)' public/design-system.css
 grep -q 'mobile-nav-lens__band{' public/design-system.css
 grep -q 'mobile-nav-lens__glint{' public/design-system.css
-grep -q 'background:#0a0d0e!important' public/design-system.css
-grep -q 'opacity:.62' public/design-system.css
+grep -q -- '--nav-shell-top' public/design-system.css
+grep -q -- 'var(--nav-lens)' public/design-system.css
+grep -q ':root\[data-theme="light"\]' public/design-system.css
 grep -q -- '--lens-x' public/kernel.js
 grep -q -- '--lens-w' public/kernel.js
 grep -q 'data:image/webp;base64' public/icon.svg

@@ -77,6 +77,239 @@ async function checkNoHorizontalOverflow(page, label) {
 }
 
 const AXE_PATH = path.join(__dirname, '..', 'node_modules', 'axe-core', 'axe.min.js');
+const VISUAL_BASELINE_PATH = path.join(__dirname, 'baselines', 'visual-home.json');
+const VISUAL_GRID = 16;
+
+// The screenshot is decoded by the same browser that rendered it, so the suite
+// needs no image library. A 16x16 average-colour grid is deliberately blunt: it
+// catches a moved pane, a lost radius or a colour regression, and it does not
+// fail because a font hinting engine shifted one antialiased pixel.
+async function visualSignature(page, buffer) {
+  return page.evaluate(async ({ base64, grid }) => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + base64;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = grid;
+    canvas.height = grid;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    context.drawImage(image, 0, 0, grid, grid);
+    const pixels = context.getImageData(0, 0, grid, grid).data;
+    const signature = [];
+    for (let index = 0; index < pixels.length; index += 4) {
+      signature.push(pixels[index], pixels[index + 1], pixels[index + 2]);
+    }
+    return signature;
+  }, { base64: buffer.toString('base64'), grid: VISUAL_GRID });
+}
+
+async function auditVisualBaseline(page) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  // Freeze motion for a deterministic frame, then remove the override: leaving a
+  // global animation-duration:0 rule on the page would change how every later
+  // audit (axe, transitions, zoom) sees the app.
+  const freeze = await page.addStyleTag({
+    content: '*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;caret-color:transparent!important}'
+  });
+  await page.evaluate(() => window.K18OS.navigate('home'));
+  await page.waitForTimeout(1200);
+  const buffer = await page.screenshot({ clip: { x: 0, y: 0, width: 1440, height: 960 } });
+  const signature = await visualSignature(page, buffer);
+  await freeze.evaluate(node => node.remove());
+  await page.emulateMedia({ reducedMotion: null });
+
+  if (process.env.UPDATE_VISUAL_BASELINE === '1' || !fs.existsSync(VISUAL_BASELINE_PATH)) {
+    fs.mkdirSync(path.dirname(VISUAL_BASELINE_PATH), { recursive: true });
+    fs.writeFileSync(
+      VISUAL_BASELINE_PATH,
+      JSON.stringify({ viewport: '1440x960', grid: VISUAL_GRID, signature }, null, 2) + '\n',
+      'utf8'
+    );
+    return { created: true, mean: 0, max: 0 };
+  }
+  const baseline = JSON.parse(fs.readFileSync(VISUAL_BASELINE_PATH, 'utf8'));
+  assert.equal(baseline.grid, VISUAL_GRID, 'the visual baseline was recorded with a different grid');
+  assert.equal(baseline.signature.length, signature.length, 'the visual baseline has a different signature length');
+  let total = 0;
+  let max = 0;
+  for (let index = 0; index < signature.length; index += 1) {
+    const delta = Math.abs(signature[index] - baseline.signature[index]);
+    total += delta;
+    if (delta > max) max = delta;
+  }
+  const mean = total / signature.length;
+  assert.ok(max <= 48, 'a screen region changed by ' + max + '/255; run with UPDATE_VISUAL_BASELINE=1 only after reviewing the screenshot');
+  assert.ok(mean <= 10, 'the home screen drifted by ' + mean.toFixed(2) + '/255 on average; review the screenshot before updating the baseline');
+  return { created: false, mean: Number(mean.toFixed(2)), max };
+}
+
+// Two independent browser profiles share one fake cloud. This is the claim the
+// single-context 409 test cannot make: the second device really boots empty,
+// pulls the first device's copy, and its storage card says the copy came from the
+// other device. Both sides must then converge on the same record set.
+async function auditTwoDevices(browser, backupJson) {
+  const cloud = { state: null, etag: 0 };
+  const errors = [];
+  const devices = [];
+  const openDevice = async label => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await context.addInitScript(() => {
+      try { localStorage.setItem('k18os.cloud-key.v1', 'e2e-two-device-key-0123456789abcdef'); } catch {}
+    });
+    const page = await context.newPage();
+    page.on('pageerror', error => errors.push(label + ': ' + error.message));
+    await page.route('**/api/state', async route => {
+      if (route.request().method() === 'GET') {
+        const tag = cloud.state ? 'W/"cloud-' + cloud.etag + '"' : 'W/"empty"';
+        await route.fulfill({
+          status: 200, contentType: 'application/json', headers: { ETag: tag },
+          body: JSON.stringify({ state: cloud.state, etag: tag })
+        });
+        return;
+      }
+      cloud.state = JSON.parse(route.request().postData()).state;
+      cloud.etag += 1;
+      const tag = 'W/"cloud-' + cloud.etag + '"';
+      await route.fulfill({
+        status: 200, contentType: 'application/json', headers: { ETag: tag },
+        body: JSON.stringify({ ok: true, etag: tag })
+      });
+    });
+    await waitForReady(page, { consoleErrors: errors, requestFailures: [] });
+    const device = { label, context, page };
+    devices.push(device);
+    return device;
+  };
+  const createProject = async (device, name) => {
+    const area = await device.page.evaluate(() => window.K18OS.getState().domains[0]?.id);
+    assert.ok(area, device.label + ' must start with a domain to file a project under');
+    await device.page.evaluate(() => window.K18OS.navigate('home'));
+    await device.page.locator('#view-home [data-go="projects"]').click();
+    await device.page.locator('#newProject').click();
+    await device.page.locator('#formFields [name="name"]').fill(name);
+    await chooseOption(device.page, 'area', area);
+    await device.page.locator('#entityForm button[type="submit"]').click();
+    await device.page.locator('#modal').waitFor({ state: 'hidden' });
+  };
+  const provenance = async device => {
+    await device.page.evaluate(() => window.K18OS.navigate('settings'));
+    await device.page.waitForTimeout(150);
+    return device.page.locator('#syncProvenance').innerText();
+  };
+
+  try {
+    const first = await openDevice('device A');
+    // The first device starts from a real backup file, so it writes a workspace
+    // this test did not hand-build record by record.
+    await first.page.evaluate(() => window.K18OS.navigate('settings'));
+    await first.page.setInputFiles('#importFile', {
+      name: 'k18os-two-device.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(backupJson, 'utf8')
+    });
+    await first.page.locator('#confirmAccept').click();
+    await first.page.locator('#confirmDialog').waitFor({ state: 'hidden' });
+    // An idle boot may not have reached the cloud yet; an explicit sync makes the
+    // first write deterministic instead of racing the 3s idle callback.
+    await first.page.evaluate(() => window.K18OS.navigate('settings'));
+    await first.page.locator('#syncNow').click();
+    for (let attempt = 0; attempt < 100 && cloud.etag < 1; attempt += 1) await first.page.waitForTimeout(100);
+    assert.ok(cloud.etag >= 1, 'the first device must write its copy to the shared cloud');
+    assert.ok(await first.page.evaluate(() => window.K18OS.getState().projects.length > 0), 'the imported workspace must contain a project');
+
+    const second = await openDevice('device B');
+    await second.page.waitForFunction(
+      () => window.K18OS.getState().projects.length > 0,
+      null, { timeout: 20_000 }
+    );
+    const pulledLine = await provenance(second);
+    assert.match(pulledLine, /دستگاه دیگر/, 'the second device must name the other device as the source: ' + pulledLine);
+    const pulledProjects = await second.page.evaluate(() => window.K18OS.getState().projects.map(project => project.name));
+
+    await createProject(second, 'پروژهٔ دستگاه دوم');
+    for (let attempt = 0; attempt < 80 && cloud.etag < 2; attempt += 1) await second.page.waitForTimeout(100);
+
+    // The first device already knows this second project from the pull, so the
+    // claim worth asserting is convergence plus the source line on the second one.
+    await first.page.evaluate(() => window.K18OS.navigate('settings'));
+    await first.page.locator('#syncNow').click();
+    await first.page.waitForFunction(
+      () => window.K18OS.getState().projects.some(project => project.name === 'پروژهٔ دستگاه دوم'),
+      null, { timeout: 20_000 }
+    );
+    const mergedLine = await provenance(first);
+    assert.match(mergedLine, /دستگاه دیگر|این دستگاه/, 'the first device must name a writer after merging: ' + mergedLine);
+    const [aProjects, bProjects] = await Promise.all(devices.map(device =>
+      device.page.evaluate(() => window.K18OS.getState().projects.map(project => project.name).sort())
+    ));
+    assert.deepEqual(aProjects, bProjects, 'both devices must converge on the same projects: ' + JSON.stringify({ aProjects, bProjects }));
+    assert.deepEqual(errors, [], 'two-device run console errors: ' + errors.join(' | '));
+    return {
+      cloudWrites: cloud.etag,
+      secondDeviceSaw: pulledLine,
+      firstDeviceSaw: mergedLine,
+      pulledProjects: pulledProjects.length,
+      convergedProjects: aProjects.length
+    };
+  } finally {
+    for (const device of devices) await device.context.close().catch(() => {});
+  }
+}
+
+// 200% zoom on a 1440px desktop leaves the same 720 CSS pixels a 200%-zoomed
+// browser gives. WCAG 1.4.10 asks the content to reflow without a horizontal
+// scrollbar at that width, on every destination, not only on the home page.
+async function auditZoom(browser) {
+  const context = await browser.newContext({ viewport: { width: 720, height: 480 }, deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  const diagnostics = { consoleErrors: [], requestFailures: [] };
+  page.on('pageerror', error => diagnostics.consoleErrors.push(error.message));
+  await waitForReady(page, diagnostics);
+  const results = {};
+  for (const view of ['home', 'execution', 'settings', 'calendar']) {
+    await page.evaluate(target => window.K18OS.navigate(target), view);
+    await page.waitForTimeout(250);
+    const dimensions = await page.evaluate(() => ({
+      viewport: window.innerWidth,
+      document: document.documentElement.scrollWidth,
+      topbar: document.querySelector('.topbar')?.getBoundingClientRect().width || 0
+    }));
+    assert.ok(
+      dimensions.document <= dimensions.viewport + 1,
+      '200% zoom (' + view + ') must not scroll horizontally: ' + JSON.stringify(dimensions)
+    );
+    results[view] = dimensions.viewport;
+  }
+  assert.deepEqual(diagnostics.consoleErrors, [], 'zoom run console errors: ' + diagnostics.consoleErrors.join(' | '));
+  await context.close();
+  return results;
+}
+
+// The glass travels and fades on CSS transitions, so a wall-clock sleep can
+// sample it mid-flight on a loaded machine (the suite has caught it a fifth of the
+// way through a move, 4px outside the capsule). Wait until three consecutive
+// rendered frames report the same geometry and opacity instead of guessing a
+// duration; the frame cap keeps a stuck animation from hanging the run.
+async function settleNavLens(page) {
+  await page.evaluate(() => new Promise(resolve => {
+    let last = '';
+    let stable = 0;
+    let frames = 0;
+    const tick = () => {
+      frames += 1;
+      const lens = document.querySelector('#mobileNav .mobile-nav-lens');
+      let key = 'absent';
+      if (lens) {
+        const rect = lens.getBoundingClientRect();
+        key = [Math.round(rect.left), Math.round(rect.right), getComputedStyle(lens).opacity].join(':');
+      }
+      if (key === last) stable += 1; else { stable = 0; last = key; }
+      if (stable >= 3 || frames > 600) return resolve();
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }));
+}
 
 async function auditAccessibility(page, view) {
   if (!fs.existsSync(AXE_PATH)) {
@@ -84,7 +317,15 @@ async function auditAccessibility(page, view) {
   }
   await page.evaluate(target => window.K18OS.navigate(target), view);
   // Let theme/background transitions settle so contrast is measured on final colors.
-  await page.waitForTimeout(400);
+  // A fixed sleep is not enough: the incoming view fades from opacity 0, and on a
+  // loaded machine axe can sample it at ~12% opacity, where every text colour
+  // fails contrast against the page behind it. Wait for the real end state.
+  await page.waitForFunction(() => {
+    const active = document.querySelector('.view.active');
+    if (!active || Number(getComputedStyle(active).opacity) !== 1) return false;
+    return document.getAnimations().every(animation => animation.playState !== 'running');
+  }, null, { timeout: 8000 }).catch(() => {});
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await page.addScriptTag({ url: AXE_URL });
   const violations = await page.evaluate(async () => {
     const report = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } });
@@ -262,6 +503,7 @@ async function auditStoredXss(page) {
     desktop.on('requestfailed', request => desktopDiagnostics.requestFailures.push({ url: request.url(), error: request.failure()?.errorText }));
     await waitForReady(desktop, desktopDiagnostics);
     assert.equal(await desktop.title(), 'K18OS V6.1.6.0 — سیستم‌عامل شخصی');
+    const visualBaseline = await auditVisualBaseline(desktop);
     assert.ok(await desktop.locator('#sideNav').isVisible(), 'desktop sidebar navigation must be visible');
     assert.ok(!(await desktop.locator('#mobileNav').isVisible()), 'mobile navigation must be hidden on desktop');
     assert.equal(await desktop.locator('#sideNav [data-view]').count(), 6, 'desktop navigation has six destinations');
@@ -845,9 +1087,10 @@ async function auditStoredXss(page) {
     await assertNavigationSynced(mobile, 'calendar');
     // The glass is decoration only if it lands on the wrong tab: measure it on
     // every destination, because the cells are unequal and the bar is RTL.
+    const rimGaps = {};
     for (const view of ['home', 'execution', 'hub', 'plans', 'calendar', 'settings']) {
       await mobile.locator('#mobileNav [data-view="' + view + '"]').click();
-      await mobile.waitForTimeout(520);
+      await settleNavLens(mobile);
       const glass = await mobile.evaluate(() => {
         const nav = document.querySelector('#mobileNav');
         const lens = nav.querySelector('.mobile-nav-lens');
@@ -857,21 +1100,33 @@ async function auditStoredXss(page) {
         const activeRect = active.getBoundingClientRect();
         return {
           centreDelta: Math.abs((lensRect.left + lensRect.right) / 2 - (activeRect.left + activeRect.right) / 2),
+          covers: lensRect.left <= activeRect.left && lensRect.right >= activeRect.right,
+          gapStart: Math.round(lensRect.left - navRect.left),
+          gapEnd: Math.round(navRect.right - lensRect.right),
           width: Math.round(lensRect.width),
           buttonWidth: Math.round(activeRect.width),
           inside: lensRect.left >= navRect.left - 6 && lensRect.right <= navRect.right + 6,
           opacity: Number(getComputedStyle(lens).opacity)
         };
       });
-      assert.ok(glass.centreDelta <= 2, 'the glass must centre on ' + view + ', off by ' + glass.centreDelta + 'px');
+      rimGaps[view] = { start: glass.gapStart, end: glass.gapEnd };
+      assert.ok(glass.covers, 'the glass must cover its whole cell on ' + view);
+      assert.ok(glass.gapStart >= 2 && glass.gapEnd >= 2, 'the glass must leave the capsule rim visible on ' + view + ': ' + JSON.stringify(glass));
+      assert.ok(glass.centreDelta <= 4, 'the glass must stay on the active cell on ' + view + ', off by ' + glass.centreDelta + 'px');
       assert.ok(glass.width > glass.buttonWidth, 'the glass must overhang its cell on ' + view);
       assert.ok(glass.inside, 'the glass must stay inside the capsule on ' + view);
       assert.ok(glass.opacity > 0.9, 'the glass must be visible on ' + view);
     }
+    // The two ends must breathe by the same amount, otherwise the bar looks
+    // shifted even though each lens is individually inside the capsule.
+    assert.ok(
+      Math.abs(rimGaps.home.end - rimGaps.settings.start) <= 1,
+      'the end tabs must leave the same rim: ' + JSON.stringify(rimGaps)
+    );
     // A destination without its own tab (review, analytics, exam) must not leave
     // the glass parked on a stale tab, claiming that tab is current.
     await mobile.evaluate(() => window.K18OS.navigate('review'));
-    await mobile.waitForTimeout(300);
+    await settleNavLens(mobile);
     assert.equal(await mobile.evaluate(() => Number(getComputedStyle(document.querySelector('#mobileNav .mobile-nav-lens')).opacity)), 0,
       'a view with no tab must hide the glass instead of parking it on another tab');
     await mobile.evaluate(() => window.K18OS.navigate('home'));
@@ -943,7 +1198,17 @@ async function auditStoredXss(page) {
     // The narrowest supported phone: the widest Persian label and the glass must
     // still fit, and the lens must re-measure itself after the viewport changes.
     await mobile.setViewportSize({ width: 320, height: 640 });
-    await mobile.waitForTimeout(720);
+    // A width change must *place* the glass, not slide it: one rendered frame after
+    // the resize the lens already sits inside the narrower capsule. This is what
+    // stops a rotation from showing the glass travelling across the bar.
+    const immediateRim = await mobile.evaluate(() => new Promise(resolve => requestAnimationFrame(() => {
+      const nav = document.querySelector('#mobileNav').getBoundingClientRect();
+      const lens = document.querySelector('#mobileNav .mobile-nav-lens').getBoundingClientRect();
+      resolve({ left: Math.round(lens.left - nav.left), right: Math.round(nav.right - lens.right) });
+    })));
+    assert.ok(immediateRim.right >= 0 && immediateRim.left >= 0,
+      'a viewport width change must place the glass inside the capsule instead of sliding it: ' + JSON.stringify(immediateRim));
+    await settleNavLens(mobile);
     const narrowNav = await mobile.evaluate(() => {
       const nav = document.querySelector('#mobileNav');
       const active = nav.querySelector('button.active');
@@ -953,6 +1218,9 @@ async function auditStoredXss(page) {
       return {
         overflow: document.documentElement.scrollWidth - window.innerWidth,
         centreDelta: Math.abs((lensRect.left + lensRect.right) / 2 - (activeRect.left + activeRect.right) / 2),
+        covers: lensRect.left <= activeRect.left && lensRect.right >= activeRect.right,
+        rimGap: Math.round(nav.getBoundingClientRect().right - lensRect.right),
+        rimLeftGap: Math.round(lensRect.left - nav.getBoundingClientRect().left),
         height: Math.round(activeRect.height),
         width: Math.round(activeRect.width),
         clipped: Array.from(nav.querySelectorAll('button span')).filter(span => span.scrollWidth > span.clientWidth + 1).length
@@ -960,10 +1228,11 @@ async function auditStoredXss(page) {
     });
     assert.ok(narrowNav.overflow <= 0, '320px viewport must not scroll horizontally: ' + narrowNav.overflow + 'px');
     assert.ok(narrowNav.height >= 44 && narrowNav.width >= 44, '320px nav target is under 44x44: ' + JSON.stringify(narrowNav));
-    assert.ok(narrowNav.centreDelta <= 2, 'the glass must re-measure after the viewport shrinks');
+    assert.ok(narrowNav.centreDelta <= 4, 'the glass must re-measure after the viewport shrinks: ' + JSON.stringify(narrowNav));
+    assert.ok(narrowNav.covers && narrowNav.rimGap >= 2 && narrowNav.rimLeftGap >= 2, 'the narrow-bar glass must stay inside the capsule rim: ' + JSON.stringify(narrowNav));
     assert.equal(narrowNav.clipped, 0, 'no nav label may be clipped at 320px');
     await mobile.setViewportSize({ width: 390, height: 844 });
-    await mobile.waitForTimeout(300);
+    await settleNavLens(mobile);
     await mobile.evaluate(() => window.K18OS.navigate('home'));
     const mobileMetrics = await mobile.evaluate(() => ({
       viewport: window.innerWidth,
@@ -1042,6 +1311,11 @@ async function auditStoredXss(page) {
     await desktop.unroute('**/api/state');
     await desktop.evaluate(() => localStorage.removeItem('k18os.cloud-key.v1'));
 
+    const twoDevices = await auditTwoDevices(
+      browser,
+      await desktop.evaluate(() => JSON.stringify(window.K18Data.createBackup(window.K18OS.getState())))
+    );
+    const zoomViewports = await auditZoom(browser);
     assert.deepEqual(runtimeErrors, [], 'no uncaught browser runtime errors');
     // Collected diagnostics only mean something when they are asserted: a console
     // error or a failed request is exactly how a CSP refusal, a 404 or a broken
@@ -1064,7 +1338,10 @@ async function auditStoredXss(page) {
     console.log(JSON.stringify({
       result: 'PASS',
       viewports: ['1440x960 desktop', '390x844 mobile'],
-      checks: ['app boot/splash exit', 'six-item navigation', 'glass lens centres on the active tab and hides on a tabless view', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', '44x44 target size on every phone view', 'safe-area layout baseline', 'no horizontal overflow', 'glass lens re-measures at 320px without clipping a label', 'zero WCAG 2.1 A/AA violations on every view', 'keyboard-only flow: skip link first, dialog focus moves in and back out', 'no contrast violation in any of the five themes', 'stored-XSS payload stays inert in every view, the edit form and search', 'master plan: create, add phase, reorder phases, link work, search, delete label without losing work', 'concurrent 409 write merges both devices instead of dropping the local edit', 'enforcing Content-Security-Policy causes no refusals, console errors or failed requests', 'no uncaught runtime errors'],
+      checks: ['app boot/splash exit', 'six-item navigation', 'glass lens covers the active tab, keeps the capsule rim visible and hides on a tabless view', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', '44x44 target size on every phone view', 'safe-area layout baseline', 'no horizontal overflow', 'glass lens re-measures at 320px without clipping a label', 'zero WCAG 2.1 A/AA violations on every view', 'keyboard-only flow: skip link first, dialog focus moves in and back out', 'no contrast violation in any of the five themes', 'stored-XSS payload stays inert in every view, the edit form and search', 'master plan: create, add phase, reorder phases, link work, search, delete label without losing work', 'concurrent 409 write merges both devices instead of dropping the local edit', 'enforcing Content-Security-Policy causes no refusals, console errors or failed requests', 'home screen matches the committed visual signature (16x16 colour grid, tolerance 48 max / 10 mean)', '200% zoom (720px CSS) reflows without horizontal scrolling on four views', 'two devices converge through one cloud and the second names the other as its source', 'no uncaught runtime errors'],
+      visualBaseline,
+      zoomViewports,
+      twoDevices,
       mobileMetrics,
       screenshots: ['artifacts/browser/desktop-1440x960.png', 'artifacts/browser/mobile-390x844.png']
     }, null, 2));

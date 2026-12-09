@@ -71,6 +71,15 @@ jobs:
           # notification acceptance flow requires.
           K18OS_BROWSER_CHANNEL: chromium
 
+      - name: Enforce the mobile performance budget
+        run: node tests/perf-budget.cjs
+        env:
+          K18OS_BASE_URL: http://127.0.0.1:4173
+          PLAYWRIGHT_MODULE: /tmp/k18os-browser/node_modules/playwright
+          K18OS_BROWSER_CHANNEL: chromium
+          PERF_ENFORCE: "1"
+          PERF_RUNS: "3"
+
       - name: Upload responsive browser screenshots
         if: always()
         uses: actions/upload-artifact@v5

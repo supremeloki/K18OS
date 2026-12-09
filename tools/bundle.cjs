@@ -219,7 +219,19 @@ function rewriteIndex(html, tags) {
     }
   }
 
-  const nextHtml = html.slice(0, first.start) + '<script src="' + KERNEL_NAME + '" defer></script>' + html.slice(last.end);
+  let nextHtml = html.slice(0, first.start) + '<script src="' + KERNEL_NAME + '" defer></script>' + html.slice(last.end);
+  // A deferred script at the end of the body is only discovered after the parser
+  // has walked the whole document, so the bundle used to queue behind both
+  // render-blocking stylesheets. The preload hint in the head starts the same
+  // download in parallel with the CSS; it requests the exact URL the tag below
+  // uses, so the browser reuses it instead of fetching twice.
+  if (!/<link[^>]+rel="preload"[^>]+href="kernel\.js"/.test(nextHtml)) {
+    const preload =
+      '<link rel="preload" href="kernel.js" as="script">' +
+      '<link rel="preload" href="orb-loader.js" as="script">';
+    nextHtml = nextHtml.replace('</head>', preload + '</head>');
+    if (nextHtml === html) throw new Error('bundle: index.html has no </head> to place the preload hints');
+  }
   const nextTags = deferredScripts(nextHtml);
   const kernelTags = nextTags.filter(tag => tag.src === KERNEL_NAME);
   if (kernelTags.length !== 1) throw new Error('bundle: index.html must end up with exactly one kernel script tag');
