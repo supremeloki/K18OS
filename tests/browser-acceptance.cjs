@@ -4,6 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const { measureFile } = require('./source-coverage.cjs');
+const { runJourney } = require('./coverage-journey.cjs');
 
 const BASE_URL = process.env.K18OS_BASE_URL || 'http://127.0.0.1:4173';
 const OUTPUT_DIR = path.join(process.cwd(), 'artifacts', 'browser');
@@ -11,6 +13,22 @@ const PAGE_TIMEOUT_MS = 20_000;
 // axe is served same-origin by tests/csp-server.cjs: a Content-Security-Policy that
 // forbids inline scripts must not be bypassed just to run the accessibility audit.
 const AXE_URL = new URL('/__tests/axe.min.js', BASE_URL).href;
+// The unit suite can prove the engines, but only the browser can prove how much
+// of the shipped UI actually ran. The journey below is the same one a person
+// takes; tests/csp-server.cjs serves the canonical sources so Chrome can attribute
+// coverage to a module and a line instead of one minified blob.
+//
+// Floors are the measured baseline rounded down, never a wish: raise them when a
+// journey step is added, never lower them to make a build pass.
+const COVERAGE_FLOORS = {
+  // The UI layer is what only the browser can prove, so only the UI layer is
+  // gated here; the engines are gated by the unit suite where their numbers are
+  // meaningful. Each floor is the measured baseline minus a small margin.
+  'app.js': 40,
+  'app-forms.js': 55,
+  'app-runtime.js': 65,
+  'charts.js': 68
+};
 
 async function waitForReady(page, diagnostics) {
   await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: PAGE_TIMEOUT_MS });
@@ -269,6 +287,46 @@ async function auditTwoDevices(browser, backupJson) {
 // 200% zoom on a 1440px desktop leaves the same 720 CSS pixels a 200%-zoomed
 // browser gives. WCAG 1.4.10 asks the content to reflow without a horizontal
 // scrollbar at that width, on every destination, not only on the home page.
+// The unit suite can prove the engines, but only the browser can prove how much
+// of the shipped bundle actually ran. Chrome's precise coverage is the honest
+// number: it is the released file, executed by the released flows. The floor is
+// enforced here, so a change that stops exercising the UI fails the build.
+async function auditAppCoverage(browser) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 960 }, deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  const diagnostics = { consoleErrors: [], requestFailures: [] };
+  page.on('console', message => { if (message.type() === 'error') diagnostics.consoleErrors.push(message.text()); });
+  page.on('requestfailed', request => diagnostics.requestFailures.push(request.url()));
+  try {
+    await page.coverage.startJSCoverage({ resetOnNavigation: false });
+    await page.goto(new URL('/source.html', BASE_URL).href, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => Boolean(window.K18OS));
+    const skips = await runJourney(page);
+    const entries = await page.coverage.stopJSCoverage();
+    const modules = {};
+    for (const entry of entries) {
+      const match = entry.url.match(/\/__tests\/src\/([a-z][a-z0-9-]*\.js)$/);
+      if (!match) continue;
+      const source = path.join(__dirname, '..', 'source-snapshot', match[1]);
+      if (!fs.existsSync(source)) continue;
+      modules[match[1]] = measureFile(entry, fs.readFileSync(source, 'utf8'));
+    }
+    assert.ok(Object.keys(modules).length >= 12, 'the coverage report must attribute every module: ' + Object.keys(modules).join(', '));
+    assert.deepEqual(diagnostics.consoleErrors, [], 'the coverage journey must not log an error: ' + diagnostics.consoleErrors.join(' | '));
+    assert.deepEqual(diagnostics.requestFailures, [], 'the coverage journey must not fail a request: ' + diagnostics.requestFailures.join(' | '));
+    assert.deepEqual(skips, [], 'every coverage step must be able to run: ' + skips.join(' | '));
+    const short = [];
+    for (const [name, floor] of Object.entries(COVERAGE_FLOORS)) {
+      assert.ok(modules[name], 'the report is missing ' + name);
+      if (modules[name].percent < floor) short.push(name + ' ' + modules[name].percent + '% < ' + floor + '%');
+    }
+    assert.deepEqual(short, [], 'module coverage fell under its floor: ' + short.join(', '));
+    return { modules };
+  } finally {
+    await context.close();
+  }
+}
+
 async function auditZoom(browser) {
   const context = await browser.newContext({ viewport: { width: 720, height: 480 }, deviceScaleFactor: 1 });
   const page = await context.newPage();
@@ -1326,6 +1384,7 @@ async function auditStoredXss(page) {
       await desktop.evaluate(() => JSON.stringify(window.K18Data.createBackup(window.K18OS.getState())))
     );
     const zoomViewports = await auditZoom(browser);
+    const appCoverage = await auditAppCoverage(browser);
     assert.deepEqual(runtimeErrors, [], 'no uncaught browser runtime errors');
     // Collected diagnostics only mean something when they are asserted: a console
     // error or a failed request is exactly how a CSP refusal, a 404 or a broken
@@ -1348,10 +1407,11 @@ async function auditStoredXss(page) {
     console.log(JSON.stringify({
       result: 'PASS',
       viewports: ['1440x960 desktop', '390x844 mobile'],
-      checks: ['app boot/splash exit', 'six-item navigation', 'glass lens covers the active tab, keeps the capsule rim visible and hides on a tabless view', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', '44x44 target size on every phone view', 'safe-area layout baseline', 'no horizontal overflow', 'glass lens re-measures at 320px without clipping a label', 'zero WCAG 2.1 A/AA violations on every view', 'keyboard-only flow: skip link first, dialog focus moves in and back out', 'no contrast violation in any of the five themes', 'stored-XSS payload stays inert in every view, the edit form and search', 'master plan: create, add phase, reorder phases, link work, search, delete label without losing work', 'concurrent 409 write merges both devices instead of dropping the local edit', 'enforcing Content-Security-Policy causes no refusals, console errors or failed requests', 'home screen matches the committed visual signature (16x16 colour grid, tolerance 48 max / 10 mean)', '200% zoom (720px CSS) reflows without horizontal scrolling on four views', 'two devices converge through one cloud and the second names the other as its source', 'no uncaught runtime errors'],
+      checks: ['app boot/splash exit', 'six-item navigation', 'glass lens covers the active tab, keeps the capsule rim visible and hides on a tabless view', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', '44x44 target size on every phone view', 'safe-area layout baseline', 'no horizontal overflow', 'glass lens re-measures at 320px without clipping a label', 'zero WCAG 2.1 A/AA violations on every view', 'keyboard-only flow: skip link first, dialog focus moves in and back out', 'no contrast violation in any of the five themes', 'stored-XSS payload stays inert in every view, the edit form and search', 'master plan: create, add phase, reorder phases, link work, search, delete label without losing work', 'concurrent 409 write merges both devices instead of dropping the local edit', 'enforcing Content-Security-Policy causes no refusals, console errors or failed requests', 'home screen matches the committed visual signature (16x16 colour grid, tolerance 48 max / 10 mean)', '200% zoom (720px CSS) reflows without horizontal scrolling on four views', 'two devices converge through one cloud and the second names the other as its source', 'the shipped bundle is exercised past the coverage floor by real flows', 'no uncaught runtime errors'],
       visualBaseline,
       zoomViewports,
       twoDevices,
+      appCoverage,
       mobileMetrics,
       screenshots: ['artifacts/browser/desktop-1440x960.png', 'artifacts/browser/mobile-390x844.png']
     }, null, 2));

@@ -6,6 +6,8 @@ const root = path.resolve(__dirname, '..');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const html = read('index.html');
 const app = read('app.js');
+const appForms = read('app-forms.js');
+const appRuntime = read('app-runtime.js');
 const core = read('core.js');
 const orbLoader = read('orb-loader.js');
 const buildScript = read('../vercel-build.sh');
@@ -776,16 +778,16 @@ test('the modal never steals focus after the user starts typing', () => {
 });
 
 test('the entity dialog uses one themed option picker instead of native selects', () => {
-  assert.match(app, /function selectMarkup\(label, name, value, options, full, required, hint\)/,
+  assert.match(appForms, /function selectMarkup\(label, name, value, options, full, required, hint\)/,
     'every entity form select must render through the shared picker');
-  assert.match(app, /role="combobox"/);
-  assert.match(app, /aria-haspopup="listbox"/);
-  assert.match(app, /role="listbox"/);
-  assert.match(app, /role="option" tabindex="-1"/);
-  assert.match(app, /<input type="hidden" name="\$\{escapeHTML\(name\)\}"/,
+  assert.match(appForms, /role="combobox"/);
+  assert.match(appForms, /aria-haspopup="listbox"/);
+  assert.match(appForms, /role="listbox"/);
+  assert.match(appForms, /role="option" tabindex="-1"/);
+  assert.match(appForms, /<input type="hidden" name="\$\{escapeHTML\(name\)\}"/,
     'the picker must submit through a named hidden input so FormData keeps working');
-  assert.match(app, /function commitSelectOption/, 'choosing an option needs a single commit path');
-  assert.match(app, /function positionSelectMenu/, 'the popup must stay attached to its trigger');
+  assert.match(appForms, /function commitSelectOption/, 'choosing an option needs a single commit path');
+  assert.match(appForms, /function positionSelectMenu/, 'the popup must stay attached to its trigger');
   assert.match(app, /syncFormDependencies\(name\)/, 'dependent fields must react to a committed option');
 });
 
@@ -886,19 +888,22 @@ test('user-supplied text inside generated markup always goes through an escaping
 
   let sinks = 0;
   const offenders = [];
-  while (sink.exec(app)) {
+  // The form layer moved to its own file, so the audit walks both sources: a
+  // guard that skips a module is a guard that stops protecting it.
+  const markup = app + '\n' + appForms;
+  while (sink.exec(markup)) {
     sinks++;
     const exprs = [];
-    readTemplate(app, sink.lastIndex, exprs);
+    readTemplate(markup, sink.lastIndex, exprs);
     for (const expr of exprs) {
       if (!userField.test(expr.body) || safeHelper.test(expr.body)) continue;
-      const line = app.slice(0, expr.at).split(/\r?\n/).length;
+      const line = markup.slice(0, expr.at).split(/\r?\n/).length;
       offenders.push(line + ': ${' + expr.body.trim().replace(/\s+/g, ' ').slice(0, 90) + '}');
     }
   }
   assert.ok(sinks >= 20, 'the audit must actually walk the HTML sinks, found ' + sinks);
   assert.deepEqual(offenders, [], 'user text reaches markup without escaping: ' + offenders.join(' | '));
-  assert.match(app, /\[&<>"'\]/, 'escaping must cover quotes as well as angle brackets');
+  assert.match(appRuntime, /\[&<>"'\]/, 'escaping must cover quotes as well as angle brackets');
   assert.match(app, /parsed\.protocol === 'https:' \|\| parsed\.protocol === 'http:'/, 'only http(s) links may be rendered');
 });
 
@@ -1066,7 +1071,8 @@ test('the production build collapses the deferred modules into one ordered kerne
   const sourceTags = bundler.deferredScripts(html);
   const sources = sourceTags.map(tag => tag.src).filter(src => src !== 'orb-loader.js');
   assert.deepEqual(sources, ['time-engine.js', 'core.js', 'execution-engine.js', 'project-engine.js', 'plan-engine.js',
-    'data-layer.js', 'life-domain-engine.js', 'charts.js', 'glass-fold.js', 'app.js', 'notifications.js', 'settings.js'],
+    'data-layer.js', 'life-domain-engine.js', 'charts.js', 'glass-fold.js', 'app-runtime.js', 'app-forms.js',
+    'app.js', 'notifications.js', 'settings.js'],
     'the kernel must keep the document order of index.html');
   assert.equal(sourceTags[0].src, 'orb-loader.js', 'the splash orb keeps its own leading tag');
 
@@ -1105,7 +1111,7 @@ test('the production build collapses the deferred modules into one ordered kerne
       return strictSource(source) ? code.replace(/^['"]use strict['"];\r?\n/, '').trim() : code.replace(/\s+$/, '');
     };
     const strictModules = sources.filter(strictSource);
-    assert.deepEqual(strictModules, ['app.js', 'settings.js'], 'the strict modules must be known to the test');
+    assert.deepEqual(strictModules, ['app-runtime.js', 'app-forms.js', 'app.js', 'settings.js'], 'the strict modules must be known to the test');
     assert.equal(kernel.split(bundler.STRICT_WRAPPER_PREFIX).length - 1, strictModules.length,
       'every strict module keeps exactly one directive-prologue wrapper');
     for (const source of strictModules) {

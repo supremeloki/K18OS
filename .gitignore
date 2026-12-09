@@ -1,6 +1,7 @@
 node_modules/
 public/
 artifacts/
+coverage/
 .vercel/
 *.log
 .DS_Store

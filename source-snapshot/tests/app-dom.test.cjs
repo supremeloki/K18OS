@@ -1,0 +1,238 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { boot } = require('./dom-harness.cjs');
+
+test('the shell boots with a real DOM and renders the dashboard', async () => {
+  const app = boot();
+  try {
+    await app.flush();
+    assert.ok(app.window.K18OS, 'the app must publish its diagnostic surface');
+    const state = app.window.K18OS.getState();
+    assert.ok(Array.isArray(state.projects), 'a booted workspace has a project collection');
+    assert.equal(app.document.body.classList.contains('app-booting'), false, 'the boot flag must be cleared');
+    assert.ok(app.document.querySelector('#view-home'), 'the home view exists in the shell');
+    assert.deepEqual(app.errors, [], 'booting must not log an error: ' + app.errors.join(' | '));
+  } finally {
+    app.teardown();
+  }
+});
+
+test('a project created through the modal reaches state and local storage', async () => {
+  const app = boot();
+  try {
+    await app.flush();
+    const { window, document } = app;
+    window.K18OS.navigate('home');
+    await app.flush();
+    document.querySelector('#view-home [data-go="projects"]').click();
+    await app.flush();
+    document.querySelector('#newProject').click();
+    await app.flush();
+    const name = document.querySelector('#formFields [name="name"]');
+    assert.ok(name, 'the project form must render its name field');
+    name.value = 'پروژهٔ آزمایشی';
+    name.dispatchEvent(new window.Event('input', { bubbles: true }));
+    document.querySelector('#entityForm button[type="submit"]').click();
+    await app.flush(6);
+    const state = window.K18OS.getState();
+    assert.ok(state.projects.some(project => project.name === 'پروژهٔ آزمایشی'),
+      'the submitted project must be in state: ' + JSON.stringify(state.projects.map(p => p.name)));
+    const stored = JSON.parse(app.storage.getItem('k18os.v4'));
+    assert.ok(stored.projects.some(project => project.name === 'پروژهٔ آزمایشی'), 'the project must be persisted');
+    assert.equal(document.querySelector('#modal').classList.contains('open'), false, 'saving closes the modal');
+  } finally {
+    app.teardown();
+  }
+});
+
+test('Escape closes the open modal', async () => {
+  const app = boot();
+  try {
+    await app.flush();
+    const { window, document } = app;
+    document.querySelector('#newProject').click();
+    await app.flush();
+    assert.equal(document.querySelector('#modal').classList.contains('open'), true, 'the modal must be open first');
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await app.flush();
+    assert.equal(document.querySelector('#modal').classList.contains('open'), false, 'Escape must close the dialog');
+  } finally {
+    app.teardown();
+  }
+});
+
+async function addProject(app, name) {
+  const { document } = app;
+  app.window.K18OS.navigate('home');
+  await app.flush();
+  document.querySelector('#view-home [data-go="projects"]').click();
+  await app.flush();
+  document.querySelector('#newProject').click();
+  await app.flush();
+  const field = document.querySelector('#formFields [name="name"]');
+  assert.ok(field, 'the project form must expose a name field');
+  field.value = name;
+  field.dispatchEvent(new app.window.Event('input', { bubbles: true }));
+  document.querySelector('#entityForm button[type="submit"]').click();
+  await app.flush(6);
+  const project = app.window.K18OS.getState().projects.find(item => item.name === name);
+  assert.ok(project, 'the project helper must create a record: ' + name);
+  return project;
+}
+
+test('every destination renders its own view and crumb', async () => {
+  const app = boot();
+  try {
+    await app.flush();
+    const views = ['home', 'execution', 'projects', 'plans', 'domains', 'calendar', 'exam', 'hub', 'review', 'settings'];
+    for (const view of views) {
+      app.window.K18OS.navigate(view);
+      await app.flush();
+      const section = app.document.querySelector('#view-' + view);
+      assert.ok(section, 'the shell must contain the ' + view + ' view');
+      assert.ok(section.classList.contains('active'), view + ' must be the active view');
+      assert.ok(app.document.querySelector('#crumb').textContent.trim().length > 0, view + ' must set a breadcrumb');
+    }
+    assert.deepEqual(app.errors, [], 'navigation must not raise errors: ' + app.errors.join(' | '));
+  } finally {
+    app.teardown();
+  }
+});
+
+test('the treemap renders tiles, takes the keyboard, and stays cleared after a render', async () => {
+  const app = boot();
+  try {
+    await app.flush();
+    await addProject(app, 'پروژهٔ الف');
+    await addProject(app, 'پروژهٔ ب');
+    app.window.K18OS.navigate('home');
+    await app.flush(4);
+    const { window, document } = app;
+    const svg = document.querySelector('#projectTreemapSvg');
+    assert.ok(svg, 'the portfolio must render as a treemap once projects exist');
+    const cells = svg.querySelectorAll('[data-treemap-cell]');
+    assert.ok(cells.length >= 2, 'both projects must appear as tiles');
+
+    svg.focus();
+    svg.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    await app.flush();
+    assert.ok(svg.getAttribute('aria-activedescendant'), 'an arrow key must move the cursor');
+
+    svg.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await app.flush();
+    assert.equal(svg.getAttribute('aria-activedescendant'), null, 'Escape must clear the cursor');
+
+    // A re-render under a resting pointer used to replay pointerover and restore
+    // the selection; the cursor must stay cleared.
+    svg.dispatchEvent(new window.MouseEvent('pointerover', { bubbles: true }));
+    document.querySelector('#projectTreemapSvg').dispatchEvent(new window.MouseEvent('pointerover', { bubbles: true }));
+    window.K18OS.render();
+    await app.flush();
+    assert.equal(
+      document.querySelector('#projectTreemapSvg').getAttribute('aria-activedescendant'),
+      null,
+      'a replayed pointerover must not re-select a tile the user cleared'
+    );
+
+    // A real pointermove is still allowed to select.
+    const second = document.querySelectorAll('#projectTreemapSvg [data-treemap-cell]')[1];
+    second.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true }));
+    await app.flush();
+    assert.equal(
+      document.querySelector('#projectTreemapSvg').getAttribute('aria-activedescendant'),
+      'treemap-cell-1',
+      'a real pointermove must select the tile under the pointer'
+    );
+  } finally {
+    app.teardown();
+  }
+});
+
+test('deleting a project removes it and records a tombstone', async () => {
+  const app = boot();
+  try {
+    await app.flush();
+    const project = await addProject(app, 'پروژهٔ حذف‌شدنی');
+    app.window.K18OS.openModal('project', project.id);
+    await app.flush();
+    const remove = app.document.querySelector('#formFields [data-delete-project]');
+    assert.ok(remove, 'the edit form must offer a delete action');
+    remove.click();
+    await app.flush();
+    app.document.querySelector('#confirmAccept').click();
+    await app.flush(6);
+
+    const state = app.window.K18OS.getState();
+    assert.equal(state.projects.some(item => item.id === project.id), false, 'the project must leave state');
+    const tombstones = JSON.parse(app.storage.getItem('k18os.deleted-records.v1') || '[]');
+    assert.ok(tombstones.some(entry => entry.recordId === project.id && entry.collection === 'projects'), 'the deletion must be recorded so a merge cannot resurrect it');
+    const stored = JSON.parse(app.storage.getItem('k18os.v4'));
+    assert.equal(stored.projects.some(item => item.id === project.id), false, 'the deletion must be persisted');
+  } finally {
+    app.teardown();
+  }
+});
+
+test('export builds a real backup document from the live workspace', async () => {
+  const app = boot();
+  try {
+    await app.flush();
+    await addProject(app, 'پروژهٔ پشتیبان');
+    const { window } = app;
+    let captured = null;
+    window.URL.createObjectURL = blob => { captured = blob; return 'blob:k18os-test'; };
+    window.URL.revokeObjectURL = () => {};
+    app.document.querySelector('#exportData').click();
+    await app.flush(4);
+    assert.ok(captured, 'export must create a blob');
+    const payload = JSON.parse(await captured.text());
+    assert.ok(Array.isArray(payload.data?.projects), 'the backup must carry the project collection');
+    assert.ok(payload.data.projects.some(item => item.name === 'پروژهٔ پشتیبان'), 'the backup must contain the live record');
+    assert.ok(payload.exportedAt || payload.app || payload.schemaVersion, 'the backup must identify itself');
+  } finally {
+    app.teardown();
+  }
+});
+
+test('search opens, filters the workspace and closes on Escape', async () => {
+  const app = boot();
+  try {
+    await app.flush();
+    await addProject(app, 'پروژهٔ جست‌وجو');
+    const { window, document } = app;
+    document.querySelector('#searchBtn').click();
+    await app.flush();
+    assert.equal(document.querySelector('#searchOverlay').hidden, false, 'the search dialog must open');
+    const input = document.querySelector('#searchInput');
+    input.value = 'جست‌وجو';
+    input.dispatchEvent(new window.Event('input', { bubbles: true }));
+    await app.flush();
+    assert.ok(document.querySelector('#searchResults').querySelectorAll('button, a, article').length > 0,
+      'a matching term must list results: ' + document.querySelector('#searchResults').textContent.trim());
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await app.flush();
+    assert.equal(document.querySelector('#searchOverlay').hidden, true, 'Escape must close the search dialog');
+  } finally {
+    app.teardown();
+  }
+});
+
+test('calendar mode switches the visible calendar and its pressed state', async () => {
+  const app = boot();
+  try {
+    await app.flush();
+    const { window, document } = app;
+    window.K18OS.setCalendarMode('month');
+    await app.flush();
+    assert.equal(document.querySelector('#monthCalendarView').hidden, false, 'the month calendar must show');
+    assert.equal(document.querySelector('#weekCalendarView').hidden, true, 'the week calendar must hide');
+    assert.equal(document.querySelector('#showMonthView').getAttribute('aria-pressed'), 'true');
+    window.K18OS.setCalendarMode('week');
+    await app.flush();
+    assert.equal(document.querySelector('#weekCalendarView').hidden, false, 'the week calendar must come back');
+    assert.equal(document.querySelector('#showWeekView').getAttribute('aria-pressed'), 'true');
+  } finally {
+    app.teardown();
+  }
+});

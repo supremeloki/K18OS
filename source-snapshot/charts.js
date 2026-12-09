@@ -3,6 +3,9 @@
   const api = factory(root.K18Core);
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.K18Charts = api;
+  // The UMD factory is the module scope: its budget is the file-level max-lines
+  // ratchet, so a per-function ceiling would only restate it.
+  // eslint-disable-next-line max-lines-per-function
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (Core) {
   'use strict';
 

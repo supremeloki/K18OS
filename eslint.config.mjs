@@ -6,7 +6,7 @@ import js from '@eslint/js';
 // code, duplicate keys, case fallthrough), not for a house style.
 export default [
   {
-    ignores: ['node_modules/**', 'public/**', 'artifacts/**', '.deploy/**', 'docs/**']
+    ignores: ['node_modules/**', 'public/**', 'artifacts/**', 'docs/**']
   },
   {
     files: ['source-snapshot/*.js'],
@@ -75,7 +75,17 @@ export default [
       // for call-site symmetry; that is not a defect worth failing a release.
       'no-unused-vars': ['error', { args: 'none', caughtErrors: 'all', caughtErrorsIgnorePattern: '^_' }],
       'no-empty': ['error', { allowEmptyCatch: true }],
-      'no-prototype-builtins': 'off'
+      'no-prototype-builtins': 'off',
+      // Ratchets, not targets: these are the measured ceilings of today's files.
+      // app.js is 3,648 code lines (comments and blanks excluded) after the
+      // dispatcher splits, so 3,800 is the real headroom. A new 250-line function
+      // or a 4,000-code-line module fails the build, and the number may only go
+      // down as the shell is split further.
+      'max-lines': ['error', { max: 3800, skipBlankLines: true, skipComments: true }],
+      'max-lines-per-function': ['error', { max: 240, skipBlankLines: true, skipComments: true }],
+      // 60 is the measured ceiling of the worst engine function; the three form
+      // handlers above it carry an explicit disable with the reason and the plan.
+      complexity: ['error', 60]
     }
   },
   {
