@@ -472,15 +472,20 @@ body{font-family:"Vazirmatn",Tahoma,Arial,sans-serif;letter-spacing:0}
    still receives the paint, so boot-time layout shifts are not visible and
    cannot count against CLS. */
 body.app-booting .app,body.app-booting #mobileNav{visibility:hidden}
-.boot-screen{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:auto;padding:calc(24px + env(safe-area-inset-top)) 20px calc(22px + env(safe-area-inset-bottom));background:var(--bg);color:var(--text);opacity:1;visibility:visible;transition:opacity .3s var(--motion-ease,cubic-bezier(.2,.7,.2,1)),transform .3s var(--motion-ease,cubic-bezier(.2,.7,.2,1))}
+.boot-screen{position:fixed;inset:0;z-index:9999;display:grid;place-items:safe center;overflow:auto;padding:calc(24px + env(safe-area-inset-top)) 20px calc(22px + env(safe-area-inset-bottom));background:var(--bg);color:var(--text);opacity:1;visibility:visible;transition:opacity .3s var(--motion-ease,cubic-bezier(.2,.7,.2,1)),transform .3s var(--motion-ease,cubic-bezier(.2,.7,.2,1))}
 .boot-screen--leaving{opacity:0;pointer-events:none;transform:scale(1.015)}
 .boot-aura{position:absolute;inset:0;pointer-events:none;background:radial-gradient(60% 45% at 50% 36%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 70%),radial-gradient(40% 30% at 50% 80%,color-mix(in srgb,var(--blue,#86bfe8) 10%,transparent),transparent 70%)}
+/* A 4% turbulence dither over the two radial gradients. On a dark OLED panel the
+   gradients step in visible bands; 100px of noise breaks the steps without
+   reading as texture. It is a data URI, so it costs no request and CSP allows it
+   (img-src 'self' data: blob:). */
+.boot-aura::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.04;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23n)'/%3E%3C/svg%3E");background-size:100px 100px;mix-blend-mode:overlay}
 .boot-content{position:relative;display:flex;width:100%;max-width:24rem;flex-direction:column;align-items:center;gap:20px;text-align:center}
 .boot-marks{display:flex;flex-direction:column;align-items:center;gap:20px;transition:opacity .2s;opacity:0}
 .boot-marks.is-ready{opacity:1}
 .boot-emblem-wrap{position:relative;display:flex;align-items:center;justify-content:center}
-.boot-halo{position:absolute;width:15rem;height:15rem;border-radius:999px;background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 22%,transparent),transparent 72%);filter:blur(14px);animation:boot-breathe 3.4s ease-in-out infinite}
-.boot-ring{position:absolute;width:12.5rem;height:12.5rem;border-radius:999px;background:conic-gradient(from 0deg,transparent 0deg,var(--accent) 90deg,transparent 180deg);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));animation:boot-sweep 4s linear infinite}
+.boot-halo{position:absolute;width:calc(100% + 78px);height:calc(100% + 78px);border-radius:999px;background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 22%,transparent),transparent 72%);filter:blur(14px);animation:boot-breathe 3.4s ease-in-out infinite}
+.boot-ring{position:absolute;width:calc(100% + 26px);height:calc(100% + 26px);border-radius:999px;background:conic-gradient(from 0deg,transparent 0deg,var(--accent) 90deg,transparent 180deg);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));animation:boot-sweep 4s linear infinite}
 .boot-emblem-face{position:relative;padding:8px;border:1px solid color-mix(in srgb,var(--line) 60%,transparent);border-radius:999px;background:color-mix(in srgb,var(--bg) 70%,transparent);box-shadow:0 18px 60px #0005}
 .boot-emblem{display:block;width:9rem;height:9rem;border-radius:999px;user-select:none}
 .boot-maker{display:flex;align-items:center;gap:12px}
@@ -492,20 +497,25 @@ body.app-booting .app,body.app-booting #mobileNav{visibility:hidden}
 .boot-title-block{display:grid;gap:2px}
 .boot-wordmark{margin:0;direction:ltr;font-size:30px;line-height:1.1;font-weight:700;letter-spacing:-.03em;color:var(--text)}
 .boot-wordmark span{color:var(--accent)}
-.boot-tagline{margin:0;font-size:13px;color:var(--muted)}
+.boot-tagline{margin:0;font-size:14px;color:var(--muted)}
 .boot-progress-wrap{width:100%}
 .boot-progress{margin-bottom:4px}
 .boot-wave{display:flex;height:40px;align-items:center;justify-content:center;gap:6px}
 .boot-wave span{display:block;width:6px;height:var(--h,8px);border-radius:999px;background:color-mix(in srgb,var(--accent) 80%,transparent);animation:boot-wave 1.2s ease-in-out infinite;animation-delay:calc(var(--i) * .09s)}
 .boot-wave.is-still span{animation:none}
 .boot-stage-row{display:flex;justify-content:center;gap:12px;font-size:12px;color:var(--muted)}
-.boot-skip{width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:999px;background:transparent;color:var(--muted)}
-.boot-skip:hover{background:var(--surface2);color:var(--text)}
+.boot-skip{width:44px;height:44px;display:grid;place-items:center;border-radius:999px;color:var(--muted)}
+.boot-skip:hover{color:var(--accent)}
 .boot-skip svg{width:16px;height:16px}
 @keyframes boot-sweep{to{transform:rotate(360deg)}}
 @keyframes boot-breathe{0%,100%{opacity:.45;transform:scale(.96)}50%{opacity:.8;transform:scale(1.05)}}
 @keyframes boot-wave{0%,100%{height:8px}50%{height:24px}}
 @media(min-width:700px){.boot-emblem{width:11rem;height:11rem}.boot-maker-badge{width:5rem;height:5rem}}
+/* Short viewports: a landscape phone (844x390) or a 640x320 window cannot show a
+   521px composition. Shrink the marks and drop the tagline so the skip button
+   stays above the fold instead of below a scroll. */
+@media(max-height:620px){.boot-screen{padding:calc(14px + env(safe-area-inset-top)) 20px calc(14px + env(safe-area-inset-bottom))}.boot-content,.boot-marks{gap:12px}.boot-emblem{width:6.5rem;height:6.5rem}.boot-maker-badge{width:3.5rem;height:3.5rem}.boot-maker-small{font-size:15px}.boot-maker-name{font-size:24px}.boot-tagline{display:none}.boot-wave{height:28px}}
+@media(max-height:400px){.boot-content,.boot-marks{gap:8px}.boot-emblem{width:4.5rem;height:4.5rem}.boot-maker-badge{width:2.5rem;height:2.5rem}.boot-maker-small{font-size:12px}.boot-maker-name{font-size:18px}.boot-wordmark{font-size:22px}.boot-tagline{display:none}.boot-wave{height:20px}.boot-stage-row{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.boot-screen{transition:none}.boot-halo,.boot-ring,.boot-wave span{animation:none}}
 
 
