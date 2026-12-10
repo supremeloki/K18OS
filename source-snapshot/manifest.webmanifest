@@ -5,7 +5,7 @@
   "description": "وب‌اپ شخصی قابل نصب روی اندروید؛ داشبورد، اجرا، هاب، تقویم و کنکور ارشد",
   "lang": "fa",
   "dir": "rtl",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
