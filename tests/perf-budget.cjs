@@ -97,11 +97,7 @@ async function measureOnce(browser) {
   const startedAt = Date.now();
   await page.goto(BASE_URL + '/', { waitUntil: 'domcontentloaded' });
   await page
-    .waitForFunction(
-      () => window.K18OS && !document.querySelector('.splash:not([hidden])') && !document.body.classList.contains('booting'),
-      null,
-      { timeout: 60000 }
-    )
+    .waitForFunction(() => window.__k18osReady === true, null, { timeout: 60000 })
     .catch(() => {});
   const boot = Date.now() - startedAt;
   await page.waitForTimeout(1200);

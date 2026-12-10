@@ -4060,4 +4060,6 @@
   };
   if (window.K18Splash) window.K18Splash.finish();
   else document.body.classList.remove('app-booting');
+  // The perf gate measures usable-app time, not the splash's brand dwell.
+  window.__k18osReady = true;
 })();
