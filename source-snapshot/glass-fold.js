@@ -254,6 +254,18 @@
     });
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
-  else boot();
+  // The shader is decoration. Compiling it at DOMContentLoaded puts a WebGL
+  // program build on the same thread as the first app render, exactly when LCP
+  // and TBT are measured. Wait for the load event, then for an idle slice; the
+  // CSS gradient fallback is already painted underneath. The timeout keeps a
+  // busy tab from postponing the backdrop forever.
+  const schedule = () => {
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(boot, { timeout: 1800 });
+    } else {
+      window.setTimeout(boot, 300);
+    }
+  };
+  if (document.readyState === 'complete') schedule();
+  else window.addEventListener('load', schedule, { once: true });
 })();

@@ -140,41 +140,54 @@ test('the remaining app sections share solid surfaces, a consistent palette and 
   assert.ok(designSystem.includes('font-size:17px'));
 });
 
-test('initial splash uses the ThinkingOrbs Composing canvas and clears as soon as boot is ready', () => {
+test('the boot screen mirrors Article Finder: emblem, maker mark, wave and three real stages', () => {
   assert.match(html, /id="appSplash"/);
-  assert.match(html, /id="thinkingOrb"/);
-  assert.match(html, /PERSONAL OPERATING SYSTEM/);
-  assert.match(html, /در حال آماده‌سازی فضای کاری/);
+  assert.match(html, /id="bootEmblem"/, 'the emblem is the first thing the splash paints');
+  assert.match(html, /class="boot-maker-badge" src="mk18-badge\.webp"/, 'the maker badge ships beside the emblem');
+  assert.match(html, /Cooked Up By/);
+  assert.match(html, /MK18\.Dev/);
+  assert.match(html, /class="boot-wordmark"/);
+  assert.equal((html.match(/class="boot-wave"/) || []).length, 1, 'the wave must exist exactly once');
+  assert.equal((html.match(/--i:\d;--h:/g) || []).length, 9, 'the wave is nine bars with the symmetric profile');
+  assert.match(html, /id="bootSkip" aria-label="رد کردن"/, 'the splash is dismissable by pointer and keyboard');
   assert.ok(html.includes('orb-loader.js'));
-  assert.match(orbLoader, /LANES = 12/);
-  assert.match(orbLoader, /SEGS = 44/);
-  assert.match(orbLoader, /GHOSTS = 38/);
   assert.match(orbLoader, /prefers-reduced-motion/);
+  assert.match(orbLoader, /'بارگذاری نشان‌ها', 'آماده‌سازی فونت', 'آماده‌سازی فضای کاری'/,
+    'the splash reports the three real steps, not a fake percentage');
+  assert.match(orbLoader, /image\.decode\(\)/, 'both marks must decode before they are shown');
+  assert.match(orbLoader, /document\.fonts\.ready/, 'the splash waits for the real webfont, not a timer');
+  assert.match(orbLoader, /window\.K18Splash = \{/);
   assert.ok(app.includes('if (window.K18Splash) window.K18Splash.finish();'));
+  assert.match(orbLoader, /window\.__k18osReady = true/, 'the splash marks the usable-app moment for the perf gate');
+  assert.match(app, /window\.__k18osReady = true/, 'a missing splash module must still mark the app usable');
   assert.ok(sw.includes('orb-loader.js'));
-  assert.ok(buildScript.includes('source-snapshot/orb-loader.js'), 'production build must copy the orb loader');
+  assert.ok(sw.includes('mk18-badge.webp'), 'the maker badge must be part of the offline shell');
+  assert.ok(sw.includes('boot-emblem.webp'), 'the splash emblem must be part of the offline shell');
+  assert.ok(buildScript.includes('source-snapshot/orb-loader.js'), 'production build must copy the boot loader');
   assert.ok(buildScript.includes("test -s public/index.html"));
   assert.ok(buildScript.includes("test -s public/orb-loader.js"));
-  assert.ok(buildScript.includes("grep -q 'id=") && buildScript.includes("thinkingOrb"), 'production build must assert the orb canvas is shipped');
+  assert.ok(buildScript.includes("test -s public/mk18-badge.webp"), 'production build must ship the badge');
+  assert.ok(buildScript.includes("test -s public/boot-emblem.webp"), 'production build must ship the splash emblem');
+  assert.ok(buildScript.includes('id="bootEmblem"') && buildScript.includes('id="bootSkip"'),
+    'production build must assert the new splash markup is shipped');
   assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 250' public/orb-loader.js"));
 
   assert.match(sw, /k18os-v6-1-6-0-release-\d+/, 'shell cache must be versioned so updates purge stale assets');
   assert.match(orbLoader, /MIN_VISIBLE_MS = 250/);
   assert.match(orbLoader, /BOOT_TIMEOUT_MS = 8000/);
-  assert.match(orbLoader, /splashRecovery/);
-  // The orb animation used to build a fresh object and a fresh `rgb(...)` string
-  // for every dot on every frame, at 60 fps, on the same thread that is still
-  // parsing the app. The canvas now reuses one pool and one grey ramp at 30 fps.
-  assert.match(orbLoader, /const GRAY = new Array\(256\)/, 'the dot ramp must be precomputed once');
-  assert.match(orbLoader, /fillStyle=GRAY\[channel\]/, 'drawing must not format a color string per dot');
-  assert.match(orbLoader, /const FRAME_MS = 1000 \/ 30/, 'the splash canvas must run at half rate');
-  assert.equal((orbLoader.match(/rgb\(\$\{channel\}/g) || []).length, 1, 'the grey ramp must be the only place a dot color is formatted');
-  assert.match(html, /class="splash-card"/);
+  assert.match(orbLoader, /SEEN_KEY = 'k18os-boot-seen'/);
+  assert.match(orbLoader, /seenBefore\(\) \? 3000 : 6000/, 'a return visit in the same session is shorter');
+  assert.match(orbLoader, /REDUCED\?\.matches \? 600/, 'reduced motion shortens the brand moment');
+  assert.match(orbLoader, /event\.key === 'Escape' \|\| event\.key === 'Enter' \|\| event\.key === ' '/,
+    'Escape, Enter and Space all dismiss the splash');
+  assert.match(orbLoader, /addEventListener\('pointerdown', onClick\)/, 'a deliberate click dismisses the splash');
+  assert.doesNotMatch(html, /id="thinkingOrb"/, 'the canvas orb is gone from the splash');
+  assert.doesNotMatch(orbLoader, /LANES = 12|SEGS = 44|GHOSTS = 38/, 'the old canvas renderer must not linger');
   assert.match(html, /rel="preload" href="fonts\/vazirmatn-arabic\.woff2"/, 'the splash and shell share the self-hosted typefaces');
-  assert.match(read('styles.css'), /\.splash-card/);
-  assert.match(orbLoader, /performance\.now\(\) - splashStartedAt/);
-  assert.match(orbLoader, /Math\.max\(0, MIN_VISIBLE_MS - elapsed\)/);
-  assert.ok(Number(orbLoader.match(/MIN_VISIBLE_MS = (\d+)/)[1]) <= 3000, 'splash must not block first use for long');
+  assert.match(read('styles.css'), /\.boot-screen\{/);
+  assert.match(read('styles.css'), /@keyframes boot-wave/);
+  assert.match(read('styles.css'), /@media\(prefers-reduced-motion:reduce\)\{\.boot-screen\{transition:none\}/,
+    'reduced motion must not animate the splash');
   const design = read('design-system.css');
   assert.match(design, /\.modal-backdrop\{z-index:100\}/, 'task dialog must stack above the mobile navigation');
   assert.match(read('styles.css'), /\.mobile-nav\{[\s\S]*?z-index:60/, 'mobile navigation keeps its own layer');
@@ -751,7 +764,6 @@ test('release metadata stays aligned across the shell, build script and test sui
   assert.match(version, /^\d+\.\d+\.\d+(?:\.\d+)?$/, 'the build label is semver with an optional fourth segment; this private package is never published');
   assert.equal(rootPackage.version, version, 'root and PWA packages must declare the same version');
   assert.ok(html.includes('K18OS V' + version), 'title must carry the canonical version');
-  assert.ok(html.includes('VERSION ' + version), 'splash footer must carry the canonical version');
   assert.ok(buildScript.includes('K18OS V' + version), 'build gate must assert the canonical version');
   const persianVersion = version.split('.').map(part => part.replace(/\d/g, digit => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)])).join('.');
   assert.ok(html.includes('نسخهٔ ' + persianVersion), 'Persian UI must show the canonical version');
@@ -978,8 +990,9 @@ test('the shell stays unpainted until boot completes, then reveals in one frame'
   assert.ok(styles.includes('body.app-booting .app,body.app-booting #mobileNav{visibility:hidden}'),
     'the app shell must stay unpainted so boot reflow does not count as CLS');
   assert.match(orb, /document\.body\.classList\.remove\('app-booting'\)/);
-  assert.match(orb, /requestAnimationFrame\(\(\) => window\.requestAnimationFrame\(reveal\)\)/, 'reveal after a full layout frame');
-  assert.match(orb, /window\.setTimeout\(reveal, 600\)/, 'background tabs need a failsafe reveal');
+  assert.match(orb, /splash\.classList\.add\('boot-screen--leaving'\)/, 'the splash fades out on the GPU instead of popping');
+  assert.match(orb, /window\.setTimeout\(\(\) => splash\.remove\(\), REDUCED\?\.matches \? 0 : 320\)/,
+    'removal waits for the 320ms leave transition');
   assert.match(app, /else document\.body\.classList\.remove\('app-booting'\)/, 'boot must not trap the shell when the splash module is unavailable');
   assert.ok((orb.match(/classList\.remove\('app-booting'\)/g) || []).length >= 2,
     'a stalled boot must reveal the shell instead of leaving it invisible');
@@ -1219,6 +1232,8 @@ test('the release gate owns a named payload budget and a lab performance budget'
   assert.match(budget, /\*\*\/\*/, 'the artifact budget must cover the whole directory');
   const perf = read('../tests/perf-budget.cjs');
   assert.match(perf, /lcp: 2500/, 'LCP budget must stay at 2.5s');
+  assert.match(perf, /window\.__k18osReady === true/, 'boot is the usable-app moment, not the splash brand dwell');
+  assert.doesNotMatch(perf, /\.splash:not\(\[hidden\]\)/, 'the gate must not wait on a removed splash selector');
   assert.match(perf, /PERF_ENFORCE/, 'the lab run must be enforceable in CI');
   const workflow = read('../.github/workflows/deploy.yml');
   assert.match(workflow, /PERF_ENFORCE: "1"/, 'CI must enforce the performance budget, not only report it');

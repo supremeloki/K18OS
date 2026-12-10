@@ -2,7 +2,7 @@
 const CACHE_NAME = 'k18os-v6-1-6-0-release-1';
 const APP_SHELL = [
   './', './index.html', './styles.css', './design-system.css', './orb-loader.js', './time-engine.js', './core.js', './execution-engine.js', './project-engine.js', './plan-engine.js', './data-layer.js', './life-domain-engine.js', './charts.js', './glass-fold.js', './app.js', './notifications.js', './settings.js',
-  './manifest.webmanifest', './icon.svg', './icon-180.png', './icon-192.webp', './icon-512.webp',
+  './manifest.webmanifest', './icon.svg', './icon-180.png', './icon-192.webp', './icon-512.webp', './boot-emblem.webp', './mk18-badge.webp',
   './fonts/sora-latin.woff2', './fonts/sora-latin-ext.woff2', './fonts/vazirmatn-arabic.woff2', './fonts/vazirmatn-latin.woff2', './fonts/vazirmatn-latin-ext.woff2'
 ];
 const NAVIGATION_TIMEOUT_MS = 4000;

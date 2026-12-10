@@ -59,6 +59,8 @@ cp source-snapshot/index.html \
    source-snapshot/icon-180.png \
    source-snapshot/icon-192.webp \
    source-snapshot/icon-512.webp \
+   source-snapshot/boot-emblem.webp \
+   source-snapshot/mk18-badge.webp \
    public/
 
 # Self-hosted webfonts: one local, cacheable origin instead of a third-party CSS chain.
@@ -99,7 +101,9 @@ grep -q '"type": "module"' package.json
 grep -q 'export default { fetch: handler };' api/state.js
 grep -q 'K18OS V6.1.6.0' public/index.html
 grep -q 'id="appSplash"' public/index.html
-grep -q 'id="thinkingOrb"' public/index.html
+grep -q 'id="bootEmblem"' public/index.html
+grep -q 'id="bootSkip"' public/index.html
+grep -q 'mk18-badge.webp' public/index.html
 grep -q 'orb-loader.js' public/index.html
 grep -q 'src="kernel.js" defer></script>' public/index.html
 test "$(grep -o 'src="kernel.js"' public/index.html | wc -l | tr -d ' ')" = 1
@@ -119,6 +123,8 @@ grep -q 'treemap-tile' public/kernel.js
 grep -q 'treemap-svg' public/design-system.css
 grep -q 'apple-touch-icon' public/index.html
 test -s public/icon-180.png
+test -s public/mk18-badge.webp
+test -s public/boot-emblem.webp
 grep -q 'mergeExternalSnapshot' public/kernel.js
 grep -q 'font-size:16px' public/design-system.css
 grep -q 'mobile-nav-lens{position:absolute' public/design-system.css
