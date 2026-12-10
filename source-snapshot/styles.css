@@ -486,6 +486,9 @@ body{font-family:"Vazirmatn",Tahoma,Arial,sans-serif;letter-spacing:0}
    still receives the paint, so boot-time layout shifts are not visible and
    cannot count against CLS. */
 body.app-booting .app,body.app-booting #mobileNav{visibility:hidden}
+/* The shell behind the splash is tall, so the document would show a scrollbar
+   next to a screen that cannot scroll. Lock the document while booting. */
+body.app-booting{overflow:hidden}
 .boot-screen{position:fixed;inset:0;z-index:9999;display:grid;place-items:safe center;overflow:auto;padding:calc(24px + env(safe-area-inset-top)) 20px calc(22px + env(safe-area-inset-bottom));background:var(--bg);color:var(--text);opacity:1;visibility:visible;transition:opacity .3s var(--motion-ease,cubic-bezier(.2,.7,.2,1)),transform .3s var(--motion-ease,cubic-bezier(.2,.7,.2,1))}
 .boot-screen--leaving{opacity:0;pointer-events:none;transform:scale(1.015)}
 .boot-aura{position:absolute;inset:0;pointer-events:none;background:radial-gradient(60% 45% at 50% 36%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 70%),radial-gradient(40% 30% at 50% 80%,color-mix(in srgb,var(--blue,#86bfe8) 10%,transparent),transparent 70%)}
