@@ -15,7 +15,6 @@
   const splash = document.getElementById('appSplash');
   if (!splash) return;
   const progress = document.getElementById('bootProgress');
-  const stageEl = document.getElementById('bootStage');
   const marks = document.getElementById('bootMarks');
   const wave = document.getElementById('bootWave');
   const skip = document.getElementById('bootSkip');
@@ -50,8 +49,9 @@
   }
   function paint() {
     const stage = Math.min(done, STAGES.length - 1);
+    // The splash carries no caption: the brand moment stays quiet and the stage
+    // is announced to assistive tech only, through the progressbar's value text.
     const label = done >= STAGES.length ? 'آماده' : STAGES[stage];
-    if (stageEl) stageEl.textContent = label;
     progress?.setAttribute('aria-valuetext', label);
   }
   function setDone(value) {

@@ -409,8 +409,17 @@
   }
 
   function setCloudStatus(message, detail = message) {
-    const status = $('#storageStatus'), info = $('#cloudSyncDetail');
-    if (status) status.textContent = message;
+    const status = $('#storageStatus'), info = $('#cloudSyncDetail'), shell = $('#localState');
+    // The header is chrome, not a log. It keeps one state dot and stays wordless
+    // while sync is healthy; only a state the user must act on earns a sentence.
+    // The full detail always lands in the settings card, where it belongs.
+    if (status) {
+      const needsAttention = /ناموفق|برقرار نشد|خطا/.test(message);
+      status.textContent = needsAttention ? message : '';
+      shell?.classList.toggle('is-warn', !needsAttention && /لازم است|در صف|آماده‌سازی|آفلاین/.test(message));
+      shell?.classList.toggle('is-error', needsAttention);
+      shell?.setAttribute('title', message);
+    }
     if (info) info.textContent = detail;
   }
 
