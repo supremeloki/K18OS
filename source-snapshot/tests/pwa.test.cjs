@@ -996,6 +996,8 @@ test('the shell stays unpainted until boot completes, then reveals in one frame'
     'self-hosted faces must keep their unicode-range so only used subsets download');
   assert.ok(styles.includes('body.app-booting .app,body.app-booting #mobileNav{visibility:hidden}'),
     'the app shell must stay unpainted so boot reflow does not count as CLS');
+  assert.ok(styles.includes('body.app-booting{overflow:hidden}'),
+    'a tall shell must not put a scrollbar beside a splash that cannot scroll');
   assert.match(orb, /document\.body\.classList\.remove\('app-booting'\)/);
   assert.match(orb, /splash\.classList\.add\('boot-screen--leaving'\)/, 'the splash fades out on the GPU instead of popping');
   assert.match(orb, /window\.setTimeout\(\(\) => splash\.remove\(\), REDUCED\?\.matches \? 0 : 320\)/,
