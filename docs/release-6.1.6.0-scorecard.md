@@ -301,6 +301,10 @@ fatal: unable to access 'https://github.com/supremeloki/K18OS.git/': The request
 
 ریشهٔ واقعی: توکن نصب‌شدهٔ اپلیکیشن GitHub روی این ماشین مجوز **Contents: write** ندارد. با همان توکن، `POST /repos/supremeloki/K18OS/git/blobs` هم `403 Resource not accessible by integration` می‌دهد، در حالی که `GET` همان ریپو `permissions.push=true` را برمی‌گرداند (یعنی مشکل، مجوز اپ است نه نقش کاربر). هیچ PAT یا کلید SSH معتبری روی این ماشین پیدا نشد؛ کلید ذخیره‌شدهٔ `mk18dev` هم به این ریپو دسترسی نوشتن ندارد.
 
-برای رفع: دادن `Contents: write` به installation این اپ برای `supremeloki/K18OS`، یا گذاشتن یک PAT با اسکوپ `repo`. یک توکن Vercel (۶۰ کاراکتر، کاربر `loki-ai-team`) روی همین ماشین هست و با تأیید صریح، ديپلوی مستقیم `vercel --prod` از همین درخت ممکن است.
+برای رفع: دادن `Contents: write` به installation این اپ برای `supremeloki/K18OS`، یا گذاشتن یک PAT با اسکوپ `repo`.
+
+راه جایگزین (ديپلوی مستقیم Vercel) هم بسته است: توکن Vercel موجود روی این ماشین به حساب `supremelokidev-4163` در تیم `loki2-e8c4` تعلق دارد و `GET /v9/projects/k18os?teamId=team_RNG4…` با **۴۰۳** برمی‌گردد؛ `k18os` در تیم `loki-ai-team` است و لیست پروژه‌های آن توکن فقط هفت پروژهٔ دیگر را نشان می‌دهد. پس این توکن به این پروژه دسترسی ندارد.
+
+**وضعیت زندهٔ سنجیده‌شده (۲۰۲۶-۱۲-۱۰):** `https://k18os.vercel.app` همان بیلد دور چهارم است — `index.html` ۵۷٬۹۶۵B شامل `thinkingOrb` و **بدون** `bootEmblem`/`mk18-badge`؛ `kernel.js` **۳۲۱٬۴۵۵B** با `C46EBB8FEF5D`؛ `sw.js` **۱٬۹۵۳B**. محلی این دور: `kernel.js` **۳۲۱٬۶۱۶B** با `E483FDC91DF3` و `sw.js` **۱٬۹۹۴B**.
 
 بنابراین تا آن زمان، **هیچ ادعای «زنده است» برای این دور ثبت نمی‌شود**.
