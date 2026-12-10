@@ -154,6 +154,21 @@ test "$artifact_bytes" -le 850000
 grep -q 'MIN_VISIBLE_MS = 250' public/orb-loader.js
 test -s public/fonts/vazirmatn-arabic.woff2
 test -s public/fonts/sora-latin.woff2
+# The maker's mark is set in Paladins and the face ships with the artifact, so the
+# splash never falls back to Sora on a device that has not installed it.
+test -s public/fonts/paladins-latin.woff2
+grep -q "url(fonts/paladins-latin.woff2)" public/styles.css
+grep -q "boot-maker-small,.boot-maker-name{font-family:'Paladins'" public/styles.css
+# The boot screen carries the brand, not a status log: no step caption ships.
+if grep -q 'boot-stage-row\|id="bootStage"' public/index.html; then
+  echo 'the splash must not print a technical stage caption' >&2
+  exit 1
+fi
+# In-app marks stay square; only the splash emblem is a circle.
+if grep -q 'topbar .avatar img{[^}]*border-radius:50%' public/design-system.css; then
+  echo 'the header logo must keep the square tile, not a circle' >&2
+  exit 1
+fi
 grep -q "url(fonts/vazirmatn-arabic.woff2)" public/styles.css
 if grep -rq 'fonts\.googleapis\.com\|fonts\.gstatic\.com' public/index.html public/styles.css; then
   echo 'third-party font origin leaked into the artifact' >&2

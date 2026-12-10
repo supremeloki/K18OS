@@ -183,6 +183,13 @@ test('the boot screen mirrors Article Finder: emblem, maker mark, wave and three
   assert.match(orbLoader, /addEventListener\('pointerdown', onClick\)/, 'a deliberate click dismisses the splash');
   assert.doesNotMatch(html, /id="thinkingOrb"/, 'the canvas orb is gone from the splash');
   assert.doesNotMatch(orbLoader, /LANES = 12|SEGS = 44|GHOSTS = 38/, 'the old canvas renderer must not linger');
+  assert.match(read('styles.css'), /@font-face\{font-family:'Paladins'[^}]*url\(fonts\/paladins-latin\.woff2\)/,
+    'the maker line ships its own subset face instead of borrowing Sora');
+  assert.match(read('styles.css'), /\.boot-maker-small,\.boot-maker-name\{font-family:'Paladins'/);
+  assert.ok(buildScript.includes('test -s public/fonts/paladins-latin.woff2'), 'the build must ship the subset face');
+  assert.doesNotMatch(html, /boot-stage-row|id="bootStage"/, 'the splash prints the brand, not a technical status log');
+  assert.match(read('design-system.css'), /\.topbar \.avatar img\{[^}]*border-radius:inherit/,
+    'the in-app logo keeps the square tile; only the splash emblem is a circle');
   assert.match(html, /rel="preload" href="fonts\/vazirmatn-arabic\.woff2"/, 'the splash and shell share the self-hosted typefaces');
   assert.match(read('styles.css'), /\.boot-screen\{/);
   assert.match(read('styles.css'), /@keyframes boot-wave/);
