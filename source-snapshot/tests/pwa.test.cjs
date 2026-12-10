@@ -178,8 +178,8 @@ test('the boot screen mirrors Article Finder: emblem, maker mark, wave and three
   assert.match(orbLoader, /SEEN_KEY = 'k18os-boot-seen'/);
   assert.match(orbLoader, /seenBefore\(\) \? 3000 : 6000/, 'a return visit in the same session is shorter');
   assert.match(orbLoader, /REDUCED\?\.matches \? 600/, 'reduced motion shortens the brand moment');
-  assert.match(orbLoader, /event\.key === 'Escape' \|\| event\.key === 'Enter' \|\| event\.key === ' '/,
-    'Escape, Enter and Space all dismiss the splash');
+  assert.match(orbLoader, /event\.key === 'Escape'\) close\(\)/,
+    'Escape dismisses the splash without stealing Enter or Space from the focused button');
   assert.match(orbLoader, /addEventListener\('pointerdown', onClick\)/, 'a deliberate click dismisses the splash');
   assert.doesNotMatch(html, /id="thinkingOrb"/, 'the canvas orb is gone from the splash');
   assert.doesNotMatch(orbLoader, /LANES = 12|SEGS = 44|GHOSTS = 38/, 'the old canvas renderer must not linger');
@@ -285,7 +285,7 @@ test('cloud state endpoint is authenticated with a deployment sync key', () => {
 
 test('manifest is installable and uses subpath-safe relative URLs', () => {
   assert.equal(manifest.display, 'standalone');
-  assert.equal(manifest.start_url, './index.html');
+  assert.equal(manifest.start_url, './');
   assert.equal(manifest.scope, './');
   assert.equal(manifest.dir, 'rtl');
   const icons = manifest.icons;
@@ -1291,4 +1291,12 @@ test('the uptime probe checks the shell, the header set and the key gate', () =>
   assert.match(probe, /announce:/, 'a failing probe must have an alert job, not only a red run');
   assert.match(probe, /issues: write/, 'the alert job needs permission to open its own issue');
   assert.match(probe, /actions\/github-script/, 'the alert uses the maintained GitHub script action');
+});
+
+test('every brand tile takes its corner from one token', () => {
+  const styles = read('styles.css');
+  const design = read('design-system.css');
+  assert.match(styles, /\.boot-maker-badge\{[^}]*border-radius:var\(--r-3\)/, 'the maker badge must not hard-code its own radius');
+  assert.match(design, /\.brand-mark\{border-radius:var\(--r-3\)/, 'the sidebar mark must share the tile radius');
+  assert.match(design, /\.topbar \.avatar\{[^}]*border-radius:var\(--r-3\)/, 'the header tile must share the tile radius');
 });

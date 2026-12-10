@@ -1179,7 +1179,7 @@ body{background:transparent}
 }
 
 /* The logo tile follows the same radius as every other surface. */
-.brand-mark{border-radius:14px;background:var(--glass-tint-2)!important;border-color:var(--glass-border)!important}
+.brand-mark{border-radius:var(--r-3);background:var(--glass-tint-2)!important;border-color:var(--glass-border)!important}
 .avatar{background:var(--glass-tint-2);border-color:var(--glass-border)}
 /* The shell is one control row: the logo is the same 44px glass square, with
    the same 12px corner, hairline, inset shine and drop shadow as the three

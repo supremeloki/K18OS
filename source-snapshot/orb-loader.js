@@ -108,8 +108,11 @@
 
   // Any deliberate gesture dismisses the splash. Escape is announced to screen
   // readers too, so the gesture is not mouse-only.
+  // Only Escape dismisses the splash. Enter and Space belong to the focused
+  // control, so a keyboard user who tabs to the skip button must not have the
+  // key swallowed by a global shortcut first.
   const onKey = event => {
-    if (event.key === 'Escape' || event.key === 'Enter' || event.key === ' ') close();
+    if (event.key === 'Escape') close();
   };
   const onClick = () => close();
   window.addEventListener('keydown', onKey);
