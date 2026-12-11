@@ -66,7 +66,18 @@
     cleanup();
     document.body.classList.remove('app-booting');
     splash.classList.add('boot-screen--leaving');
-    window.setTimeout(() => splash.remove(), REDUCED?.matches ? 0 : 320);
+    window.setTimeout(() => {
+      splash.remove();
+      // When the splash leaves, focus falls back to <body>; a screen reader then
+      // starts again at the top of the document with no indication that the app
+      // is usable. Hand focus to the main landmark once, unless the user has
+      // already chosen a control, so the first announcement is the app itself.
+      // preventScroll keeps the visual position the splash left behind.
+      const active = document.activeElement;
+      if (!active || active === document.body || active === document.documentElement) {
+        document.getElementById('mainContent')?.focus({ preventScroll: true });
+      }
+    }, REDUCED?.matches ? 0 : 320);
   }
   function close() {
     if (leaving || finished) return;
@@ -128,6 +139,9 @@
     document.body.classList.remove('app-booting');
     if (recovery) recovery.hidden = false;
     splash.classList.add('boot-stalled');
+    // The visible recovery panel is useless to a keyboard or screen-reader user
+    // if focus stays on the document. Send it to the one control that recovers.
+    retry?.focus({ preventScroll: true });
   }, BOOT_TIMEOUT_MS);
 
   const cleanup = () => {

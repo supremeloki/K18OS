@@ -1052,8 +1052,11 @@ test('the shell stays unpainted until boot completes, then reveals in one frame'
     'a tall shell must not put a scrollbar beside a splash that cannot scroll');
   assert.match(orb, /document\.body\.classList\.remove\('app-booting'\)/);
   assert.match(orb, /splash\.classList\.add\('boot-screen--leaving'\)/, 'the splash fades out on the GPU instead of popping');
-  assert.match(orb, /window\.setTimeout\(\(\) => splash\.remove\(\), REDUCED\?\.matches \? 0 : 320\)/,
+  assert.match(orb, /window\.setTimeout\(\(\) => \{[\s\S]{0,600}?splash\.remove\(\);[\s\S]{0,900}?\}, REDUCED\?\.matches \? 0 : 320\)/,
     'removal waits for the 320ms leave transition');
+  assert.match(orb, /getElementById\('mainContent'\)\?\.focus\(\{ preventScroll: true \}\)/,
+    'a screen reader must land on the main landmark when the splash leaves');
+  assert.match(orb, /retry\?\.focus\(\{ preventScroll: true \}\)/, 'a stalled boot must focus the retry control');
   assert.match(app, /else document\.body\.classList\.remove\('app-booting'\)/, 'boot must not trap the shell when the splash module is unavailable');
   assert.ok((orb.match(/classList\.remove\('app-booting'\)/g) || []).length >= 2,
     'a stalled boot must reveal the shell instead of leaving it invisible');
