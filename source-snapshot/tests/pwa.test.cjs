@@ -741,8 +741,11 @@ test('settings expose Crimson theme and accessible 24-hour time pickers', () => 
   const notifications = read('notifications.js');
   assert.match(html, /data-theme-choice="crimson"/);
   assert.match(html, /theme-preview--crimson/);
-  assert.match(settings, /'crimson'/);
-  assert.match(settings, /#08090b/);
+  // Crimson is still a shipped palette; the single list that owns it is the data
+  // layer, and the settings screen reads that list instead of copying it.
+  assert.match(read('data-layer.js'), /const THEMES = \[[^\]]*'crimson'/);
+  assert.match(read('data-layer.js'), /crimson: '#08090b'/);
+  assert.match(settings, /window\.K18Data\.THEMES/);
   for (const id of ['dailyCheckinTime','quietHoursStart','quietHoursEnd']) assert.match(html, new RegExp('data-time-picker="' + id + '"'));
   assert.match(notifications, /function syncTimePicker/);
   assert.match(notifications, /length:24/);
@@ -943,6 +946,11 @@ test('muted text tokens keep WCAG AA contrast on every surface in every theme', 
   let audited = 0;
   let redAudited = 0;
   const seen = [];
+  // The shipped set comes from the data layer, not from a literal in the test:
+  // the palette blocks, the cards and the model must agree on one list.
+  const declared = read('data-layer.js').match(/const THEMES = \[([^\]]+)\]/);
+  assert.ok(declared, 'data-layer.js must be the single owner of the theme list');
+  const themes = declared[1].split(',').map(part => part.trim().replace(/'/g, ''));
   // A dark theme that does not re-declare --red inherits the base palette's red,
   // so the contrast audit must follow the cascade instead of counting literals.
   const baseRed = (styles.match(/:root\{[^}]*--red:(#[0-9a-fA-F]{6})/) || [])[1];
@@ -963,18 +971,48 @@ test('muted text tokens keep WCAG AA contrast on every surface in every theme', 
     }
     audited++;
   }
-  // The shipped set is exactly these five declarations: one base and the four
-  // themes data-layer.js allows. A duplicated layer or a palette no code can
-  // select (the removed "crimson") used to inflate this count and hide a stale
-  // override, so the test now pins the exact list instead of a minimum.
-  assert.deepEqual(seen.sort(), ['base', 'light', 'lime', 'midnight', 'turquoise'],
+  // One base palette plus one block per shipped theme. A duplicated layer used to
+  // inflate this count and hide a stale override, so the list is pinned exactly.
+  assert.deepEqual(seen.sort(), ['base', ...themes].sort(),
     'styles.css must declare one palette per shipped theme and nothing else');
-  assert.equal(audited, 5, 'all five palettes must define an audited muted text token');
-  assert.equal(redAudited, 5, 'every palette must resolve an audited AA danger red');
+  assert.equal(audited, themes.length + 1, 'every palette must define an audited muted text token');
+  assert.equal(redAudited, themes.length + 1, 'every palette must resolve an audited AA danger red');
   // The light palette used to be split across two files, so a stale token silently
   // overrode the audited one. Palette colours now live in styles.css only.
   assert.doesNotMatch(read('design-system.css'), /--(?:bg|surface|surface2|surface3|text|muted|dim|red|accent2?):#[0-9a-fA-F]{3,8}/,
     'palette colours must be declared once, in styles.css');
+});
+
+test('every shipped theme is offered once and owns its browser chrome colour', () => {
+  const data = read('data-layer.js');
+  const themes = data.match(/const THEMES = \[([^\]]+)\]/)[1].split(',').map(part => part.trim().replace(/'/g, ''));
+  const colours = {};
+  for (const [, name, hex] of data.matchAll(/^\s{4}([a-z]+): '(#[0-9a-f]{6})'/gm)) colours[name] = hex;
+  assert.deepEqual(Object.keys(colours).sort(), [...themes].sort(), 'every theme needs one browser chrome colour');
+
+  const cards = [...html.matchAll(/data-theme-choice="([a-z]+)"/g)].map(match => match[1]);
+  assert.deepEqual(cards, themes, 'the settings cards must offer every shipped theme, in order');
+  const select = html.match(/<select id="themeSelect"[^>]*>([\s\S]*?)<\/select>/)[1];
+  const options = [...select.matchAll(/<option value="([a-z]+)"/g)].map(match => match[1]);
+  assert.deepEqual(options, themes, 'the hidden select must mirror the cards exactly');
+
+  // The title/status bar colour has to equal the page background of the same
+  // palette, or a dark app sits under a bar of a visibly different shade.
+  const styles = read('styles.css');
+  for (const theme of themes) {
+    const block = styles.match(new RegExp(':root\\[data-theme="' + theme + '"\\]\\{([^}]*)\\}'));
+    assert.ok(block, theme + ' has no palette block');
+    const bg = block[1].match(/--bg:(#[0-9a-f]{6})/)[1];
+    assert.equal(colours[theme], bg, theme + ' browser chrome must equal its --bg');
+  }
+  assert.match(app, /Data\.THEMES\.includes\(syncedTheme\)/, 'cloud hydrate must accept every shipped theme');
+  assert.match(app, /Data\.THEME_COLORS\[syncedTheme\]/, 'cloud hydrate must restore the matching chrome colour');
+  assert.match(read('settings.js'), /window\.K18Data\.THEMES/, 'settings must not keep a private theme list');
+  assert.doesNotMatch(read('settings.js'), /'turquoise',\s*'midnight'/, 'a second theme list is how crimson drifted out of sync');
+  assert.equal(html.match(/<meta name="theme-color" content="([^"]+)"/)[1], colours.turquoise,
+    'the first paint must carry the default palette background');
+  assert.equal(manifest.theme_color, colours.turquoise);
+  assert.equal(manifest.background_color, colours.turquoise);
 });
 
 test('calendar and chart controls expose ARIA relationships screen readers can follow', () => {
