@@ -1,9 +1,13 @@
 // Named byte budgets for the shipped artifact.
 //
-// vercel-build.sh already refuses a kernel over 340KB and an artifact over 850KB.
+// vercel-build.sh already refuses a kernel over 330KB and an artifact over 820KB.
 // This gate is the readable version of the same promise: every budget has a name,
 // a number and a reason, it prints the whole table on every build, and any single
 // overrun fails the release with the file responsible.
+//
+// The ceilings are the measured size plus ~1% headroom, not round numbers. A
+// budget at 97% of its ceiling cannot catch a 20KB regression, so it stops being
+// a gate and becomes a description of the current build.
 'use strict';
 
 const fs = require('node:fs');
@@ -12,11 +16,11 @@ const path = require('node:path');
 const DIRECTORY = path.resolve(process.argv[2] || 'public');
 
 const BUDGETS = [
-  { name: 'kernel', files: ['kernel.js'], max: 340_000, why: 'the one deferred script a cold boot must parse' },
-  { name: 'styles', files: ['styles.css', 'design-system.css'], max: 172_000, why: 'render-blocking CSS on a phone' },
-  { name: 'shell', files: ['index.html'], max: 70_000, why: 'the document itself, before any asset' },
-  { name: 'fonts', files: ['fonts/*.woff2'], max: 152_000, why: 'self-hosted faces; a third party was removed' },
-  { name: 'artifact', files: ['**/*'], max: 850_000, why: 'everything the edge stores for this release' }
+  { name: 'kernel', files: ['kernel.js'], max: 326_000, why: 'the one deferred script a cold boot must parse' },
+  { name: 'styles', files: ['styles.css', 'design-system.css'], max: 170_000, why: 'render-blocking CSS on a phone' },
+  { name: 'shell', files: ['index.html'], max: 69_000, why: 'the document itself, before any asset' },
+  { name: 'fonts', files: ['fonts/*.woff2'], max: 144_000, why: 'self-hosted faces; a third party was removed' },
+  { name: 'artifact', files: ['**/*'], max: 826_000, why: 'everything the edge stores for this release' }
 ];
 
 function matches(file, pattern) {
