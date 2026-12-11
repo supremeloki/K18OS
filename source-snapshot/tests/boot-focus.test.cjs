@@ -1,8 +1,7 @@
 'use strict';
 // The splash is the one screen every visitor sees, so its hand-off is part of
-// accessibility, not decoration: when it leaves, focus must land on the main
-// landmark instead of falling back to <body>, or a screen reader restarts at the
-// top of a page with no sign that the app is ready.
+// accessibility, not decoration: when it leaves, a screen reader must hear that
+// the app is usable, without moving focus past the skip link.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -35,7 +34,12 @@ test('the splash hands focus to the main landmark when it leaves', async () => {
 
     assert.equal(document.getElementById('appSplash'), null, 'the splash must be removed from the DOM');
     assert.equal(document.body.classList.contains('app-booting'), false, 'the boot flag must be cleared');
-    assert.equal(document.activeElement?.id, 'mainContent', 'focus must move to the main landmark');
+    const status = document.getElementById('bootReadyStatus');
+    assert.ok(status, 'readiness must be announced after the splash leaves');
+    assert.equal(status.getAttribute('role'), 'status', 'the announcement is a live region');
+    assert.equal(status.className, 'sr-only', 'the announcement must not be visible');
+    assert.equal(document.activeElement, document.body,
+      'focus must stay at the document so the skip link remains the first Tab stop');
   } finally {
     window.close();
   }
