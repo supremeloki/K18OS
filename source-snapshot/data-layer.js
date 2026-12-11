@@ -22,7 +22,21 @@
   const TASK_STATUSES = ['todo','in_progress','blocked','done'];
   const TASK_RECURRENCES = ['none','daily','weekly','monthly'];
   const TASK_HISTORY_ACTIONS = ['created','updated','moved','status_changed','completed','reopened','deleted','recurrence_created'];
-  const THEMES = ['turquoise','midnight','lime','light'];
+  // The one theme list every layer reads: the cards in index.html, settings.js,
+  // the cloud hydrate path in app.js and the palette blocks in styles.css. It
+  // used to be copied per file, which is how crimson shipped selectable and
+  // contrast-audited but was silently rejected on reload by two whitelists.
+  const THEMES = ['turquoise','midnight','lime','crimson','light'];
+  // The browser UI colour (status bar / title bar) must equal the page
+  // background of the same palette, otherwise a dark app sits under a bar that
+  // is visibly a different shade. One map, checked against styles.css by test.
+  const THEME_COLORS = Object.freeze({
+    turquoise: '#080d10',
+    midnight: '#090e16',
+    lime: '#0b100d',
+    crimson: '#08090b',
+    light: '#f1f4f6'
+  });
   const DEFAULT_TIME_ZONE = (() => { try { const value=Intl.DateTimeFormat().resolvedOptions().timeZone; return Core.validTimeZone(value)?value:'UTC'; } catch { return 'UTC'; } })();
   const NOTIFICATION_CATEGORIES = ['critical','reminders','daily','insights','progress','reviews','strategic'];
   const DOMAIN_ENTRY_TYPES = ['text','number','date','boolean','duration','currency','percentage'];
@@ -784,7 +798,7 @@
   }
 
   return Object.freeze({
-    CURRENT_SCHEMA_VERSION,SETTINGS_SCHEMA_VERSION,MAX_BACKUP_BYTES,DOMAIN_REGISTRY,DOMAIN_ENTRY_TYPES,DOMAIN_ENTRY_SOURCES,KPI_DEFINITIONS,DEFAULT_SETTINGS,
+    CURRENT_SCHEMA_VERSION,SETTINGS_SCHEMA_VERSION,MAX_BACKUP_BYTES,DOMAIN_REGISTRY,DOMAIN_ENTRY_TYPES,DOMAIN_ENTRY_SOURCES,KPI_DEFINITIONS,DEFAULT_SETTINGS,THEMES,THEME_COLORS,
     validateWorkspace,normalizeWorkspace,calculateHomeMetrics,mergeRecords,applyDeletionTombstones,mergeWorkspaceStates,mergeExternalSnapshot,createBackup,parseBackup,createLocalStore,
     normalizeSettings,validateSettings,createSettingsStore
   });

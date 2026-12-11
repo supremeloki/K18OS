@@ -564,10 +564,10 @@
       try { if (Object.prototype.hasOwnProperty.call(localData, key)) localStorage.setItem(key, localData[key]); } catch {}
     }
     const syncedTheme = localData['k18os-theme'];
-    if (syncedTheme && ['turquoise','midnight','lime','light'].includes(syncedTheme)) {
+    if (syncedTheme && Data.THEMES.includes(syncedTheme)) {
       document.documentElement.dataset.theme = syncedTheme;
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.content = syncedTheme === 'light' ? '#f3f7f7' : syncedTheme === 'midnight' ? '#090e16' : syncedTheme === 'lime' ? '#0b100d' : '#080d10';
+      if (meta) meta.content = Data.THEME_COLORS[syncedTheme] || '#080d10';
     }
     state = Data.normalizeWorkspace(incoming, defaultState);
     try { state = Data.applyDeletionTombstones(state, JSON.parse(localData['k18os.deleted-records.v1'] || '[]')); }
