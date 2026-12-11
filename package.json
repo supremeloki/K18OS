@@ -10,6 +10,7 @@
     "@vercel/blob": "2.9.0"
   },
   "scripts": {
+    "build": "node tools/build.cjs",
     "lint": "eslint source-snapshot/*.js source-snapshot/tests/*.cjs tests/*.cjs tools/*.cjs api/state.js",
     "verify": "npm run lint && node --check api/state.js && (cd source-snapshot && npm run verify)",
     "perf": "node tests/perf-budget.cjs"

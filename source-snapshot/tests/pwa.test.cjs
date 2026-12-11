@@ -655,6 +655,8 @@ test('deployment applies baseline browser security headers without an unsafe bla
   assert.equal(values['X-Frame-Options'],'DENY');
   assert.equal(values['Referrer-Policy'],'strict-origin-when-cross-origin');
   assert.match(values['Permissions-Policy'],/camera=\(\)/);
+  assert.equal(values['Cross-Origin-Opener-Policy'],'same-origin','the shell must not be reachable as an opener');
+  assert.equal(values['Cross-Origin-Resource-Policy'],'same-origin','no cross-site subresource embedding');
   assert.match(values['Strict-Transport-Security'],/max-age=31536000/);
   const cspKey = Object.keys(values).find(key => /Content-Security-Policy/i.test(key));
   assert.equal(cspKey, 'Content-Security-Policy',
@@ -940,12 +942,18 @@ test('muted text tokens keep WCAG AA contrast on every surface in every theme', 
   };
   let audited = 0;
   let redAudited = 0;
+  const seen = [];
+  // A dark theme that does not re-declare --red inherits the base palette's red,
+  // so the contrast audit must follow the cascade instead of counting literals.
+  const baseRed = (styles.match(/:root\{[^}]*--red:(#[0-9a-fA-F]{6})/) || [])[1];
+  assert.ok(baseRed, 'the base palette must ship the danger red that dark themes inherit');
   for (const [, theme = 'base', body] of styles.matchAll(/:root(?:\[data-theme="([a-z]+)"\])?\{([^}]*)\}/g)) {
     const token = key => (body.match(new RegExp('--' + key + ':(#[0-9a-fA-F]{6})')) || [])[1];
     const dim = token('dim');
     if (!dim) continue;
+    seen.push(theme);
     const surfaces = ['bg', 'surface', 'surface2', 'surface3'].map(token).filter(Boolean);
-    for (const [key, colour] of [['dim', dim], ['red', token('red')]]) {
+    for (const [key, colour] of [['dim', dim], ['red', token('red') || baseRed]]) {
       if (!colour) continue;
       if (key === 'red') redAudited++;
       for (const surface of surfaces) {
@@ -955,8 +963,14 @@ test('muted text tokens keep WCAG AA contrast on every surface in every theme', 
     }
     audited++;
   }
-  assert.ok(audited >= 6, 'all six palettes must define an audited muted text token');
-  assert.ok(redAudited >= 3, 'every palette that renders danger text must ship an AA red');
+  // The shipped set is exactly these five declarations: one base and the four
+  // themes data-layer.js allows. A duplicated layer or a palette no code can
+  // select (the removed "crimson") used to inflate this count and hide a stale
+  // override, so the test now pins the exact list instead of a minimum.
+  assert.deepEqual(seen.sort(), ['base', 'light', 'lime', 'midnight', 'turquoise'],
+    'styles.css must declare one palette per shipped theme and nothing else');
+  assert.equal(audited, 5, 'all five palettes must define an audited muted text token');
+  assert.equal(redAudited, 5, 'every palette must resolve an audited AA danger red');
   // The light palette used to be split across two files, so a stale token silently
   // overrode the audited one. Palette colours now live in styles.css only.
   assert.doesNotMatch(read('design-system.css'), /--(?:bg|surface|surface2|surface3|text|muted|dim|red|accent2?):#[0-9a-fA-F]{3,8}/,
@@ -1299,4 +1313,15 @@ test('every brand tile takes its corner from one token', () => {
   assert.match(styles, /\.boot-maker-badge\{[^}]*border-radius:var\(--r-3\)/, 'the maker badge must not hard-code its own radius');
   assert.match(design, /\.brand-mark\{border-radius:var\(--r-3\)/, 'the sidebar mark must share the tile radius');
   assert.match(design, /\.topbar \.avatar\{[^}]*border-radius:var\(--r-3\)/, 'the header tile must share the tile radius');
+});
+
+test('the same release build runs from npm on a developer machine', () => {
+  const wrapper = read('../tools/build.cjs');
+  // The wrapper must delegate to the deployed script instead of re-implementing
+  // its gates, otherwise a local artifact and a deployed one can diverge.
+  assert.match(wrapper, /vercel-build\.sh/, 'the wrapper delegates to the release script');
+  assert.match(wrapper, /System32/, 'the WSL launcher is excluded by path before it is run');
+  assert.match(wrapper, /GNU bash/i, 'only a real GNU bash is accepted');
+  assert.equal(rootPackage.scripts.build, 'node tools/build.cjs');
+  assert.match(vercelConfig.buildCommand, /vercel-build\.sh/, 'the deploy host keeps its own entry');
 });
