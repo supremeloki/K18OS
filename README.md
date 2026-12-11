@@ -22,7 +22,7 @@ This is a real web PWA, not an APK or a standalone HTML file. After successful H
 
 The Vercel native build pipeline is the active build-time verification path for Git-triggered deployments. `vercel.json` keeps dependency installation separate from the build and runs `bash vercel-build.sh` as the build command.
 
-The build script runs the canonical source checks (`npm run check`) and automated tests (`npm test`) in `source-snapshot`, validates the API entry point, copies the verified PWA files into `public/`, and checks the resulting deployment artifact. A deployment reaches **READY** only after this build command succeeds. The verified build currently reports **240 tests passed, 0 failed**.
+The build script runs the canonical source checks (`npm run check`) and automated tests (`npm test`) in `source-snapshot`, validates the API entry point, copies the verified PWA files into `public/`, and checks the resulting deployment artifact. A deployment reaches **READY** only after this build command succeeds. The verified build currently reports **243 tests passed, 0 failed**.
 
 GitHub Actions remains a separate workflow; its status is not represented as successful by a green Vercel deployment. A Vercel Preview marked READY proves that this commit passed the Vercel build pipeline, but it is not a Production release and does not by itself prove that GitHub branch-protection checks are configured. Verify the exact commit and preview before any separately approved Production promotion.
 
@@ -52,7 +52,7 @@ Without the variable the endpoint answers `503` instead of exposing the workspac
 
 ## Verify locally
 ```bash
-npm run verify          # source checks + 240 Node tests + artifact build
+npm run verify          # source checks + 243 Node tests + artifact build
 node tests/csp-server.cjs &   # serves public/ with the vercel.json header set
 K18OS_BASE_URL=http://127.0.0.1:4175 node tests/browser-acceptance.cjs
 ```
