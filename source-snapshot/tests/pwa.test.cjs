@@ -254,7 +254,8 @@ test('workspace sync uses private cloud storage and preserves local-first writes
   assert.match(app, /let localHadStoredState = false;/);
   assert.ok(app.indexOf('let localHadStoredState = false;') < app.indexOf('let state = loadState();'), 'localHadStoredState must be declared before loadState runs');
   assert.match(app, /localHadStoredState = true;/);
-  assert.match(app, /else if \(!hasUserData\(localSnapshot\) \|\| !localHadStoredState\)/);
+  assert.match(app, /else if \(!hasUserData\(localSnapshot\) \|\| \(localRevision === 0 && !localHadStoredState\)\)/,
+    'the cloud may only replace a workspace this device never touched');
   assert.match(html, /فضای ابری خصوصی K18OS/);
 });
 

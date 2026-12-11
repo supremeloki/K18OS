@@ -62,6 +62,53 @@ test('Escape closes the open modal', async () => {
   }
 });
 
+test('a sync on a cold device keeps records created after boot', async () => {
+  // The device starts with a sync key but no stored workspace. The first cloud
+  // read finds nothing, so localHadStoredState stays false. A record the user
+  // adds afterwards must still be there after the next sync: the old condition
+  // treated "no stored state at boot" as "this device owns nothing" and replaced
+  // the whole workspace with the cloud copy.
+  const KEY = 'k'.repeat(32);
+  const app = boot({ seedStorage: { 'k18os.cloud-key.v1': KEY }, cloudState: null });
+  try {
+    await app.flush();
+    const { window, document } = app;
+
+    document.querySelector('#newProject').click();
+    await app.flush();
+    const name = document.querySelector('#formFields [name="name"]');
+    name.value = 'پروژهٔ محلی';
+    name.dispatchEvent(new window.Event('input', { bubbles: true }));
+    document.querySelector('#entityForm button[type="submit"]').click();
+    await app.flush(6);
+    assert.ok(window.K18OS.getState().projects.some(project => project.name === 'پروژهٔ محلی'),
+      'the record must reach local state before the sync');
+
+    // Let the debounced write settle, then point the cloud at an older copy that
+    // does not contain the new record, the way another device's write would.
+    await new Promise(resolve => setTimeout(resolve, 800));
+    const snapshot = window.K18OS.getState();
+    app.cloud.state = {
+      ...snapshot,
+      updatedAt: '2020-01-01T00:00:00.000Z',
+      projects: [{ ...snapshot.projects[0], id: 'cloud-project', name: 'پروژهٔ ابری' }]
+    };
+    app.cloud.etag = 'W/"stale-1"';
+
+    document.querySelector('#syncNow').click();
+    for (let tick = 0; tick < 40 && app.cloud.writes < 2; tick += 1) {
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    await app.flush(6);
+
+    const names = window.K18OS.getState().projects.map(project => project.name);
+    assert.ok(names.includes('پروژهٔ محلی'), 'a local record must survive the sync: ' + JSON.stringify(names));
+    assert.ok(names.includes('پروژهٔ ابری'), 'the cloud record must still be merged in: ' + JSON.stringify(names));
+  } finally {
+    app.teardown();
+  }
+});
+
 async function addProject(app, name) {
   const { document } = app;
   app.window.K18OS.navigate('home');

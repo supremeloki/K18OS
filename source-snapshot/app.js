@@ -672,7 +672,14 @@
         cloudReady = true;
         if (hasUserData(localSnapshot)) await writeCloudState(localSnapshot, cloudEtag);
         setCloudStatus('همگام‌سازی فعال', 'فضای ابری خصوصی آماده است؛ اطلاعات این دستگاه بارگذاری شد.');
-      } else if (!hasUserData(localSnapshot) || !localHadStoredState) {
+      } else if (!hasUserData(localSnapshot) || (localRevision === 0 && !localHadStoredState)) {
+        // Adopt the cloud only when this device has nothing of its own: an empty
+        // workspace, or the untouched seed a first run starts from. The second
+        // clause used to be just `!localHadStoredState`, which also matched a
+        // device where the user had imported a backup or typed records after a
+        // cold boot: the first sync then replaced that work with the cloud copy.
+        // A local edit bumps localRevision, so anything the user created since
+        // boot now goes through the merge below instead of being overwritten.
         applyCloudState(remote.state);
         noteCloudWrite('other');
         setCloudStatus('همگام‌سازی فعال', 'آخرین اطلاعات مشترک از فضای ابری دریافت شد.');
