@@ -27,6 +27,7 @@ const ENGINE_SCRIPTS = [
   'life-domain-engine.js',
   'charts.js',
   'app-runtime.js',
+  'view-logic.js',
   'app-forms.js',
   'app.js',
   'notifications.js',

@@ -11,6 +11,17 @@
   // The shell owns workspace state; everything stateless lives in the runtime so
   // a view module can use it without this file having to export it first.
   const { $, $$, fa, escapeHTML, jalaliDate, makeId, empty } = window.K18Shell;
+  // Pure view math and link safety live in view-logic.js with their own tests;
+  // the shell keeps state and wiring, and binds the module to the calendar
+  // geometry once, here, instead of duplicating the numbers at each call site.
+  const View = window.K18View;
+  if (!View) throw new Error('K18OS view logic must load before the app');
+  const safeExternalHref = View.safeExternalHref;
+  const externalAnchor = View.externalAnchor;
+  const chartColor = View.chartColor;
+  const activityLevel = View.activityLevel;
+  const strongEtag = View.strongEtag;
+  const snapshotFingerprint = View.snapshotFingerprint;
   const {
     selectField, selectNodes, selectValueOf,
     formSection, jalaliDateHint, field, setFieldDisabled, setFieldHint,
@@ -41,7 +52,6 @@
   const WEEK_START_HOUR = 0;
   const WEEK_END_HOUR = 24;
   const SLOT_HEIGHT = 44;
-  const WEEK_HOURS = WEEK_END_HOUR - WEEK_START_HOUR;
 
   const HUB_CATEGORIES = [
     {id:'technology',title:'هوش و فناوری',description:'فناوری‌های نو، سیستم‌های هوشمند و توسعهٔ فنی',icon:'i-cpu'},
@@ -251,21 +261,6 @@
     }).join('') + '</ol>';
   }
 
-
-  function safeExternalHref(value = '') {
-    const raw = String(value || '').trim();
-    if (!raw) return '';
-    try {
-      const parsed = new URL(raw);
-      return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : '';
-    } catch { return ''; }
-  }
-
-  function externalAnchor(value, label) {
-    const href = safeExternalHref(value);
-    if (!href) return '';
-    return '<a class="resource-link" href="' + escapeHTML(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHTML(label) + '</a>';
-  }
 
   function safeLinkFields(data, form) {
     let firstInvalid = null;
@@ -594,21 +589,6 @@
     if (!response.ok) throw new Error('Cloud read failed: HTTP ' + response.status);
     const payload = await response.json();
     return { state: payload.state, etag: strongEtag(payload.etag || response.headers.get('ETag')) };
-  }
-
-  function strongEtag(value) {
-    if (typeof value !== 'string') return null;
-    const trimmed = value.trim();
-    const strong = trimmed.startsWith('W/') ? trimmed.slice(2) : trimmed;
-    return strong || null;
-  }
-
-  // A merge that only bumps updatedAt must not turn every page load into a cloud write.
-  function snapshotFingerprint(snapshot) {
-    if (!snapshot || typeof snapshot !== 'object') return '';
-    const rest = { ...snapshot };
-    delete rest.updatedAt;
-    return JSON.stringify(rest);
   }
 
   async function writeCloudState(snapshot, etag, attempt = 0) {
@@ -1351,30 +1331,11 @@
     }
   }
 
-  function chartColor(index = 0) {
-    const token = (Math.max(0, Number(index) || 0) % 6) + 1;
-    return `var(--chart-${token}, var(--accent))`;
-  }
-
   function fullJalaliDate(date) {
     return window.K18Charts.formatJalaliDate(date);
   }
 
-  function knownHoliday(date) {
-    const parts = Core.jalaliParts(date);
-    const known = [
-      {month:1,day:1,title:'نوروز'},
-      {month:1,day:13,title:'روز طبیعت'},
-      {month:11,day:22,title:'پیروزی انقلاب اسلامی'},
-      {month:12,day:29,title:'روز ملی‌شدن صنعت نفت'}
-    ];
-    return known.find(item => item.month === parts.month && item.day === parts.day)?.title || '';
-  }
-
-  function activityLevel(value, maximum) {
-    if (!value) return 0;
-    return Math.max(1, Math.min(5, Math.ceil((value / Math.max(1, maximum)) * 5)));
-  }
+  const knownHoliday = date => View.holidayFor(Core.jalaliParts(date));
 
   function renderHeatmapLegend() {
     const legend = $('#heatmapLegend');
@@ -2169,16 +2130,12 @@
     $('#upcomingOccasions').innerHTML = upcoming.length ? upcoming.map(item => `<div class="occasion-item"><div class="occasion-date">${escapeHTML(new Intl.DateTimeFormat('fa-IR-u-ca-persian',{day:'numeric',month:'short'}).format(item.date))}</div><div><b>${escapeHTML(item.title)}</b><small>${escapeHTML(item.detail)}</small></div></div>`).join('') : empty('مناسبت پیش‌رویی در بازهٔ نمایش نیست');
   }
 
-  function eventPosition(event) {
-    const startMinutes = Core.parseTime(event.time);
-    const duration = Math.max(15, Number(event.duration) || 60);
-    const visibleStart = WEEK_START_HOUR * 60;
-    const visibleEnd = WEEK_END_HOUR * 60;
-    const clippedStart = Math.max(startMinutes, visibleStart);
-    const clippedEnd = Math.min(startMinutes + duration, visibleEnd);
-    if (clippedEnd <= clippedStart) return null;
-    return {top:(clippedStart - visibleStart) / 60 * SLOT_HEIGHT, height:Math.max(22, (clippedEnd - clippedStart) / 60 * SLOT_HEIGHT)};
-  }
+  const eventPosition = event => View.eventPosition(event, {
+    parseTime: Core.parseTime,
+    slotHeight: SLOT_HEIGHT,
+    startHour: WEEK_START_HOUR,
+    endHour: WEEK_END_HOUR
+  });
 
   function renderWeekCalendar() {
     const days = Core.saturdayWeek(weekAnchor);
@@ -3265,13 +3222,10 @@
     renderWeekCalendar(); renderMonthCalendar();
   }
 
-  function timeAtPointer(dayColumn, clientY) {
-    const rect = dayColumn.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(0.999, (clientY - rect.top) / rect.height));
-    const rawMinutes = WEEK_START_HOUR * 60 + ratio * WEEK_HOURS * 60;
-    const snapped = Math.max(WEEK_START_HOUR * 60, Math.min(WEEK_END_HOUR * 60 - 15, Math.round(rawMinutes / 15) * 15));
-    return Core.formatTime(snapped);
-  }
+  const timeAtPointer = (dayColumn, clientY) => Core.formatTime(View.timeAtPointer(
+    dayColumn.getBoundingClientRect(), clientY,
+    { startHour: WEEK_START_HOUR, endHour: WEEK_END_HOUR }
+  ));
 
   function handleCalendarKeyDown(event) {
     if (event.key !== 'Enter' && event.key !== ' ') return;

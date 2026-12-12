@@ -62,10 +62,14 @@ test('hub categories filter user-created domains without seeding sample records'
 
 
 test('project, task, domain, event and research records support safe external links', () => {
+  // The filter itself moved to view-logic.js when the shell was split; the
+  // contract is that the shell uses it and the module still allows only http(s).
+  const viewLogic = read('view-logic.js');
+  assert.match(viewLogic, /function safeExternalHref/);
+  assert.ok(viewLogic.includes("parsed.protocol === 'https:' || parsed.protocol === 'http:'"));
+  assert.ok(viewLogic.includes('rel="noopener noreferrer"'));
+  assert.match(app, /const safeExternalHref = View\.safeExternalHref/);
   for (const key of ['repositoryUrl','demoUrl','url']) assert.ok(app.includes(key));
-  assert.match(app, /function safeExternalHref/);
-  assert.ok(app.includes("parsed.protocol === 'https:' || parsed.protocol === 'http:'"));
-  assert.ok(app.includes('rel="noopener noreferrer"'));
   assert.match(app, /resourceType/);
   assert.match(app, /authors/);
   assert.match(html, /مقاله‌ها، منابع و یادداشت‌ها/);
@@ -248,9 +252,9 @@ test('workspace sync uses private cloud storage and preserves local-first writes
   assert.match(api, /const etag = strongValidator\(blob\.blob\.etag\)/);
   assert.match(api, /return json\(\{ state, etag \}, 200, \{ ETag: etag \}\)/);
   assert.match(api, /isPreconditionConflict\(error\)/);
-  assert.match(app, /function strongEtag/);
+  assert.match(read('view-logic.js'), /function strongEtag/);
   assert.match(app, /const validator = strongEtag\(etag\)/);
-  assert.match(app, /function snapshotFingerprint/);
+  assert.match(read('view-logic.js'), /function snapshotFingerprint/);
   assert.match(app, /let localHadStoredState = false;/);
   assert.ok(app.indexOf('let localHadStoredState = false;') < app.indexOf('let state = loadState();'), 'localHadStoredState must be declared before loadState runs');
   assert.match(app, /localHadStoredState = true;/);
@@ -934,7 +938,7 @@ test('user-supplied text inside generated markup always goes through an escaping
   assert.ok(sinks >= 20, 'the audit must actually walk the HTML sinks, found ' + sinks);
   assert.deepEqual(offenders, [], 'user text reaches markup without escaping: ' + offenders.join(' | '));
   assert.match(appRuntime, /\[&<>"'\]/, 'escaping must cover quotes as well as angle brackets');
-  assert.match(app, /parsed\.protocol === 'https:' \|\| parsed\.protocol === 'http:'/, 'only http(s) links may be rendered');
+  assert.match(read('view-logic.js'), /parsed\.protocol === 'https:' \|\| parsed\.protocol === 'http:'/, 'only http(s) links may be rendered');
 });
 
 test('muted text tokens keep WCAG AA contrast on every surface in every theme', () => {
@@ -1154,7 +1158,7 @@ test('the production build collapses the deferred modules into one ordered kerne
   const sourceTags = bundler.deferredScripts(html);
   const sources = sourceTags.map(tag => tag.src).filter(src => src !== 'orb-loader.js');
   assert.deepEqual(sources, ['time-engine.js', 'core.js', 'execution-engine.js', 'project-engine.js', 'plan-engine.js',
-    'data-layer.js', 'life-domain-engine.js', 'charts.js', 'glass-fold.js', 'app-runtime.js', 'app-forms.js',
+    'data-layer.js', 'life-domain-engine.js', 'charts.js', 'glass-fold.js', 'app-runtime.js', 'view-logic.js', 'app-forms.js',
     'app.js', 'notifications.js', 'settings.js'],
     'the kernel must keep the document order of index.html');
   assert.equal(sourceTags[0].src, 'orb-loader.js', 'the splash orb keeps its own leading tag');
@@ -1194,7 +1198,7 @@ test('the production build collapses the deferred modules into one ordered kerne
       return strictSource(source) ? code.replace(/^['"]use strict['"];\r?\n/, '').trim() : code.replace(/\s+$/, '');
     };
     const strictModules = sources.filter(strictSource);
-    assert.deepEqual(strictModules, ['app-runtime.js', 'app-forms.js', 'app.js', 'settings.js'], 'the strict modules must be known to the test');
+    assert.deepEqual(strictModules, ['app-runtime.js', 'view-logic.js', 'app-forms.js', 'app.js', 'settings.js'], 'the strict modules must be known to the test');
     assert.equal(kernel.split(bundler.STRICT_WRAPPER_PREFIX).length - 1, strictModules.length,
       'every strict module keeps exactly one directive-prologue wrapper');
     for (const source of strictModules) {

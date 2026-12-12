@@ -54,6 +54,7 @@ cp source-snapshot/index.html \
    source-snapshot/charts.js \
    source-snapshot/glass-fold.js \
    source-snapshot/app-runtime.js \
+   source-snapshot/view-logic.js \
    source-snapshot/app-forms.js \
    source-snapshot/app.js \
    source-snapshot/settings.js \
