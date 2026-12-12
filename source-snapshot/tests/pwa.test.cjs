@@ -764,9 +764,14 @@ test('navigation is network-first while static shell assets stay stale-while-rev
   assert.match(sw, /stale-while-revalidate/i);
   assert.ok(sw.indexOf("NAVIGATION_TIMEOUT_MS") < sw.indexOf("self.addEventListener('fetch'"), 'timeout constant must exist before the fetch handler');
   assert.doesNotMatch(sw, /caches\.match\(req\)\.then\(hit => hit \|\| fetch/, 'navigation must not be cache-first');
-  for (const font of ['sora-latin.woff2', 'sora-latin-ext.woff2', 'vazirmatn-arabic.woff2', 'vazirmatn-latin.woff2', 'vazirmatn-latin-ext.woff2']) {
+  for (const font of ['sora-latin.woff2', 'vazirmatn-arabic.woff2', 'vazirmatn-latin.woff2', 'paladins-latin.woff2']) {
     assert.ok(sw.includes('./fonts/' + font), 'offline shell must precache ' + font + ' so text keeps its real typeface offline');
   }
+  // The latin-ext subsets covered U+0100-U+02BA, which no string in the shipped
+  // source uses. Shipping them cost 34KB of the artifact and 34KB of precache for
+  // glyphs that can never render; the guard keeps them out.
+  assert.doesNotMatch(sw, /latin-ext\.woff2/, 'dead latin-ext subsets must not come back into the precache');
+  assert.doesNotMatch(read('styles.css'), /latin-ext\.woff2/, 'no @font-face may point at a removed subset');
   for (const license of ['OFL-Sora.txt', 'OFL-Vazirmatn.txt']) {
     assert.ok(fs.existsSync(path.join(__dirname, '..', 'fonts', license)), 'self-hosted webfonts must ship their OFL license: ' + license);
   }
@@ -1366,4 +1371,29 @@ test('the same release build runs from npm on a developer machine', () => {
   assert.match(wrapper, /GNU bash/i, 'only a real GNU bash is accepted');
   assert.equal(rootPackage.scripts.build, 'node tools/build.cjs');
   assert.match(vercelConfig.buildCommand, /vercel-build\.sh/, 'the deploy host keeps its own entry');
+});
+
+test('the published origin is gated against the exact built artifact', () => {
+  const gate = read('../tools/verify-deploy.cjs');
+  const workflow = read('../.github/workflows/deploy.yml');
+  for (const file of ['index.html', 'kernel.js', 'design-system.css', 'styles.css', 'sw.js']) {
+    assert.ok(gate.includes("'" + file + "'"), 'the deploy gate must compare ' + file);
+  }
+  assert.match(gate, /--wait/, 'a deploy is minutes behind the push, so the gate polls');
+  assert.match(gate, /x-robots-tag|X-Robots-Tag/, 'the gate also checks the production header set');
+  assert.equal(rootPackage.scripts['deploy:verify'], 'node tools/verify-deploy.cjs');
+  assert.match(workflow, /node tools\/verify-deploy\.cjs --wait 600/);
+  assert.match(workflow, /refs\/heads\/main/, 'a pull request has no deployment to compare');
+});
+
+test('the named budgets and the hard build limits cannot drift apart', () => {
+  // Two places state the release ceiling: the readable table and the hard test in
+  // the build script. When they disagree, the table can say ok while the build
+  // refuses, or the hard limit allows what the table calls over.
+  const table = read('../tools/budget.cjs');
+  const numbers = Object.fromEntries([...table.matchAll(/name: '([a-z]+)',[^}]*max: ([\d_]+)/g)].map(m => [m[1], Number(m[2].replace(/_/g, ''))]));
+  assert.ok(numbers.kernel && numbers.artifact, 'both ceilings are declared');
+  assert.ok(buildScript.includes('-le ' + numbers.kernel), 'kernel hard limit equals the table');
+  assert.ok(buildScript.includes('-le ' + numbers.artifact), 'artifact hard limit equals the table');
+  assert.ok(numbers.artifact > numbers.kernel + numbers.styles, 'the artifact ceiling covers the parts it sums');
 });

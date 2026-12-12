@@ -88,3 +88,31 @@ jobs:
           path: artifacts/browser/
           if-no-files-found: warn
           retention-days: 14
+
+  live:
+    name: Production serves this commit
+    # The gap this closes: a commit can pass every local gate and never reach the
+    # domain (the webhook dropped 038e688 and production served the old release for
+    # 90 minutes). A pull request has no deployment to compare, so this runs only on
+    # a push to main, after the artifact has been verified.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install dependencies from the lockfile
+        run: npm ci --no-audit --no-fund
+      - name: Build the exact artifact this commit ships
+        shell: bash
+        run: bash vercel-build.sh
+      - name: Wait for the deploy and compare the origin byte for byte
+        run: node tools/verify-deploy.cjs --wait 600

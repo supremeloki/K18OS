@@ -125,6 +125,7 @@ export default [
         Request: 'readonly',
         Headers: 'readonly',
         AbortController: 'readonly',
+        AbortSignal: 'readonly',
         Intl: 'readonly',
         CustomEvent: 'readonly',
         Event: 'readonly',

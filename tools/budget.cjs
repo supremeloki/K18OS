@@ -17,10 +17,10 @@ const DIRECTORY = path.resolve(process.argv[2] || 'public');
 
 const BUDGETS = [
   { name: 'kernel', files: ['kernel.js'], max: 326_000, why: 'the one deferred script a cold boot must parse' },
-  { name: 'styles', files: ['styles.css', 'design-system.css'], max: 170_000, why: 'render-blocking CSS on a phone' },
+  { name: 'styles', files: ['styles.css', 'design-system.css'], max: 166_000, why: 'render-blocking CSS on a phone' },
   { name: 'shell', files: ['index.html'], max: 69_000, why: 'the document itself, before any asset' },
-  { name: 'fonts', files: ['fonts/*.woff2'], max: 144_000, why: 'self-hosted faces; a third party was removed' },
-  { name: 'artifact', files: ['**/*'], max: 826_000, why: 'everything the edge stores for this release' }
+  { name: 'fonts', files: ['fonts/*.woff2'], max: 109_500, why: 'self-hosted faces; dead latin-ext subsets removed' },
+  { name: 'artifact', files: ['**/*'], max: 787_000, why: 'everything the edge stores for this release' }
 ];
 
 function matches(file, pattern) {

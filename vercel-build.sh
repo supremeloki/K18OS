@@ -34,6 +34,11 @@ node -e '
 rm -f "$audit_json"
 node --check tests/browser-acceptance.cjs
 
+# Build into a directory that cannot contain leftovers. Copying into an existing
+# public/ used to keep every deleted asset: a removed font stayed in the shipped
+# artifact and kept counting against its budget, so the gate could never see the
+# win. public/ is generated output (gitignored), never a source.
+rm -rf public
 mkdir -p public
 cp source-snapshot/index.html \
    source-snapshot/styles.css \
@@ -150,13 +155,19 @@ grep -q 'planPhases' public/kernel.js
 # someone's phone.
 test "$(wc -c < public/kernel.js | tr -d ' ')" -le 326000
 artifact_bytes=$(find public -type f -printf '%s\n' | awk '{ total += $1 } END { print total }')
-test "$artifact_bytes" -le 826000
+test "$artifact_bytes" -le 787000
 grep -q 'MIN_VISIBLE_MS = 250' public/orb-loader.js
 test -s public/fonts/vazirmatn-arabic.woff2
 test -s public/fonts/sora-latin.woff2
 # The maker's mark is set in Paladins and the face ships with the artifact, so the
 # splash never falls back to Sora on a device that has not installed it.
 test -s public/fonts/paladins-latin.woff2
+# latin-ext covered U+0100-U+02BA, which no string in the source uses; the 34KB it
+# cost was pure dead weight in both the artifact and the precache.
+if grep -q 'latin-ext' public/styles.css public/sw.js; then
+  echo 'the artifact must not ship or precache the dead latin-ext subsets' >&2
+  exit 1
+fi
 grep -q "url(fonts/paladins-latin.woff2)" public/styles.css
 grep -q "boot-maker-small,.boot-maker-name{font-family:'Paladins'" public/styles.css
 # The boot screen carries the brand, not a status log: no step caption ships.
