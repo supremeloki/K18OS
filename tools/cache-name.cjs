@@ -43,7 +43,12 @@ function shippedSeed(directory) {
   return STAMPED_FILES.map(name => {
     const file = path.join(directory, name);
     if (!fs.existsSync(file)) throw new Error('cache-name: the artifact is missing ' + name);
-    return fs.readFileSync(file, 'utf8');
+    // Line endings are a property of the checkout, not of the app: index.html
+    // survives minification with CRLF on Windows and LF on the Linux builder, and
+    // the two artifacts are otherwise byte-identical. Hashing the raw bytes made
+    // one commit produce two names (release-11101530 here, release-1267754262 on
+    // the builder). tools/verify-deploy.cjs already compares files the same way.
+    return fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
   }).join('\n');
 }
 

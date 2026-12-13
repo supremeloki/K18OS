@@ -1335,6 +1335,25 @@ test('a deploy that changes the payload gives the service worker a new cache nam
   assert.ok(budget > stamp, 'the budget must be measured after the stamp');
 });
 
+test('line endings are not part of the cache identity', () => {
+  // This is the bug the deploy gate caught: the same commit produced two names
+  // because index.html keeps CRLF on Windows and LF on the Linux builder, while
+  // every other file was byte-identical.
+  const os = require('node:os');
+  const { shippedSeed, STAMPED_FILES } = require('../../tools/cache-name.cjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'k18os-seed-'));
+  const write = (name, text) => {
+    const directory = path.join(root, name);
+    fs.mkdirSync(directory, { recursive: true });
+    for (const file of STAMPED_FILES) fs.writeFileSync(path.join(directory, file), text, 'utf8');
+    return directory;
+  };
+  const lf = write('lf', '<html>\n<body>\n</body>\n</html>\n');
+  const crlf = write('crlf', '<html>\r\n<body>\r\n</body>\r\n</html>\r\n');
+  assert.equal(shippedSeed(crlf), shippedSeed(lf), 'CRLF and LF artifacts must hash the same');
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
 test('the release gate owns a named payload budget and a lab performance budget', () => {
   const buildScript = read('../vercel-build.sh');
   assert.match(buildScript, /node tools\/budget\.cjs public/, 'the build must print and enforce the named budgets');
