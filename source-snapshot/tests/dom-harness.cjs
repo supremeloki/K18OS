@@ -29,6 +29,7 @@ const ENGINE_SCRIPTS = [
   'charts.js',
   'app-runtime.js',
   'view-logic.js',
+  'workspace-search.js',
   'app-forms.js',
   'app.js',
   'notifications.js',

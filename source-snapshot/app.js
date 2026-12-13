@@ -22,6 +22,10 @@
   const activityLevel = View.activityLevel;
   const strongEtag = View.strongEtag;
   const snapshotFingerprint = View.snapshotFingerprint;
+  // Search folding and the per-collection field list live in workspace-search.js;
+  // the shell only renders what the module returns.
+  const Search = window.K18Search;
+  if (!Search) throw new Error('K18OS workspace search must load before the app');
   // The durable mirror: localStorage stays the synchronous source of truth, and
   // IndexedDB keeps the copy that survives an eviction. A build without the
   // module simply runs without a mirror instead of failing to boot.
@@ -3325,17 +3329,11 @@
   }
 
   function runSearch(query) {
-    const term = query.trim().toLocaleLowerCase('fa');
+    const { term, results } = Search.searchWorkspace(state, query, {
+      labelDate: value => jalaliDate(Core.fromISO(value) || new Date())
+    });
     if (!term) { $('#searchResults').innerHTML = empty('عبارت جست‌وجو را وارد کن'); return; }
-    const results = [];
-    state.tasks.forEach(item => { if (`${item.title} ${item.description || ''}`.toLocaleLowerCase('fa').includes(term)) results.push({type:'task',id:item.id,title:item.title,meta:'کار'}); });
-    state.projects.forEach(item => { if (`${item.name} ${item.desc || ''} ${item.stack || ''}`.toLocaleLowerCase('fa').includes(term)) results.push({type:'project',id:item.id,title:item.name,meta:'پروژه'}); });
-    state.events.forEach(item => { if (`${item.title} ${item.description || ''}`.toLocaleLowerCase('fa').includes(term)) results.push({type:'event',id:item.id,title:item.title,meta:`رویداد · ${jalaliDate(Core.fromISO(item.date) || new Date())}`}); });
-    state.notes.forEach(item => { if (`${item.title} ${item.content || ''} ${item.tags || ''}`.toLocaleLowerCase('fa').includes(term)) results.push({type:'note',id:item.id,title:item.title,meta:'یادداشت'}); });
-    (state.exam?.subjects||[]).forEach(item => { if (item.name.toLocaleLowerCase('fa').includes(term)) results.push({type:'exam',id:item.id,title:item.name,meta:'درس کنکور ارشد'}); });
-    state.domains.forEach(item => { if (`${item.name} ${item.desc || ''} ${item.notes || ''}`.toLocaleLowerCase('fa').includes(term)) results.push({type:'domain',id:item.id,title:item.name,meta:'حوزه زندگی'}); });
-    (Array.isArray(state.plans) ? state.plans : []).forEach(item => { if (`${item.title} ${item.vision || ''}`.toLocaleLowerCase('fa').includes(term)) results.push({type:'plan',id:item.id,title:item.title,meta:'مسترپلن'}); });
-    $('#searchResults').innerHTML = results.length ? results.slice(0,30).map(item => `<button type="button" class="search-result" data-search-type="${item.type}" data-search-id="${escapeHTML(item.id)}"><span><b>${escapeHTML(item.title)}</b><small>${escapeHTML(item.meta)}</small></span><i aria-hidden="true">›</i></button>`).join('') : empty('نتیجه‌ای پیدا نشد');
+    $('#searchResults').innerHTML = results.length ? results.map(item => `<button type="button" class="search-result" data-search-type="${item.type}" data-search-id="${escapeHTML(item.id)}"><span><b>${escapeHTML(item.title)}</b><small>${escapeHTML(item.meta)}</small></span><i aria-hidden="true">›</i></button>`).join('') : empty('نتیجه‌ای پیدا نشد');
   }
 
   function openSearchResult(type, id) {

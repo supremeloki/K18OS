@@ -77,11 +77,11 @@ export default [
       'no-empty': ['error', { allowEmptyCatch: true }],
       'no-prototype-builtins': 'off',
       // Ratchets, not targets: these are the measured ceilings of today's files.
-      // app.js is 3,635 code lines (comments and blanks excluded, measured by this
-      // rule) after the view extraction, so 3,700 is the real headroom. A new
+      // app.js is 3,631 code lines (comments and blanks excluded, measured by this
+      // rule) after the search extraction, so 3,650 is the real headroom. A new
       // 250-line function or a 4,000-code-line module fails the build, and the
       // number may only go down as the shell is split further.
-      'max-lines': ['error', { max: 3700, skipBlankLines: true, skipComments: true }],
+      'max-lines': ['error', { max: 3650, skipBlankLines: true, skipComments: true }],
       'max-lines-per-function': ['error', { max: 240, skipBlankLines: true, skipComments: true }],
       // 60 is the measured ceiling of the worst engine function; the three form
       // handlers above it carry an explicit disable with the reason and the plan.

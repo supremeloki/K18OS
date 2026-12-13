@@ -265,6 +265,31 @@ test('search opens, filters the workspace and closes on Escape', async () => {
   }
 });
 
+test('a search typed with the other yeh and Persian digits still finds the record', async () => {
+  // The fold lives in workspace-search.js, but only the wired shell can prove the
+  // overlay actually reaches it: the record is stored with Persian letters and the
+  // query arrives with Arabic ones plus Latin digits.
+  const app = boot();
+  try {
+    await app.flush();
+    await addProject(app, 'مهندسي ۱۴۰۴');
+    const { window, document } = app;
+    document.querySelector('#searchBtn').click();
+    await app.flush();
+    const input = document.querySelector('#searchInput');
+    input.value = 'مهندسی 1404';
+    input.dispatchEvent(new window.Event('input', { bubbles: true }));
+    await app.flush();
+    const result = document.querySelector('#searchResults [data-search-type="project"]');
+    assert.ok(result, 'a folded query must find the project: ' + document.querySelector('#searchResults').textContent.trim());
+    assert.match(result.textContent, /مهندسي ۱۴۰۴/, 'the result keeps the stored spelling');
+    document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await app.flush();
+  } finally {
+    app.teardown();
+  }
+});
+
 test('calendar mode switches the visible calendar and its pressed state', async () => {
   const app = boot();
   try {
