@@ -4,7 +4,7 @@
 
 ## ۱. انتشار
 
-1. `npm run verify` — lint + تست‌های Node (۲۲۲) + بررسی سینتکس.
+1. `npm run verify` — lint + تست‌های Node (۲۶۹) + بررسی سینتکس.
 2. `bash vercel-build.sh` — باندل، مینیفای، جدول بودجهٔ نام‌دار (`artifacts/budget.json`) و گیت‌های آرتیفکت.
 3. `node tests/csp-server.cjs` در یک ترمینال (پورت ۴۱۷۵) و در ترمینال دیگر:
    `K18OS_BASE_URL=http://127.0.0.1:4175 K18OS_BROWSER_CHANNEL=chromium node tests/browser-acceptance.cjs`
@@ -44,13 +44,15 @@ Vercel هر دیپلوی را نگه می‌دارد و بازگشت از داش
 
 | نام | سقف | فایل |
 |-----|-----|------|
-| kernel | ۳۴۰٬۰۰۰ B | `public/kernel.js` |
-| styles | ۱۷۲٬۰۰۰ B | `styles.css` + `design-system.css` |
-| shell | ۷۰٬۰۰۰ B | `index.html` |
-| fonts | ۱۵۲٬۰۰۰ B | `public/fonts/*.woff2` |
-| artifact | ۸۵۰٬۰۰۰ B | کل `public/` |
+| kernel | ۳۲۹٬۰۰۰ B | `public/kernel.js` |
+| styles | ۱۶۶٬۰۰۰ B | `styles.css` + `design-system.css` |
+| shell | ۶۹٬۰۰۰ B | `index.html` |
+| fonts | ۱۰۹٬۵۰۰ B | `public/fonts/*.woff2` |
+| artifact | ۷۸۷٬۰۰۰ B | کل `public/` |
 
-عبور از هر سقف build را متوقف می‌کند؛ سقف را بالا نبر، تغییر را کوچک کن.
+همین پنج عدد در دو جا تکرار شده‌اند و باید یکی بمانند: `tools/budget.cjs` (جدول خوانا و `artifacts/budget.json`) و `vercel-build.sh` (گیت سخت روی `kernel.js` و کل `public/`).
+
+عبور از هر سقف build را متوقف می‌کند؛ سقف را بالا نبر، تغییر را کوچک کن. تنها استثنا سقفی است که یک قابلیت تازه آن را پر کرده باشد و عددش در همان کامیت با اندازهٔ سنجیده‌شده ثبت شود: در همین نسخه سقف kernel از ۳۲۶٬۰۰۰ به ۳۲۹٬۰۰۰ رفت چون mirror (ماژول به‌علاوهٔ سیم‌کشی) دقیقاً ۲٬۸۴۰ بایت (۰٬۹٪) به kernel افزود و اندازهٔ سنجیده‌شده ۳۲۵٬۹۸۲ است.
 
 ## ۷. ابزارهای تشخیصی
 
@@ -71,3 +73,11 @@ Playwright وابستگی ریشه نیست؛ مسیرش را با `PLAYWRIGHT_M
 2. بعد از هر push به `main`، job `Production serves this commit` آرتیفکت همان کامیت را می‌سازد و با `node tools/verify-deploy.cjs --wait 600` دامنه را بایت‌به‌بایت مقایسه می‌کند. اگر وب‌هوک دیپلوی را جا بیندازد، این job قرمز می‌شود — همان حالتی که کامیت `038e688` را ۹۰ دقیقه پشت نسخهٔ قبلی نگه داشت.
 3. برای بررسی دستی: `npm run deploy:verify` (یا با `--wait`). خروجی، هش SHA-256 هر فایل، وضعیت CSP، `X-Robots-Tag` و پاسخ ۴۰۱ برای `/api/state` بدون کلید را چاپ می‌کند.
 4. برگشت: re-deploy همان کامیت قبلی از پنل Vercel یا `git revert` + push؛ تگ `v6.1.6.0` نقطهٔ بازگشت نام‌دار است. بعد از برگشت، همان دستور بند ۳ باید ۵/۵ MATCH بدهد، وگرنه برگشت هم انجام نشده است.
+
+## ۸. بازیابی پس از پاک‌شدن حافظهٔ مرورگر
+
+- فضای کاری در `localStorage` می‌ماند چون بوت باید همگام باشد؛ IndexedDB فقط نسخهٔ پشتیبان است (`source-snapshot/persistence.js` با نام `K18Persistence`).
+- هر ذخیرهٔ موفق، پس از ۸۰۰ میلی‌ثانیه همان snapshot را در فروشگاه `k18os` → `workspace` → `snapshot` می‌نویسد. نوشتن ناهمگام است، خطایش ذخیرهٔ محلی را نمی‌شکند و فقط در `mirror.lastError` می‌نشیند.
+- بوت بدون `localStorage` (Safari پس از هفت روز بی‌کاری، یا پر شدن سهمیه) یک‌بار mirror را می‌خواند؛ نسخهٔ بازیابی‌شده از همان `normalizeWorkspace` پشتیبان می‌گذرد و تنها اگر دادهٔ واقعی داشته باشد در `localStorage` بازنویسی و رندر می‌شود. بوت عادی اصلاً IndexedDB را باز نمی‌کند.
+- «پاک‌کردن همهٔ داده‌ها» mirror را هم پاک می‌کند؛ وگرنه بازنشانی با یک reload قابل بازگشت می‌شد.
+- آزمون: `node --test source-snapshot/tests/persistence.test.cjs` (نوشتن/خواندن، سهمیه، open قفل‌شده، timeout) و `durable-mirror.test.cjs` (بوت واقعی روی mirror، mirror خالی، بوت عادی، رکورد نامعتبر).

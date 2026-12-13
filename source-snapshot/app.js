@@ -22,6 +22,20 @@
   const activityLevel = View.activityLevel;
   const strongEtag = View.strongEtag;
   const snapshotFingerprint = View.snapshotFingerprint;
+  // The durable mirror: localStorage stays the synchronous source of truth, and
+  // IndexedDB keeps the copy that survives an eviction. A build without the
+  // module simply runs without a mirror instead of failing to boot.
+  const Persistence = window.K18Persistence;
+  const mirror = Persistence ? Persistence.createMirror(Persistence.createIndexedDbAdapter(window.indexedDB)) : null;
+  let mirrorTimer = 0;
+  function mirrorSoon() {
+    if (!mirror) return;
+    clearTimeout(mirrorTimer);
+    // Coalesce: a save happens per keystroke-sized edit, and IndexedDB has to
+    // clone the whole workspace for each write. The synchronous copy is already
+    // on disk, so a single trailing write is enough.
+    mirrorTimer = setTimeout(() => { mirror.write(state); }, 800);
+  }
   const {
     selectField, selectNodes, selectValueOf,
     formSection, jalaliDateHint, field, setFieldDisabled, setFieldHint,
@@ -570,7 +584,7 @@
     selectedDomain = state.domains[0]?.id || '';
     visibleTeams = new Set(state.teams.map(team => team.id));
     if (!storageRecoveryBlocked) {
-      try { localStore.write(state); localHadStoredState = true; }
+      try { localStore.write(state); localHadStoredState = true; mirrorSoon(); }
       catch (error) { console.warn('K18OS: cloud data loaded but local cache failed.', error); }
     } else {
       console.warn('K18OS: cloud state is available, but damaged local source remains untouched until recovery.');
@@ -731,6 +745,7 @@
         }
       }
       localStore.write(state);
+      mirrorSoon();
       if (cloudSyncKey()) pendingCloudEdits += 1;
       renderSyncProvenance();
       if (cloudReady) queueCloudSync();
@@ -3439,6 +3454,8 @@
     const accepted = await askConfirm({title:'پاک‌کردن همهٔ داده‌ها',message:'همه اطلاعات ذخیره‌شدهٔ K18OS روی این مرورگر پاک شود؟ قبل از ادامه خروجی پشتیبان بگیر؛ این کار قابل بازگشت نیست.',confirmLabel:'همه را پاک کن'});
     if (!accepted) return;
     try {
+      clearTimeout(mirrorTimer);
+      await mirror?.clear();
       localStore.clear();
       LEGACY_KEYS.forEach(key => localStorage.removeItem(key));
       CLOUD_LOCAL_KEYS.forEach(key => localStorage.removeItem(key));
@@ -3943,6 +3960,21 @@
   // second time: every dashboard chart, the heatmap and the Sankey were built
   // twice on every cold boot. navigate() already sets the view and renders.
   navigate('home');
+  // Only a boot that found nothing in the synchronous store ever waits for the
+  // mirror, and what it finds still has to pass the validation every imported
+  // backup passes before it is adopted. The recovered copy is written back so the
+  // next boot is synchronous again.
+  if (mirror && !localHadStoredState && !storageRecoveryBlocked) mirror.read().then(entry => {
+    if (!entry || localHadStoredState || hasUserData(state)) return;
+    const recovered = Data.normalizeWorkspace(entry.state, defaultState);
+    if (!hasUserData(recovered)) return;
+    state = recovered;
+    selectedDomain = state.domains[0]?.id || '';
+    visibleTeams = new Set(state.teams.map(team => team.id));
+    try { localStore.write(state); localHadStoredState = true; } catch { /* the mirror keeps the only copy */ }
+    render();
+    toast('فضای کاری از نسخهٔ پشتیبان مرورگر بازیابی شد.', 'info');
+  });
   requestAnimationFrame(() => { syncMobileNavLens(); });
   // Offline support is started after the first paint is done. Registering the
   // worker inside boot made it download the whole precache list (fonts, icons,

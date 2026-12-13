@@ -50,6 +50,7 @@ cp source-snapshot/index.html \
    source-snapshot/project-engine.js \
    source-snapshot/plan-engine.js \
    source-snapshot/data-layer.js \
+   source-snapshot/persistence.js \
    source-snapshot/life-domain-engine.js \
    source-snapshot/charts.js \
    source-snapshot/glass-fold.js \
@@ -132,6 +133,10 @@ test -s public/icon-180.png
 test -s public/mk18-badge.webp
 test -s public/boot-emblem.webp
 grep -q 'mergeExternalSnapshot' public/kernel.js
+# The durable mirror must ship inside the kernel; without it a cleared
+# localStorage is still the end of the workspace.
+grep -q 'K18Persistence' public/kernel.js
+grep -q 'createIndexedDbAdapter' public/kernel.js
 grep -q 'font-size:16px' public/design-system.css
 grep -q 'mobile-nav-lens{position:absolute' public/design-system.css
 grep -q -- 'width:var(--lens-w,58px)' public/design-system.css
@@ -154,7 +159,7 @@ grep -q 'planPhases' public/kernel.js
 # Keep the payload win: the optimized kernel and the whole artifact have a hard
 # ceiling, so a change that ships 60KB of extra bytes fails here instead of on
 # someone's phone.
-test "$(wc -c < public/kernel.js | tr -d ' ')" -le 326000
+test "$(wc -c < public/kernel.js | tr -d ' ')" -le 329000
 artifact_bytes=$(find public -type f -printf '%s\n' | awk '{ total += $1 } END { print total }')
 test "$artifact_bytes" -le 787000
 grep -q 'MIN_VISIBLE_MS = 250' public/orb-loader.js

@@ -24,6 +24,7 @@ const ENGINE_SCRIPTS = [
   'project-engine.js',
   'plan-engine.js',
   'data-layer.js',
+  'persistence.js',
   'life-domain-engine.js',
   'charts.js',
   'app-runtime.js',
@@ -148,6 +149,10 @@ function boot(options = {}) {
     }
   });
   window.caches = { open: async () => ({ addAll: async () => {}, match: async () => null }), keys: async () => [], delete: async () => true };
+  // jsdom ships no IndexedDB. A test that needs the durable mirror hands the
+  // window a scripted one; every other test boots with no IndexedDB at all,
+  // which is a real browser configuration (private mode) and must not break.
+  if (options.indexedDB) Object.defineProperty(window, 'indexedDB', { configurable: true, value: options.indexedDB });
   // jsdom has no canvas backend; charts and the backdrop must not explode on it.
   window.HTMLCanvasElement.prototype.getContext = function getContext() {
     return { clearRect() {}, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, fill() {}, arc() {}, setTransform() {}, save() {}, restore() {}, createLinearGradient: () => ({ addColorStop() {} }), measureText: () => ({ width: 10 }) };
