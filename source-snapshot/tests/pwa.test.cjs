@@ -1235,11 +1235,16 @@ test('the production build collapses the deferred modules into one ordered kerne
       assert.ok(!artifactSw.includes("'./" + source + "'"), 'the precache list must drop ' + source);
     }
     const release = Number(sw.match(/k18os-v6-1-6-0-release-(\d+)/)[1]);
-    const artifactName = artifactSw.match(/k18os-v6-1-6-0-release-\d+/)[0];
-    assert.notEqual(artifactName, 'k18os-v6-1-6-0-release-' + release,
-      'the artifact cache name must differ from the source label, or install never runs again');
-    assert.match(artifactName, /^k18os-v6-1-6-0-release-\d+$/,
-      'the artifact name keeps the release label and a numeric fingerprint');
+    // The bundle step folds the precache list but must not guess the cache name:
+    // that belongs to tools/cache-name.cjs, which sees the final bytes.
+    assert.ok(artifactSw.includes('k18os-v6-1-6-0-release-' + release),
+      'bundling alone must leave the source cache name for the stamp step to replace');
+    const stamped = require('../../tools/cache-name.cjs').stamp(directory);
+    assert.match(stamped, /^k18os-v6-1-6-0-release-\d+$/, 'the stamp keeps the numeric shape');
+    assert.notEqual(stamped, 'k18os-v6-1-6-0-release-' + release,
+      'the stamped name must differ from the source label, or install never runs again');
+    assert.ok(fs.readFileSync(path.join(directory, 'sw.js'), 'utf8').includes(stamped),
+      'the stamped name must reach the artifact sw.js');
     const precached = [...artifactSw.matchAll(/'(\.\/[^']+)'/g)].map(match => match[1]);
     assert.ok(precached.length >= 15, 'the precache list must stay complete');
     for (const entry of precached) {
@@ -1303,23 +1308,31 @@ test('the built shell starts the kernel download before the CSS finishes', () =>
   assert.match(bundle, /rel="preload" href="orb-loader\.js" as="script"/, 'the splash engine must be preloaded too');
 });
 
-test('a deploy that changes the bundle gives the service worker a new cache name', () => {
+test('a deploy that changes the payload gives the service worker a new cache name', () => {
   // The bug this locks: the artifact sw.js was byte-identical on every deploy
   // (source says release-2, build always wrote release-3), so the browser never
   // saw a changed worker and install never ran again.
-  const bundler = require('../../tools/bundle.cjs');
+  const { cacheNameFor } = require('../../tools/cache-name.cjs');
   const base = 'k18os-v6-1-6-0-release-2';
-  const first = bundler.cacheNameFor(base, 'kernel bytes A');
+  const first = cacheNameFor(base, 'kernel bytes A');
   assert.match(first, /^k18os-v6-1-6-0-release-\d+$/, 'the name keeps a numeric suffix');
-  assert.equal(bundler.cacheNameFor(base, 'kernel bytes A'), first,
+  assert.equal(cacheNameFor(base, 'kernel bytes A'), first,
     'the same payload must produce the same name, or every build looks like a new deploy');
-  assert.notEqual(bundler.cacheNameFor(base, 'kernel bytes B'), first,
+  assert.notEqual(cacheNameFor(base, 'kernel bytes B'), first,
     'a changed payload must produce a different name');
   assert.notEqual(first, base, 'the artifact must not reuse the source label as-is');
-  assert.throws(() => bundler.cacheNameFor('k18os-v6-1-6-0-release-final', 'seed'), /numeric release suffix/,
+  assert.throws(() => cacheNameFor('k18os-v6-1-6-0-release-final', 'seed'), /numeric release suffix/,
     'a name without a release suffix must be refused');
-  assert.throws(() => bundler.cacheNameFor(base, ''), /seed/,
+  assert.throws(() => cacheNameFor(base, ''), /seed/,
     'a name without the payload cannot be derived');
+  // The stamp must run after every artifact rewriter, or the name describes bytes
+  // that never shipped.
+  const buildScript = read('../vercel-build.sh');
+  const compress = buildScript.indexOf('node tools/compress.cjs public');
+  const stamp = buildScript.indexOf('node tools/cache-name.cjs public');
+  const budget = buildScript.indexOf('node tools/budget.cjs public');
+  assert.ok(compress >= 0 && stamp > compress, 'the stamp must follow compression');
+  assert.ok(budget > stamp, 'the budget must be measured after the stamp');
 });
 
 test('the release gate owns a named payload budget and a lab performance budget', () => {

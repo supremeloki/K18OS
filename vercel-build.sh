@@ -88,11 +88,23 @@ node tools/minify.cjs public
 # A real optimizer on top of whitespace removal: constants folded, locals renamed.
 # It degrades to a logged no-op when the optional devDependency is absent.
 node tools/compress.cjs public
+# Name the cache after the bytes that actually ship. This has to run last of the
+# artifact rewriters: a service worker only updates when its own file changes, so
+# the name must be a fingerprint of the final payload, not of the build count.
+node tools/cache-name.cjs public
 # The readable budget table runs before the syntax checks so an overrun is the
 # first thing the log shows.
 node tools/budget.cjs public
 node --check public/kernel.js
 node --check public/sw.js
+# The cache name must have been stamped from the final bytes. A build that ships
+# the source label means the stamp step was skipped or ran too early, and every
+# installed client would keep the previous shell.
+grep -q 'CACHE_NAME *= *"k18os-v6-1-6-0-release-[0-9]' public/sw.js
+if grep -q 'CACHE_NAME *= *"k18os-v6-1-6-0-release-2"' public/sw.js; then
+  echo 'the artifact still carries the source cache name; run tools/cache-name.cjs after compression' >&2
+  exit 1
+fi
 
 # Verify the exact production artifact, not only the canonical source tree.
 test -s public/index.html

@@ -35,22 +35,12 @@
  *
  * The bundled sources are deleted from the artifact and sw.js is rewritten:
  * './kernel.js' takes the place of the first bundled module in the precache
- * list, and CACHE_NAME's trailing number is replaced by a fingerprint of the
- * bundled bytes, so a browser that still holds the previous shell cannot mix old
- * modules with the new bundle.
- *
- * Why a fingerprint and not "the previous number plus one": the artifact's
- * sw.js was byte-identical on every deploy (the source always says release-2, so
- * the build always wrote release-3). The browser compares the service worker
- * byte for byte, so with an unchanged file install never ran again, the precache
- * was never replaced, and every asset was served from the cache filled by the
- * previous deploy until the background refetch caught up. The number has to be a
- * function of the payload, not of the build count.
+ * list. CACHE_NAME is not decided here: tools/cache-name.cjs stamps it after
+ * compression, from a hash of the bytes that actually ship.
  *
  * Usage: node tools/bundle.cjs [directory]   (default: public)
  */
 
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -259,27 +249,15 @@ function rewriteIndex(html, tags) {
   return { html: nextHtml, bundled, kernelInserted: true };
 }
 
-// The artifact cache name must change whenever a precached byte can change,
-// otherwise the browser never fires install again and the shell is served from
-// the cache the previous deploy filled. The release prefix stays a human label;
-// the trailing number becomes a fingerprint of the bytes this build wrote.
-function cacheNameFor(cacheName, seed) {
-  if (!/-\d+$/.test(cacheName)) {
-    throw new Error('bundle: CACHE_NAME "' + cacheName + '" must end in a numeric release suffix');
-  }
-  if (typeof seed !== 'string' || !seed.length) {
-    throw new Error('bundle: the cache name needs the bundled bytes as a seed');
-  }
-  const print = crypto.createHash('sha256').update(seed).digest('hex').slice(0, 8);
-  return cacheName.replace(/-\d+$/, '') + '-' + String(parseInt(print, 16));
-}
-
-function rewriteServiceWorker(sw, bundledNames, seed) {
+// sw.js is rewritten here only to fold the precache list: the bundled modules
+// become one './kernel.js' entry. CACHE_NAME keeps the value the source declares
+// until tools/cache-name.cjs stamps it after compression, because only then are
+// the shipped bytes final.
+function rewriteServiceWorker(sw, bundledNames) {
   const cacheName = CACHE_NAME_PATTERN.exec(sw)?.[1];
   if (!cacheName) throw new Error('bundle: sw.js has no CACHE_NAME');
   const shell = APP_SHELL_PATTERN.exec(sw)?.[1];
   if (!shell) throw new Error('bundle: sw.js has no APP_SHELL list');
-  const nextCacheName = cacheNameFor(cacheName, seed);
 
   const entries = [...shell.matchAll(/'([^']+)'/g)].map(match => match[1]);
   const bundled = new Set(bundledNames);
@@ -298,9 +276,8 @@ function rewriteServiceWorker(sw, bundledNames, seed) {
   if (!inserted) throw new Error('bundle: sw.js precaches none of the bundled scripts: ' + [...bundled].join(', '));
 
   const updated = sw
-    .replace(CACHE_NAME_PATTERN, "const CACHE_NAME = '" + nextCacheName + "';")
     .replace(APP_SHELL_PATTERN, 'const APP_SHELL = [\n  ' + next.map(entry => "'" + entry + "'").join(', ') + '\n];');
-  return { sw: updated, cacheName: nextCacheName, entries: next };
+  return { sw: updated, cacheName, entries: next };
 }
 
 function assertShellIsComplete(directory, entries) {
@@ -322,7 +299,7 @@ function bundle(directory) {
 
   if (!kernelInserted) {
     console.log('bundle: no deferred application scripts left to bundle in ' + indexPath);
-    return { sources: [], removed: [], kernelBytes: 0, cacheName: null };
+    return { sources: [], removed: [], kernelBytes: 0 };
   }
 
   const sources = bundled.map(tag => tag.src);
@@ -347,14 +324,7 @@ function bundle(directory) {
   }
 
   const swPath = path.join(directory, 'sw.js');
-  // Everything precached that this build can change goes into the fingerprint:
-  // the kernel, the rewritten document and the two stylesheets. Fonts and icons
-  // are release assets, not build output.
-  const seed = [kernel, nextHtml, ...['styles.css', 'design-system.css'].map(name => {
-    const file = path.join(directory, name);
-    return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-  })].join('\n');
-  const { sw, cacheName, entries } = rewriteServiceWorker(fs.readFileSync(swPath, 'utf8'), sources, seed);
+  const { sw, entries } = rewriteServiceWorker(fs.readFileSync(swPath, 'utf8'), sources);
   assertShellIsComplete(directory, entries);
   fs.writeFileSync(swPath, sw, 'utf8');
 
@@ -362,9 +332,9 @@ function bundle(directory) {
   console.log('bundle: kernel.js <- ' + sources.join(', '));
   console.log(
     'bundle: ' + sources.length + ' deferred scripts -> 1 request (' + kernelBytes + ' B), ' +
-    'removed ' + removed.length + ' artifact files, precache entries ' + entries.length + ', cache ' + cacheName
+    'removed ' + removed.length + ' artifact files, precache entries ' + entries.length + ', cache name stamped later'
   );
-  return { sources, removed, kernelBytes, cacheName };
+  return { sources, removed, kernelBytes };
 }
 
 function main() {
@@ -387,7 +357,6 @@ module.exports = {
   STRICT_WRAPPER_SUFFIX,
   bundle,
   buildKernel,
-  cacheNameFor,
   deferredScripts,
   hasTopLevelDeclarations,
   isStatementTerminated,
