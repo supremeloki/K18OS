@@ -7,6 +7,10 @@ const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 const html = read('index.html');
 const app = read('app.js');
 const appForms = read('app-forms.js');
+const appModalSections = read('app-modal-sections.js');
+// Assertions about dialog markup read both files: the builders moved out of the
+// shell, and the contract they describe is the markup that ships.
+const dialogs = app + appModalSections;
 const appRuntime = read('app-runtime.js');
 const core = read('core.js');
 const orbLoader = read('orb-loader.js');
@@ -54,8 +58,8 @@ test('hub categories filter user-created domains without seeding sample records'
   assert.match(app, /data-hub-category/);
   assert.match(app, /data-domain-all/);
   assert.match(html, /id="domainContext"/);
-  assert.ok(app.includes("object.category || domainCategoryFor(object)"), 'domain dialog keeps a hub category picker');
-  assert.ok(app.includes('name="category" value="${escapeHTML(hub.id)}"'), 'a domain created inside a hub carries that hub, locked');
+  assert.match(appModalSections, /object\.category \|\| (?:deps\.)?domainCategoryFor\(object\)/, 'domain dialog keeps a hub category picker');
+  assert.ok(dialogs.includes('name="category" value="${escapeHTML(hub.id)}"'), 'a domain created inside a hub carries that hub, locked');
   assert.ok(app.includes("const domainsSeed = []"));
 });
 
@@ -85,7 +89,7 @@ test('weekly planner covers all 24 hours and renders a seven-day detail agenda',
   assert.match(app, /function renderWeeklyAgenda/);
   assert.match(html, /id="weekAgenda"/);
   assert.match(html, /id="weekHours"/);
-  assert.ok(app.includes("['weekly','هر هفته']"));
+  assert.ok(dialogs.includes("['weekly','هر هفته']"));
   assert.ok(app.includes('eventOccursOn(event, date)'));
 });
 
@@ -531,7 +535,7 @@ test('Phase 5 dashboard exposes date ranges, source drill-downs and formula boun
 
 test('Phase 6 execution UI exposes task metadata, filters, capacity guards and task history',()=>{
   for(const id of ['taskSearch','taskStatusFilter','taskSort','taskDueFilter','taskDateFilter']) assert.ok(html.includes('id="'+id+'"'));
-  for(const field of ['projectId','status','repeat','repeatUntil','tags']) assert.ok(app.includes("field(") && app.includes("'"+field+"'"));
+  for(const field of ['projectId','status','repeat','repeatUntil','tags']) assert.ok(dialogs.includes("field(") && dialogs.includes("'"+field+"'"));
   assert.ok(app.includes('Execution.canMoveToLane'));
   assert.ok(app.includes('recordTaskHistory'));
   assert.ok(app.includes('Execution.filterTasks'));
@@ -560,7 +564,7 @@ test('Phase 6 execution workflows are integrated and history is durable', () => 
   assert.match(app, /recordTaskHistory\('completed'/);
   assert.match(app, /recordTaskHistory\('reopened'/);
   assert.match(app, /recordTaskHistory\('deleted'/);
-  assert.match(app, /taskHistoryMarkup\(id\)/);
+  assert.match(read('app-modal-sections.js'), /taskHistoryMarkup\(id\)/);
   assert.match(app, /taskDateFilter/);
   assert.match(app, /taskSort/);
   assert.match(html, /id="taskSearch"/);
@@ -1159,7 +1163,7 @@ test('the production build collapses the deferred modules into one ordered kerne
   const sources = sourceTags.map(tag => tag.src).filter(src => src !== 'orb-loader.js');
   assert.deepEqual(sources, ['time-engine.js', 'core.js', 'execution-engine.js', 'project-engine.js', 'plan-engine.js',
     'data-layer.js', 'persistence.js', 'life-domain-engine.js', 'charts.js', 'glass-fold.js', 'app-runtime.js', 'view-logic.js', 'workspace-search.js', 'app-forms.js',
-    'app.js', 'notifications.js', 'settings.js'],
+    'app-modal-sections.js', 'app.js', 'notifications.js', 'settings.js'],
     'the kernel must keep the document order of index.html');
   assert.equal(sourceTags[0].src, 'orb-loader.js', 'the splash orb keeps its own leading tag');
 
@@ -1198,7 +1202,7 @@ test('the production build collapses the deferred modules into one ordered kerne
       return strictSource(source) ? code.replace(/^['"]use strict['"];\r?\n/, '').trim() : code.replace(/\s+$/, '');
     };
     const strictModules = sources.filter(strictSource);
-    assert.deepEqual(strictModules, ['persistence.js', 'app-runtime.js', 'view-logic.js', 'workspace-search.js', 'app-forms.js', 'app.js', 'settings.js'], 'the strict modules must be known to the test');
+    assert.deepEqual(strictModules, ['persistence.js', 'app-runtime.js', 'view-logic.js', 'workspace-search.js', 'app-forms.js', 'app-modal-sections.js', 'app.js', 'settings.js'], 'the strict modules must be known to the test');
     assert.equal(kernel.split(bundler.STRICT_WRAPPER_PREFIX).length - 1, strictModules.length,
       'every strict module keeps exactly one directive-prologue wrapper');
     for (const source of strictModules) {

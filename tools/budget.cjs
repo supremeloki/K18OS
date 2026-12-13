@@ -5,9 +5,11 @@
 // a number and a reason, it prints the whole table on every build, and any single
 // overrun fails the release with the file responsible.
 //
-// The ceilings are the measured size plus ~1% headroom, not round numbers. A
-// budget that sits at 99% of its ceiling cannot catch a 20KB regression, so it
-// stops being a gate and becomes a description of the current build.
+// The ceilings are the measured size plus ~1% headroom, not round numbers, which
+// makes the table a ratchet: a regression over about one percent fails the build
+// and names the file, and the ceiling comes down whenever the measurement does. A
+// ceiling well above the measurement cannot catch a 20KB regression; it stops
+// being a gate and becomes a description of the current build.
 'use strict';
 
 const fs = require('node:fs');
@@ -16,11 +18,11 @@ const path = require('node:path');
 const DIRECTORY = path.resolve(process.argv[2] || 'public');
 
 const BUDGETS = [
-  { name: 'kernel', files: ['kernel.js'], max: 329_000, why: 'the one deferred script a cold boot must parse; measured 325,982 B, and 2,840 B of it is the durable mirror' },
+  { name: 'kernel', files: ['kernel.js'], max: 329_000, why: 'the one deferred script a cold boot must parse; measured 327,660 B after the dialog split added 883 B, so 1,340 B of headroom is left and the ceiling inherits, it does not grow' },
   { name: 'styles', files: ['styles.css', 'design-system.css'], max: 163_000, why: 'render-blocking CSS on a phone; measured 161,367 B after the token pass removed 3,228 B of dead declarations, so the ceiling follows the same measured + ~1% rule as the rest' },
   { name: 'shell', files: ['index.html'], max: 69_000, why: 'the document itself, before any asset' },
   { name: 'fonts', files: ['fonts/*.woff2'], max: 109_500, why: 'self-hosted faces; dead latin-ext subsets removed' },
-  { name: 'artifact', files: ['**/*'], max: 787_000, why: 'everything the edge stores for this release; measured 780,827 B' }
+  { name: 'artifact', files: ['**/*'], max: 787_000, why: 'everything the edge stores for this release; measured 781,710 B' }
 ];
 
 function matches(file, pattern) {
@@ -61,10 +63,10 @@ function main() {
   }
   const width = Math.max(...rows.map(row => row.name.length));
   for (const row of rows) {
-    const pct = row.max ? Math.round((row.bytes / row.max) * 100) : 0;
+    const pct = row.max ? ((row.bytes / row.max) * 100).toFixed(1) : '0.0';
     console.log(
       'budget: ' + row.name.padEnd(width) + ' ' + String(row.bytes).padStart(8) + ' B / ' +
-      String(row.max).padStart(8) + ' B  ' + String(pct).padStart(3) + '%  ' +
+      String(row.max).padStart(8) + ' B  ' + String(pct).padStart(5) + '%  ' +
       (row.over ? 'OVER' : 'ok') + '   (' + row.why + ')'
     );
   }

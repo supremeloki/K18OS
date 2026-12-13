@@ -31,6 +31,7 @@ const ENGINE_SCRIPTS = [
   'view-logic.js',
   'workspace-search.js',
   'app-forms.js',
+  'app-modal-sections.js',
   'app.js',
   'notifications.js',
   'settings.js'

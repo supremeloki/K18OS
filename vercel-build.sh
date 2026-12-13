@@ -58,6 +58,7 @@ cp source-snapshot/index.html \
    source-snapshot/view-logic.js \
    source-snapshot/workspace-search.js \
    source-snapshot/app-forms.js \
+   source-snapshot/app-modal-sections.js \
    source-snapshot/app.js \
    source-snapshot/settings.js \
    source-snapshot/notifications.js \
