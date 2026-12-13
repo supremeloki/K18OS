@@ -21,17 +21,14 @@
 html{scroll-behavior:smooth}
 body{font-size:15px;line-height:1.7;letter-spacing:0}
 .heading h1,.heading h2,.panel h2,.panel h3,.project-card h3{letter-spacing:0}
-.heading h1{line-height:1.45}
 .heading p{font-size:13px;line-height:1.8;color:var(--muted)}
 .eyebrow{font-size:10px;letter-spacing:.5px}
 .nav-label,.nav-subsection-label{font-size:11px}
 .nav-btn{min-height:44px;font-size:13px}
-.nav-domain-link{min-height:40px;font-size:11px}
 .sidebar{background:var(--surface);border-color:var(--line)}
 .brand-mark{background:var(--surface2);border-color:var(--line);box-shadow:none}
 .topbar{background:color-mix(in srgb,var(--surface) 92%,transparent);border-color:var(--line)}
 .content{padding-top:30px}
-.heading{margin-bottom:24px}
 .panel,.stat,.focus-card,.review-box,.project-card,.hub-directory-card,.note-card{
   background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:none
 }
@@ -46,12 +43,10 @@ body{font-size:15px;line-height:1.7;letter-spacing:0}
 .hero-card .eyebrow{color:var(--muted)}
 .hero-card p{font-size:13px;color:var(--muted)}
 .hub-directory-card{min-height:156px}
-.hub-directory-card:hover{transform:none;box-shadow:none}
 .btn{min-height:44px;border-radius:var(--radius-sm);padding:9px 14px}
 .btn.primary{font-weight:700;color:#0b1820}
 :root[data-theme="light"] .btn.primary{color:#fff}
 .icon-btn{width:44px;height:44px}
-.field{gap:7px}
 .field label,.field .field-label{font-size:12px;color:var(--muted);font-weight:600}
 .field input,.field select,.field textarea{
   min-height:44px;
@@ -119,7 +114,6 @@ body{font-size:15px;line-height:1.7;letter-spacing:0}
   body{font-size:17px;line-height:1.7}
   .sidebar{display:none}
   .main{margin:0}
-  .content{padding:20px 14px calc(104px + env(safe-area-inset-bottom))}
   .heading h1{font-size:24px;line-height:1.45}
   .heading p{font-size:14px}
   .panel{padding:14px}
@@ -265,7 +259,6 @@ body{font-size:15px;line-height:1.7;letter-spacing:0}
 .notification-item>b{font-size:13px;line-height:1.7}
 .notification-item p{font-size:12px;line-height:1.8}
 .notification-pref{background:var(--surface2);border-color:var(--line);border-radius:9px}
-.notification-pref b{font-size:12px}
 .notification-pref small{font-size:11px;line-height:1.6}
 .notification-timing-grid label{font-size:11px}
 .notification-timing-grid input[type=time]{min-height:40px;font-size:14px}
@@ -427,7 +420,6 @@ body{font-size:15px;line-height:1.7;letter-spacing:0}
 .execution-controls label>span{font-size:12px;color:var(--muted)}
 .execution-controls input,.execution-controls select{width:100%;min-width:0;height:38px;padding:6px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);color:var(--text);font:inherit;font-size:13px}
 .execution-controls input:focus-visible,.execution-controls select:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
-.execution-search{grid-column:auto}
 .task-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .task-tag{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;padding:1px 7px;color:var(--muted);font-size:10px;line-height:1.7}
 .task-status{display:inline-flex;align-items:center;border-radius:6px;padding:1px 6px;background:var(--surface3);font-size:10px}
@@ -594,18 +586,28 @@ input[type="checkbox"]:focus-visible,input[type="radio"]:focus-visible{outline:2
    exceptions. Type sizes use !important because several older selectors are
    more specific; no state changes a font size, so this cannot break a state.
 
-   Type   11 / 12 / 13 / 15 / 17 / 24 / 28      (desktop)
+   Type   11 / 12 / 13 / 15 / 17 / 24 / 28      (the reading steps)
+           + 14 / 16 / 18-23 / 26 / 30          (component steps, kept until
+                                                 they can fold into the seven
+                                                 above without shrinking text)
    Space  4 / 8 / 12 / 16 / 24 / 32             (4 px base)
-   Radius 8 / 12 / 16 / 20 / 999
+   Radius 0 / 6 / 8 / 10 / 12 / 13 / 14 / 16 / 17 / 20 / 999
    Control 36 (compact) / 44 (default)
    Icon   18 / 20 / 22 inside a 32-44 px glass tile
+
+   styles.css no longer carries a raw size: every font-size and border-radius
+   there is a var() from this ramp (measured: 164/164 and 120/123; the three
+   remainder are `inherit` and a token reference in a nested rule).
    ========================================================================== */
 :root{
-  --fs-caption:11px; --fs-meta:12px; --fs-body:13px; --fs-title:15px;
-  --fs-section:17px; --fs-page:24px; --fs-metric:28px;
+  --fs-caption:11px; --fs-meta:12px; --fs-body:13px; --fs-14:14px; --fs-title:15px;
+  --fs-16:16px; --fs-section:17px; --fs-18:18px; --fs-19:19px; --fs-hero:20px;
+  --fs-21:21px; --fs-22:22px; --fs-23:23px; --fs-page:24px; --fs-26:26px;
+  --fs-metric:28px; --fs-30:30px; --fs-chart:8px;
   --lh-caption:1.45; --lh-body:1.75;
   --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px; --sp-6:32px;
-  --r-1:8px; --r-2:10px; --r-3:12px; --r-4:16px; --r-5:20px;
+  --r-0:0; --r-xs:6px; --r-1:8px; --r-2:10px; --r-3:12px; --r-13:13px; --r-14:14px;
+  --r-4:16px; --r-17:17px; --r-5:20px; --r-22:22px; --r-pill:999px; --r-circle:50%;
   --ctl-compact:36px; --ctl-default:44px;
   --icon-sm:18px; --icon-md:20px; --icon-lg:22px; --icon-tile:32px;
 }
@@ -732,7 +734,6 @@ small,.eyebrow,.stat-label,.stat-note,.pill,.tag,.task-tag,.task-status,.task-me
   background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 20%,transparent),color-mix(in srgb,var(--surface2) 92%,transparent));
 }
 .nav-btn{gap:var(--sp-2);padding:var(--sp-1) var(--sp-2);border-radius:var(--r-3)}
-.mobile-nav button svg{width:38px;height:38px;padding:9px;border-radius:var(--r-3);box-sizing:border-box}
 .hub-card-icon{width:44px;height:44px;border-radius:var(--r-3);color:var(--accent)}
 .hub-card-icon svg{width:var(--icon-lg);height:var(--icon-lg);stroke-width:1.9}
 .hub-card:hover .hub-card-icon{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
@@ -837,7 +838,6 @@ small,.eyebrow,.stat-label,.stat-note,.pill,.tag,.task-tag,.task-status,.task-me
 
 /* --- 9. Mobile bar and empty containers ---------------------------------- */
 .mobile-nav button{min-height:58px;gap:2px}
-.mobile-nav button svg{width:32px;height:32px;padding:7px}
 .mobile-nav{padding-top:6px}
 .project-tags:empty,.project-resource-links:empty{display:none}
 @media(max-width:760px){
@@ -866,7 +866,7 @@ small,.eyebrow,.stat-label,.stat-note,.pill,.tag,.task-tag,.task-status,.task-me
 .mobile-nav button{grid-template-rows:32px auto;gap:4px;min-height:60px;padding:4px 2px}
 .mobile-nav button svg{width:32px;height:32px;padding:7px;border-radius:var(--r-2);box-sizing:border-box}
 .mobile-nav button span{overflow:visible;text-overflow:clip;line-height:1.6;white-space:nowrap}
-@media(max-width:760px){.content{padding-bottom:calc(108px + env(safe-area-inset-bottom))}}
+@media(max-width:760px){}
 
 /* Quiet hours is a section, not a sixth field: spanning the row keeps the
    two-column grid paired (daily + weekly, then start + end). */
