@@ -22,7 +22,7 @@ const BUDGETS = [
   { name: 'styles', files: ['styles.css', 'design-system.css'], max: 163_000, why: 'render-blocking CSS on a phone; measured 161,367 B after the token pass removed 3,228 B of dead declarations, so the ceiling follows the same measured + ~1% rule as the rest' },
   { name: 'shell', files: ['index.html'], max: 69_000, why: 'the document itself, before any asset' },
   { name: 'fonts', files: ['fonts/*.woff2'], max: 109_500, why: 'self-hosted faces; dead latin-ext subsets removed' },
-  { name: 'artifact', files: ['**/*'], max: 787_000, why: 'everything the edge stores for this release; measured 781,710 B' }
+  { name: 'artifact', files: ['**/*'], max: 787_000, why: 'everything the edge stores for this release; measured 781,719 B' }
 ];
 
 function matches(file, pattern) {

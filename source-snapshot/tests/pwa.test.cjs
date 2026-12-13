@@ -1235,8 +1235,11 @@ test('the production build collapses the deferred modules into one ordered kerne
       assert.ok(!artifactSw.includes("'./" + source + "'"), 'the precache list must drop ' + source);
     }
     const release = Number(sw.match(/k18os-v6-1-6-0-release-(\d+)/)[1]);
-    assert.ok(artifactSw.includes('k18os-v6-1-6-0-release-' + (release + 1)),
-      'a new bundle needs a fresh cache namespace so stale modules cannot be reused');
+    const artifactName = artifactSw.match(/k18os-v6-1-6-0-release-\d+/)[0];
+    assert.notEqual(artifactName, 'k18os-v6-1-6-0-release-' + release,
+      'the artifact cache name must differ from the source label, or install never runs again');
+    assert.match(artifactName, /^k18os-v6-1-6-0-release-\d+$/,
+      'the artifact name keeps the release label and a numeric fingerprint');
     const precached = [...artifactSw.matchAll(/'(\.\/[^']+)'/g)].map(match => match[1]);
     assert.ok(precached.length >= 15, 'the precache list must stay complete');
     for (const entry of precached) {
@@ -1298,6 +1301,25 @@ test('the built shell starts the kernel download before the CSS finishes', () =>
   const bundle = read('../tools/bundle.cjs');
   assert.match(bundle, /rel="preload" href="kernel\.js" as="script"/, 'the kernel must be preloaded from the head, not discovered at the end of the body');
   assert.match(bundle, /rel="preload" href="orb-loader\.js" as="script"/, 'the splash engine must be preloaded too');
+});
+
+test('a deploy that changes the bundle gives the service worker a new cache name', () => {
+  // The bug this locks: the artifact sw.js was byte-identical on every deploy
+  // (source says release-2, build always wrote release-3), so the browser never
+  // saw a changed worker and install never ran again.
+  const bundler = require('../../tools/bundle.cjs');
+  const base = 'k18os-v6-1-6-0-release-2';
+  const first = bundler.cacheNameFor(base, 'kernel bytes A');
+  assert.match(first, /^k18os-v6-1-6-0-release-\d+$/, 'the name keeps a numeric suffix');
+  assert.equal(bundler.cacheNameFor(base, 'kernel bytes A'), first,
+    'the same payload must produce the same name, or every build looks like a new deploy');
+  assert.notEqual(bundler.cacheNameFor(base, 'kernel bytes B'), first,
+    'a changed payload must produce a different name');
+  assert.notEqual(first, base, 'the artifact must not reuse the source label as-is');
+  assert.throws(() => bundler.cacheNameFor('k18os-v6-1-6-0-release-final', 'seed'), /numeric release suffix/,
+    'a name without a release suffix must be refused');
+  assert.throws(() => bundler.cacheNameFor(base, ''), /seed/,
+    'a name without the payload cannot be derived');
 });
 
 test('the release gate owns a named payload budget and a lab performance budget', () => {
