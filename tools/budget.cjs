@@ -16,7 +16,7 @@ const path = require('node:path');
 const DIRECTORY = path.resolve(process.argv[2] || 'public');
 
 const BUDGETS = [
-  { name: 'kernel', files: ['kernel.js'], max: 329_000, why: 'the one deferred script a cold boot must parse; the durable mirror added 2.8KB of it' },
+  { name: 'kernel', files: ['kernel.js'], max: 329_000, why: 'the one deferred script a cold boot must parse; measured 325,982 B, and 2,840 B of it is the durable mirror' },
   { name: 'styles', files: ['styles.css', 'design-system.css'], max: 166_000, why: 'render-blocking CSS on a phone' },
   { name: 'shell', files: ['index.html'], max: 69_000, why: 'the document itself, before any asset' },
   { name: 'fonts', files: ['fonts/*.woff2'], max: 109_500, why: 'self-hosted faces; dead latin-ext subsets removed' },
