@@ -559,6 +559,42 @@ async function auditStoredXss(page) {
   await page.evaluate(() => { document.querySelector('#searchOverlay').hidden = true; });
 }
 
+// Chrome's own installability verdict, then a launch with the network off.
+// Playwright opens an incognito context, so the browser always reports
+// in-incognito; every other complaint is a real defect (a bad manifest field, a
+// missing icon size, an inactive worker, a start_url outside the scope).
+async function auditInstallability(page) {
+  const session = await page.context().newCDPSession(page);
+  const manifest = await session.send('Page.getAppManifest');
+  assert.deepEqual(manifest.errors || [], [], 'manifest parse errors: ' + JSON.stringify(manifest.errors));
+  const verdict = await session.send('Page.getInstallabilityErrors');
+  const blocking = (verdict.installabilityErrors || []).filter(error => error.errorId !== 'in-incognito');
+  assert.deepEqual(blocking, [], 'installability errors: ' + JSON.stringify(blocking));
+  // The offline launch is only meaningful once the worker controls this page.
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {
+      await new Promise(resolve => {
+        const timer = setTimeout(resolve, 5000);
+        navigator.serviceWorker.addEventListener('controllerchange', () => { clearTimeout(timer); resolve(); }, { once: true });
+      });
+    }
+  });
+  assert.equal(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)), true,
+    'the service worker must control the page before the offline launch');
+  // An installed app that needs the network to open is not installed.
+  const context = page.context();
+  await context.setOffline(true);
+  try {
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 25000 });
+    await page.waitForFunction(() => Boolean(window.K18OS), null, { timeout: 25000 });
+    await page.locator('#appSplash').waitFor({ state: 'hidden', timeout: 25000 });
+  } finally {
+    await context.setOffline(false);
+  }
+  return { manifestErrors: (manifest.errors || []).length, blockingInstallability: blocking.length, offlineLaunch: true };
+}
+
 (async () => {
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
   const browser = await chromium.launch({ headless: true, ...(process.env.K18OS_BROWSER_CHANNEL ? { channel: process.env.K18OS_BROWSER_CHANNEL } : {}) });
@@ -1404,14 +1440,17 @@ async function auditStoredXss(page) {
     assert.deepEqual(desktopDiagnostics.requestFailures.filter(failure => !toleratedAbort(failure)), [], 'desktop failed requests: ' + JSON.stringify(desktopDiagnostics.requestFailures));
     assert.deepEqual(mobileDiagnostics.consoleErrors, [], 'mobile console errors: ' + mobileDiagnostics.consoleErrors.join(' | '));
     assert.deepEqual(mobileDiagnostics.requestFailures.filter(failure => !toleratedAbort(failure)), [], 'mobile failed requests: ' + JSON.stringify(mobileDiagnostics.requestFailures));
+    // Last: this reloads the desktop page with the network off.
+    const installability = await auditInstallability(desktop);
     console.log(JSON.stringify({
       result: 'PASS',
       viewports: ['1440x960 desktop', '390x844 mobile'],
-      checks: ['app boot/splash exit', 'six-item navigation', 'glass lens covers the active tab, keeps the capsule rim visible and hides on a tabless view', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', '44x44 target size on every phone view', 'safe-area layout baseline', 'no horizontal overflow', 'glass lens re-measures at 320px without clipping a label', 'zero WCAG 2.1 A/AA violations on every view', 'keyboard-only flow: skip link first, dialog focus moves in and back out', 'no contrast violation in any of the five themes', 'stored-XSS payload stays inert in every view, the edit form and search', 'master plan: create, add phase, reorder phases, link work, search, delete label without losing work', 'concurrent 409 write merges both devices instead of dropping the local edit', 'enforcing Content-Security-Policy causes no refusals, console errors or failed requests', 'home screen matches the committed visual signature (16x16 colour grid, tolerance 48 max / 10 mean)', '200% zoom (720px CSS) reflows without horizontal scrolling on four views', 'two devices converge through one cloud and the second names the other as its source', 'the shipped bundle is exercised past the coverage floor by real flows', 'no uncaught runtime errors'],
+      checks: ['app boot/splash exit', 'six-item navigation', 'glass lens covers the active tab, keeps the capsule rim visible and hides on a tabless view', 'synchronized aria-current across both nav surfaces', 'view switching', '48px mobile touch targets', '44x44 target size on every phone view', 'safe-area layout baseline', 'no horizontal overflow', 'glass lens re-measures at 320px without clipping a label', 'zero WCAG 2.1 A/AA violations on every view', 'keyboard-only flow: skip link first, dialog focus moves in and back out', 'no contrast violation in any of the five themes', 'stored-XSS payload stays inert in every view, the edit form and search', 'master plan: create, add phase, reorder phases, link work, search, delete label without losing work', 'concurrent 409 write merges both devices instead of dropping the local edit', 'enforcing Content-Security-Policy causes no refusals, console errors or failed requests', 'home screen matches the committed visual signature (16x16 colour grid, tolerance 48 max / 10 mean)', '200% zoom (720px CSS) reflows without horizontal scrolling on four views', 'two devices converge through one cloud and the second names the other as its source', 'the shipped bundle is exercised past the coverage floor by real flows', 'Chrome reports the app installable and it opens with the network off', 'no uncaught runtime errors'],
       visualBaseline,
       zoomViewports,
       twoDevices,
       appCoverage,
+      installability,
       mobileMetrics,
       screenshots: ['artifacts/browser/desktop-1440x960.png', 'artifacts/browser/mobile-390x844.png']
     }, null, 2));
