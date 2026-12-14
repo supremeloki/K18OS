@@ -3,6 +3,10 @@
 (() => {
   const Core = window.K18Core;
   const Data = window.K18Data;
+  // Every key name and every byte that reaches localStorage goes through this
+  // module, so the set of keys a release owns can be read in one place.
+  const Store = window.K18Storage;
+  if (!Store) throw new Error('K18OS storage must load before the app');
   const Time = window.K18Time;
   const Execution = window.K18Execution;
   const PlanEngine = window.K18Plans;
@@ -49,24 +53,16 @@
   } = window.K18UI.forms;
   const faDigits = Core.faDigits;
   const localISO = Core.localISO;
-  const STORAGE_KEY = 'k18os.v4';
-  const RECOVERY_KEY = 'k18os.recovery.raw.v1';
-  const TOMBSTONE_KEY = 'k18os.deleted-records.v1';
+  const STORAGE_KEY = Store.KEYS.state;
   // Set when another tab writes the workspace; the next persist folds that
   // snapshot in before saving instead of overwriting it (see persist).
   let externalWorkspaceRaw = null;
-  const CLOUD_KEY_STORAGE = 'k18os.cloud-key.v1';
   const CLOUD_KEY_MIN_LENGTH = 24;
-  const PROVENANCE_KEY = 'k18os.last-cloud-write.v1';
   let pendingCloudEdits = 0;
   let storageRecoveryBlocked = false;
   let storageRecoveryAvailable = false;
-  const localStore = Data.createLocalStore({
-    getItem: key => localStorage.getItem(key),
-    setItem: (key, value) => localStorage.setItem(key, value),
-    removeItem: key => localStorage.removeItem(key)
-  }, STORAGE_KEY);
-  const LEGACY_KEYS = ['k18os.v3'];
+  const localStore = Data.createLocalStore(Store.asBackend(), STORAGE_KEY);
+  const LEGACY_KEYS = [Store.KEYS.legacyState];
   const WEEK_START_HOUR = 0;
   const WEEK_END_HOUR = 24;
   const SLOT_HEIGHT = 44;
@@ -118,10 +114,10 @@
   function preserveCorruptState(raw, error) {
     if (typeof raw !== 'string' || !raw) return;
     try {
-      const existing = localStorage.getItem(RECOVERY_KEY);
+      const existing = Store.get('recovery');
       if (existing === null) {
-        localStorage.setItem(RECOVERY_KEY, raw);
-        storageRecoveryAvailable = localStorage.getItem(RECOVERY_KEY) === raw;
+        Store.set('recovery', raw);
+        storageRecoveryAvailable = Store.get('recovery') === raw;
         if (!storageRecoveryAvailable) storageRecoveryBlocked = true;
       } else {
         storageRecoveryAvailable = true;
@@ -135,13 +131,16 @@
   }
 
   function loadState() {
+    // Record the storage shape before the first read, so a later release knows
+    // what it inherited even when this boot finds nothing to convert.
+    Store.migrate();
     let raw = null;
     try {
       raw = localStore.readRaw();
       let migrated = false;
       if (!raw) {
         for (const key of LEGACY_KEYS) {
-          raw = localStorage.getItem(key);
+          raw = Store.raw(key);
           if (raw) { migrated = true; break; }
         }
       }
@@ -150,7 +149,7 @@
       const parsed = JSON.parse(raw);
       let result = Data.normalizeWorkspace(parsed, defaultState);
       try {
-        const tombstones = JSON.parse(localStorage.getItem('k18os.deleted-records.v1') || '[]');
+        const tombstones = JSON.parse(Store.get('tombstones') || '[]');
         result = Data.applyDeletionTombstones(result, tombstones);
       } catch (tombstoneError) {
         console.warn('K18OS: local deletion tombstones could not be applied during startup.', tombstoneError);
@@ -396,7 +395,7 @@
   // small record and the in-memory queue depth, not from a guess.
   function noteCloudWrite(by) {
     try {
-      localStorage.setItem(PROVENANCE_KEY, JSON.stringify({ by, at: new Date().toISOString() }));
+      Store.set('provenance', JSON.stringify({ by, at: new Date().toISOString() }));
     } catch {}
     renderSyncProvenance();
   }
@@ -405,7 +404,7 @@
     const node = $('#syncProvenance');
     if (!node) return;
     let record = null;
-    try { record = JSON.parse(localStorage.getItem(PROVENANCE_KEY) || 'null'); } catch {}
+    try { record = JSON.parse(Store.get('provenance') || 'null'); } catch {}
     const pending = pendingCloudEdits
       ? fa(pendingCloudEdits) + ' تغییر در انتظار ارسال · '
       : '';
@@ -439,14 +438,14 @@
   // The workspace endpoint is authenticated with a per-deployment sync key.
   // It is stored only in this browser and sent as a header, never in the URL.
   function cloudSyncKey() {
-    try { return (localStorage.getItem(CLOUD_KEY_STORAGE) || '').trim(); } catch { return ''; }
+    try { return (Store.get('cloudKey') || '').trim(); } catch { return ''; }
   }
 
   function storeCloudSyncKey(value) {
     const key = String(value || '').trim();
     try {
-      if (key) localStorage.setItem(CLOUD_KEY_STORAGE, key);
-      else localStorage.removeItem(CLOUD_KEY_STORAGE);
+      if (key) Store.set('cloudKey', key);
+      else Store.remove('cloudKey');
       return true;
     } catch { return false; }
   }
@@ -557,13 +556,13 @@
   }
 
 
-  const CLOUD_LOCAL_KEYS = ['k18os.notifications.v1','k18os.notification-preferences.v1','k18os.daily-checkins.v1','k18os.deleted-records.v1','k18os-theme','k18os-theme-updated','k18os.settings.v1'];
+  const CLOUD_LOCAL_KEYS = Store.CLOUD_MIRRORED_KEYS;
 
   function cloudSnapshot() {
     const snapshot = safeClone(state);
     snapshot.__k18osLocalData = {};
     for (const key of CLOUD_LOCAL_KEYS) {
-      try { const value = localStorage.getItem(key); if (value !== null) snapshot.__k18osLocalData[key] = value; } catch {}
+      try { const value = Store.raw(key); if (value !== null) snapshot.__k18osLocalData[key] = value; } catch {}
     }
     return snapshot;
   }
@@ -574,16 +573,16 @@
     const localData = incoming.__k18osLocalData || {};
     delete incoming.__k18osLocalData;
     for (const key of CLOUD_LOCAL_KEYS) {
-      try { if (Object.prototype.hasOwnProperty.call(localData, key)) localStorage.setItem(key, localData[key]); } catch {}
+      try { if (Object.prototype.hasOwnProperty.call(localData, key)) Store.setRaw(key, localData[key]); } catch {}
     }
-    const syncedTheme = localData['k18os-theme'];
+    const syncedTheme = localData[Store.KEYS.theme];
     if (syncedTheme && Data.THEMES.includes(syncedTheme)) {
       document.documentElement.dataset.theme = syncedTheme;
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.content = Data.THEME_COLORS[syncedTheme] || '#080d10';
     }
     state = Data.normalizeWorkspace(incoming, defaultState);
-    try { state = Data.applyDeletionTombstones(state, JSON.parse(localData['k18os.deleted-records.v1'] || '[]')); }
+    try { state = Data.applyDeletionTombstones(state, JSON.parse(localData[Store.KEYS.tombstones] || '[]')); }
     catch (tombstoneError) { console.warn('K18OS: cloud deletion tombstones could not be applied.', tombstoneError); }
     selectedDomain = state.domains[0]?.id || '';
     visibleTeams = new Set(state.teams.map(team => team.id));
@@ -742,7 +741,7 @@
         externalWorkspaceRaw = null;
         try {
           let tombstones = [];
-          try { tombstones = JSON.parse(localStorage.getItem(TOMBSTONE_KEY) || '[]'); } catch {}
+          try { tombstones = JSON.parse(Store.get('tombstones') || '[]'); } catch {}
           state = Data.mergeExternalSnapshot(state, pending, { fallback: defaultState, tombstones });
         } catch (mergeError) {
           console.warn('K18OS: could not merge a snapshot from another tab.', mergeError);
@@ -922,10 +921,9 @@
     </article>`;
   }
 
-  const CHECKIN_KEY = 'k18os.daily-checkins.v1';
   function todayCheckinEntry(today = localISO()) {
     try {
-      const list = JSON.parse(localStorage.getItem(CHECKIN_KEY) || '[]');
+      const list = JSON.parse(Store.get('checkins') || '[]');
       return Array.isArray(list) ? list.find(entry => entry?.date === today) || null : null;
     } catch { return null; }
   }
@@ -2923,7 +2921,7 @@
     const allowed = new Set(['tasks','projects','events','timeBlocks','notes','domains','plans','planPhases']);
     if (!allowed.has(collection) || !record?.id) return false;
     try {
-      const raw = localStorage.getItem('k18os.deleted-records.v1');
+      const raw = Store.get('tombstones');
       const entries = raw ? JSON.parse(raw) : [];
       if (!Array.isArray(entries)) throw new Error('Deletion tombstone store is malformed');
       const id = collection + ':' + String(record.id);
@@ -2931,7 +2929,7 @@
       const next = entries.filter(item => item?.id !== id);
       next.push(tombstone);
       if (next.length > 10000) throw new Error('Deletion tombstone safety limit reached');
-      localStorage.setItem('k18os.deleted-records.v1',JSON.stringify(next));
+      Store.set('tombstones',JSON.stringify(next));
       return true;
     } catch (error) {
       console.error('K18OS: deletion tombstone could not be persisted.', error);
@@ -3146,7 +3144,7 @@
   function exportRecoveryData() {
     const snapshots = [];
     try {
-      const quarantined = localStorage.getItem(RECOVERY_KEY);
+      const quarantined = Store.get('recovery');
       const current = localStore.readRaw();
       if (quarantined) snapshots.push({source:'quarantine',raw:quarantined});
       if (current && current !== quarantined && storageRecoveryBlocked) snapshots.push({source:'workspace',raw:current});
@@ -3171,7 +3169,7 @@
     const card = $('#recoveryCard');
     if (!card) return;
     let available = storageRecoveryAvailable || storageRecoveryBlocked;
-    try { available = available || Boolean(localStorage.getItem(RECOVERY_KEY)); } catch {}
+    try { available = available || Boolean(Store.get('recovery')); } catch {}
     card.hidden = !available;
   }
 
@@ -3202,8 +3200,8 @@
       delete raw.__k18osLocalData;
       let nextState = Data.normalizeWorkspace(raw, defaultState);
       try {
-        const tombstones = importedLocalData && typeof importedLocalData['k18os.deleted-records.v1'] === 'string'
-          ? JSON.parse(importedLocalData['k18os.deleted-records.v1']) : [];
+        const tombstones = importedLocalData && typeof importedLocalData[Store.KEYS.tombstones] === 'string'
+          ? JSON.parse(importedLocalData[Store.KEYS.tombstones]) : [];
         nextState = Data.applyDeletionTombstones(nextState, tombstones);
       } catch (tombstoneError) {
         console.warn('K18OS: backup deletion tombstones could not be applied.', tombstoneError);
@@ -3220,15 +3218,15 @@
       if (importedLocalData) {
         for (const key of CLOUD_LOCAL_KEYS) {
           try {
-            if (Object.prototype.hasOwnProperty.call(importedLocalData, key)) localStorage.setItem(key, importedLocalData[key]);
-            else localStorage.removeItem(key);
+            if (Object.prototype.hasOwnProperty.call(importedLocalData, key)) Store.setRaw(key, importedLocalData[key]);
+            else Store.removeRaw(key);
           } catch (storageError) { console.warn('K18OS: imported local preference could not be restored.', storageError); }
         }
         window.K18SettingsUI?.reloadFromStorage?.();
         window.K18NotificationsUI?.reloadFromStorage?.();
         if (cloudReady) queueCloudSync();
       } else {
-        try { localStorage.removeItem('k18os.deleted-records.v1'); } catch (storageError) { console.warn('K18OS: stale deletion tombstones could not be cleared after backup restore.', storageError); }
+        try { Store.remove('tombstones'); } catch (storageError) { console.warn('K18OS: stale deletion tombstones could not be cleared after backup restore.', storageError); }
       }
       visibleTeams = new Set(state.teams.map(team => team.id));
       navigate('home'); toast('پشتیبان بازیابی شد');
@@ -3251,8 +3249,8 @@
       clearTimeout(mirrorTimer);
       await mirror?.clear();
       localStore.clear();
-      LEGACY_KEYS.forEach(key => localStorage.removeItem(key));
-      CLOUD_LOCAL_KEYS.forEach(key => localStorage.removeItem(key));
+      LEGACY_KEYS.forEach(key => Store.removeRaw(key));
+      CLOUD_LOCAL_KEYS.forEach(key => Store.removeRaw(key));
       window.K18SettingsUI?.reloadFromStorage?.();
       window.K18NotificationsUI?.reloadFromStorage?.();
     } catch (error) { console.warn(error); }

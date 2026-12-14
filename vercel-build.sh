@@ -50,6 +50,7 @@ cp source-snapshot/index.html \
    source-snapshot/project-engine.js \
    source-snapshot/plan-engine.js \
    source-snapshot/data-layer.js \
+   source-snapshot/storage.js \
    source-snapshot/persistence.js \
    source-snapshot/life-domain-engine.js \
    source-snapshot/charts.js \
@@ -133,9 +134,12 @@ test ! -e public/execution-engine.js
 test ! -e public/project-engine.js
 test ! -e public/plan-engine.js
 test ! -e public/data-layer.js
+test ! -e public/storage.js
 test ! -e public/time-engine.js
 test ! -e public/life-domain-engine.js
 grep -q "\./kernel\.js" public/sw.js
+# The one storage seam must be inside the kernel, not left as a stray file.
+grep -q 'K18Storage' public/kernel.js
 # The animated glass backdrop must be part of the kernel, and the mobile bar must
 # ship its travelling lens, otherwise the released look silently regresses.
 grep -q 'glass-fold-canvas' public/kernel.js

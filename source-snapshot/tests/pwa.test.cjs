@@ -281,7 +281,9 @@ test('cloud state endpoint is authenticated with a deployment sync key', () => {
   // Authentication must run before the Blob client is touched, so an
   // unauthenticated caller can never reach storage or learn its existence.
   assert.ok(api.indexOf('configuredSyncKey()') < api.indexOf("stage = 'blob-get'"));
-  assert.match(app, /const CLOUD_KEY_STORAGE = 'k18os\.cloud-key\.v1';/);
+  assert.match(read('storage.js'), /cloudKey: 'k18os\.cloud-key\.v1'/,
+    'the sync key name belongs to the storage registry, not to a call site');
+  assert.match(app, /Store\.get\('cloudKey'\)/);
   assert.match(app, /const CLOUD_KEY_MIN_LENGTH = 24;/);
   assert.match(app, /'X-K18OS-Key': key/);
   assert.match(api, /Bearer/);
@@ -304,7 +306,7 @@ test('manifest is installable and uses subpath-safe relative URLs', () => {
 });
 
 test('all app-shell resources required by the service worker exist', () => {
-  for (const asset of ['index.html','styles.css','design-system.css','orb-loader.js','time-engine.js','core.js','execution-engine.js','project-engine.js','data-layer.js','life-domain-engine.js','charts.js','glass-fold.js','app.js','notifications.js','settings.js','manifest.webmanifest','icon.svg','icon-180.png','icon-192.webp','icon-512.webp']) {
+  for (const asset of ['index.html','styles.css','design-system.css','orb-loader.js','time-engine.js','core.js','execution-engine.js','project-engine.js','data-layer.js','storage.js','life-domain-engine.js','charts.js','glass-fold.js','app.js','notifications.js','settings.js','manifest.webmanifest','icon.svg','icon-180.png','icon-192.webp','icon-512.webp']) {
     assert.ok(fs.existsSync(path.join(root, asset)), `missing ${asset}`);
     assert.ok(sw.includes(`'./${asset}'`), `service worker does not precache ${asset}`);
   }
@@ -442,12 +444,12 @@ test('all deletable entity types persist and synchronize generic deletion tombst
   assert.match(app, /function recordDeletionTombstone\(collection, record\)/);
   assert.match(app, /if \(!recordDeletionTombstone\(key,target\)\) return/);
   assert.match(app, /recordDeletionTombstone\(key,target\)/);
-  assert.match(app, /'k18os\.deleted-records\.v1'/);
+  assert.match(read('storage.js'), /tombstones: 'k18os\.deleted-records\.v1'/);
   assert.match(app, /next\.length > 10000/);
   assert.match(app, /Deletion tombstone safety limit reached/);
   assert.match(read('data-layer.js'), /'k18os\.deleted-records\.v1','id'/);
   assert.match(read('data-layer.js'), /!\['tasks','projects','events','timeBlocks','notes','domains','plans'\]\.includes\(collection\)/);
-  assert.match(app, /Data\.applyDeletionTombstones\(state, JSON\.parse\(localData\['k18os\.deleted-records\.v1'\]/);
+  assert.match(app, /Data\.applyDeletionTombstones\(state, JSON\.parse\(localData\[Store\.KEYS\.tombstones\]/);
   assert.match(app, /Data\.applyDeletionTombstones\(nextState, tombstones\)/);
 });
 
@@ -471,6 +473,25 @@ test('app uses the data layer for Home calculations, versioned settings and guar
   assert.ok(app.includes('K18OS_LOCAL_PERSIST_FAILED'));
   assert.ok(settings.includes('createSettingsStore'));
   assert.ok(notifications.includes('Data.normalizeSettings'));
+});
+
+test('no module outside the storage seam names a storage key or calls localStorage', () => {
+  const storage = read('storage.js');
+  assert.ok(html.includes('src="storage.js"'), 'the seam must be loaded by the page');
+  assert.ok(sw.includes('storage.js') || read('sw.js').includes('storage.js'),
+    'the source shell list must name the seam so the bundler can fold it');
+  assert.ok(buildScript.includes('source-snapshot/storage.js'), 'the build must copy the seam');
+  for (const file of ['app.js', 'settings.js', 'notifications.js']) {
+    const source = read(file);
+    assert.equal(/localStorage\s*\./.test(source), false, file + ' must reach storage only through K18Storage');
+    assert.equal(/['"]k18os\.[a-z-]+/.test(source), false, file + ' must not spell a storage key literal');
+  }
+  // The registry is the only place that lists keys, and the two screens must be
+  // wired to it rather than to their own adapters.
+  assert.match(storage, /state: 'k18os\.v4'/);
+  assert.match(read('settings.js'), /Store\.asBackend\(\), Store\.KEYS\.settings/);
+  assert.match(read('app.js'), /Data\.createLocalStore\(Store\.asBackend\(\), STORAGE_KEY\)/);
+  assert.match(read('app.js'), /Store\.migrate\(\)/);
 });
 
 test('phase documents contain the required product, design and architecture deliverables', () => {
@@ -617,7 +638,7 @@ test('workspace merge delegates to the tested data-layer merge implementation', 
 
 test('unreadable local workspace data is quarantined and destructive writes are blocked when preservation fails', () => {
   assert.match(app, /function preserveCorruptState\(raw, error\)/);
-  assert.match(app, /localStorage\.setItem\(RECOVERY_KEY, raw\)/);
+  assert.match(app, /Store\.set\('recovery', raw\)/);
   assert.match(app, /storageRecoveryBlocked = true/);
   assert.match(app, /if \(storageRecoveryBlocked\)[\s\S]*?return false/);
   assert.match(app, /function exportRecoveryData\(\)/);
@@ -1152,7 +1173,7 @@ test('the production build collapses the deferred modules into one ordered kerne
   assert.ok(buildScript.includes('test -s public/kernel.js'),
     'the artifact gate must assert the kernel exists');
   for (const removed of ['app.js', 'time-engine.js', 'core.js', 'execution-engine.js', 'project-engine.js',
-    'data-layer.js', 'life-domain-engine.js', 'charts.js', 'notifications.js', 'settings.js']) {
+    'data-layer.js', 'storage.js', 'life-domain-engine.js', 'charts.js', 'notifications.js', 'settings.js']) {
     assert.ok(!buildScript.includes('test -s public/' + removed),
       'the artifact gate must not assert a file the bundler deletes: ' + removed);
   }
@@ -1162,7 +1183,7 @@ test('the production build collapses the deferred modules into one ordered kerne
   const sourceTags = bundler.deferredScripts(html);
   const sources = sourceTags.map(tag => tag.src).filter(src => src !== 'orb-loader.js');
   assert.deepEqual(sources, ['time-engine.js', 'core.js', 'execution-engine.js', 'project-engine.js', 'plan-engine.js',
-    'data-layer.js', 'persistence.js', 'life-domain-engine.js', 'charts.js', 'glass-fold.js', 'app-runtime.js', 'view-logic.js', 'workspace-search.js', 'app-forms.js',
+    'data-layer.js', 'storage.js', 'persistence.js', 'life-domain-engine.js', 'charts.js', 'glass-fold.js', 'app-runtime.js', 'view-logic.js', 'workspace-search.js', 'app-forms.js',
     'app-modal-sections.js', 'app.js', 'notifications.js', 'settings.js'],
     'the kernel must keep the document order of index.html');
   assert.equal(sourceTags[0].src, 'orb-loader.js', 'the splash orb keeps its own leading tag');
@@ -1202,7 +1223,7 @@ test('the production build collapses the deferred modules into one ordered kerne
       return strictSource(source) ? code.replace(/^['"]use strict['"];\r?\n/, '').trim() : code.replace(/\s+$/, '');
     };
     const strictModules = sources.filter(strictSource);
-    assert.deepEqual(strictModules, ['persistence.js', 'app-runtime.js', 'view-logic.js', 'workspace-search.js', 'app-forms.js', 'app-modal-sections.js', 'app.js', 'settings.js'], 'the strict modules must be known to the test');
+    assert.deepEqual(strictModules, ['storage.js', 'persistence.js', 'app-runtime.js', 'view-logic.js', 'workspace-search.js', 'app-forms.js', 'app-modal-sections.js', 'app.js', 'settings.js'], 'the strict modules must be known to the test');
     assert.equal(kernel.split(bundler.STRICT_WRAPPER_PREFIX).length - 1, strictModules.length,
       'every strict module keeps exactly one directive-prologue wrapper');
     for (const source of strictModules) {
@@ -1386,7 +1407,8 @@ test('failed sync keys also spend a budget shared by every instance', () => {
 
 test('the storage card names the last writer and the number of queued edits', () => {
   assert.match(html, /id="syncProvenance"/, 'settings must expose the last-writer line');
-  assert.match(app, /const PROVENANCE_KEY = 'k18os\.last-cloud-write\.v1'/);
+  assert.match(app, /Store\.set\('provenance', JSON\.stringify\(\{ by, at/);
+  assert.match(read('storage.js'), /provenance: 'k18os\.last-cloud-write\.v1'/);
   assert.match(app, /noteCloudWrite\('other'\)/, 'a merge from the other device must be recorded as such');
   assert.match(app, /noteCloudWrite\('this'\)/, 'a successful write is recorded as this device');
   assert.equal((app.match(/noteCloudWrite\('other'\)/g) || []).length, 3, 'pulling a copy, merging a copy and a 409 merge must all record the other device');

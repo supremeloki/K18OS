@@ -1,5 +1,12 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 globalThis.K18Time=require('../time-engine.js');
+// notifications.js reads its key names from the storage seam, which has to exist
+// before the module is loaded in Node just as it does in the page. The seam is
+// installed on a window object, so the engine the module receives is the one
+// hung on that same root rather than the Node global.
+globalThis.window=globalThis.window||{};
+globalThis.window.K18Time=globalThis.K18Time;
+require('../storage.js');
 const {createEngine,CATEGORIES,DEFAULT_PREFS}=require('../notifications.js');
 function memory(){const m=new Map();return{getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v)};}
 test('seven categories are distinct from priority',()=>{assert.deepEqual(CATEGORIES.map(x=>x.id),['critical','reminders','daily','insights','progress','reviews','strategic']);assert.equal(CATEGORIES[0].priority,100);assert.equal(CATEGORIES[4].priority,20);assert.equal(DEFAULT_PREFS.categories.daily,true);});

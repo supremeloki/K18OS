@@ -24,6 +24,7 @@ const ENGINE_SCRIPTS = [
   'project-engine.js',
   'plan-engine.js',
   'data-layer.js',
+  'storage.js',
   'persistence.js',
   'life-domain-engine.js',
   'charts.js',

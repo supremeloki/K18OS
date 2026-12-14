@@ -5,14 +5,17 @@
   // selectable, contrast-audited palette) ended up rejected here while the card
   // that offers it stayed on screen.
   const themes = () => window.K18Data.THEMES;
-  const settingsStore = window.K18Data.createSettingsStore({getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value),removeItem:key=>localStorage.removeItem(key)}, 'k18os.settings.v1');
+  // The shell's storage seam owns the key names; this screen keeps only the
+  // named access it needs. Without the module the settings screen would be the
+  // one place that still writes a literal key.
+  const Store = window.K18Storage;
+  if (!Store) throw new Error('K18OS storage must load before the settings screen');
+  const settingsStore = window.K18Data.createSettingsStore(Store.asBackend(), Store.KEYS.settings);
   function reloadFromStorage() {
     let stored = 'turquoise';
-    try {
-      const raw = settingsStore.readRaw();
-      if (raw) stored = settingsStore.read().theme;
-      else stored = localStorage.getItem('k18os-theme') || 'turquoise';
-    } catch { try { stored = localStorage.getItem('k18os-theme') || 'turquoise'; } catch {} }
+    const raw = settingsStore.readRaw();
+    if (raw) stored = settingsStore.read().theme;
+    else stored = Store.get('theme') || 'turquoise';
     setTheme(stored);
     renderDiagnostics();
   }
@@ -23,11 +26,12 @@
     const colors = (window.K18Data && window.K18Data.THEME_COLORS) || {};
     if (meta) meta.content = colors[theme] || '#080d10';
     let themeSaved = false;
-    try { localStorage.setItem('k18os-theme', theme); const saved=settingsStore.read(); saved.theme=theme; settingsStore.write(saved); themeSaved = true; } catch {}
+    themeSaved = Store.set('theme', theme);
+    if (themeSaved) { const saved=settingsStore.read(); saved.theme=theme; settingsStore.write(saved); }
     const themeStatus = $('themePreferenceStatus');
     if (themeStatus) themeStatus.textContent = themeSaved ? 'پوسته انتخاب‌شده ذخیره شد.' : 'پوسته تغییر کرد، اما ذخیره‌سازی آن ناموفق بود.';
     if (announce) {
-      try { localStorage.setItem('k18os-theme-updated', new Date().toISOString()); } catch {}
+      Store.set('themeUpdated', new Date().toISOString());
       window.dispatchEvent(new Event('k18os:localdatachange'));
     }
     const select = $('themeSelect');
@@ -46,7 +50,7 @@
     const yesNo = value => value ? 'بله' : 'خیر';
     const permissionLabel = value => ({ granted: 'مجاز', denied: 'رد شده', default: 'پرسیده نشده' }[value] || value);
     const rows=[];
-    try { const key='__k18os_diagnostic_probe__'; localStorage.setItem(key,'1'); localStorage.removeItem(key); rows.push('حافظهٔ محلی: قابل نوشتن'); } catch { rows.push('حافظهٔ محلی: در دسترس نیست یا مسدود شده'); }
+    try { settingsStore.write(settingsStore.read()); rows.push('حافظهٔ محلی: قابل نوشتن'); } catch { rows.push('حافظهٔ محلی: در دسترس نیست یا مسدود شده'); }
     rows.push('شبکه: '+(navigator.onLine?'آنلاین':'آفلاین'));
     const notificationSupported = 'Notification' in window;
     rows.push('زمینهٔ امن (Secure context): '+yesNo(window.isSecureContext));
@@ -62,12 +66,10 @@
     if(navigator.storage?.estimate) navigator.storage.estimate().then(result=>{const used=Number(result.usage||0),quota=Number(result.quota||0);if(quota)target.textContent+=' · فضای ذخیره‌سازی: '+fa(Math.round(used/1048576))+' / '+fa(Math.round(quota/1048576))+' مگابایت';}).catch(()=>{});
   }
   function init() {
-    let stored = 'turquoise';
-    try {
-      const raw=settingsStore.readRaw();
-      if(raw) stored=settingsStore.read().theme;
-      else { stored=localStorage.getItem('k18os-theme') || 'turquoise'; settingsStore.write({theme:stored}); }
-    } catch { try { stored=localStorage.getItem('k18os-theme') || 'turquoise'; } catch {} }
+    let stored = Store.get('theme') || 'turquoise';
+    const raw=settingsStore.readRaw();
+    if(raw) stored=settingsStore.read().theme;
+    else { try { settingsStore.write({theme:stored}); } catch {} }
     setTheme(stored);
     const zoneInput = $('timeZoneSelect');
     const settings = settingsStore.read();

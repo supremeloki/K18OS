@@ -18,11 +18,11 @@ const path = require('node:path');
 const DIRECTORY = path.resolve(process.argv[2] || 'public');
 
 const BUDGETS = [
-  { name: 'kernel', files: ['kernel.js'], max: 329_000, why: 'the one deferred script a cold boot must parse; measured 327,660 B after the dialog split added 883 B, so 1,340 B of headroom is left and the ceiling inherits, it does not grow' },
+  { name: 'kernel', files: ['kernel.js'], max: 329_000, why: 'the one deferred script a cold boot must parse; measured 328,822 B after the storage seam replaced 26 scattered localStorage calls with one module and the dead probe/JSON helpers were trimmed out of it, so 178 B of headroom is left and the ceiling still has not grown' },
   { name: 'styles', files: ['styles.css', 'design-system.css'], max: 163_000, why: 'render-blocking CSS on a phone; measured 161,367 B after the token pass removed 3,228 B of dead declarations, so the ceiling follows the same measured + ~1% rule as the rest' },
   { name: 'shell', files: ['index.html'], max: 69_000, why: 'the document itself, before any asset' },
   { name: 'fonts', files: ['fonts/*.woff2'], max: 109_500, why: 'self-hosted faces; dead latin-ext subsets removed' },
-  { name: 'artifact', files: ['**/*'], max: 787_000, why: 'everything the edge stores for this release; measured 781,721 B' }
+  { name: 'artifact', files: ['**/*'], max: 787_000, why: 'everything the edge stores for this release; measured 782,883 B' }
 ];
 
 function matches(file, pattern) {
