@@ -78,9 +78,9 @@ test('a backend that throws is a condition, not a crash', () => withBackend({
 }));
 
 test('only registered keys can be read or written by full name', () => withBackend(memory(), Store => {
-  assert.throws(() => Store.raw('k18os.unregistered'), /unregistered key/);
-  assert.throws(() => Store.setRaw('k18os.unregistered', 'x'), /unregistered key/);
-  assert.throws(() => Store.removeRaw('k18os.unregistered'), /unregistered key/);
+  assert.throws(() => Store.raw('k18os.unregistered'), /unregistered/);
+  assert.throws(() => Store.setRaw('k18os.unregistered', 'x'), /unregistered/);
+  assert.throws(() => Store.removeRaw('k18os.unregistered'), /unregistered/);
   assert.equal(Store.setRaw(Store.KEYS.recovery, 'raw'), true);
   assert.equal(Store.raw(Store.KEYS.recovery), 'raw');
   assert.equal(Store.removeRaw(Store.KEYS.recovery), true);

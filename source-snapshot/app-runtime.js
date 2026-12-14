@@ -40,8 +40,18 @@
     ''
   );
 
+  // A palette swap is a jump, not a fade: while the class is on the root no
+  // colour transition can pair the outgoing text colour with the incoming
+  // surface, which is a real low-contrast frame rather than a resting state.
+  function swapTheme(theme) {
+    const root = document.documentElement;
+    root.classList.add('theme-switching');
+    root.dataset.theme = theme;
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-switching')));
+  }
+
   window.K18Shell = Object.freeze({
-    $, $$, fa, escapeHTML, jalaliDate, makeId, empty, html,
+    $, $$, fa, escapeHTML, jalaliDate, makeId, empty, html, swapTheme,
     faDigits: Core.faDigits,
     localISO: Core.localISO
   });

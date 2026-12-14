@@ -21,7 +21,9 @@
   }
   function setTheme(theme, announce = false) {
     if (!themes().includes(theme)) theme = 'turquoise';
-    document.documentElement.dataset.theme = theme;
+    // Swap the palette without a colour fade: mid-transition the old text colour
+    // sits on the new surface, and that frame genuinely fails contrast.
+    window.K18Shell.swapTheme(theme);
     const meta = document.querySelector('meta[name="theme-color"]');
     const colors = (window.K18Data && window.K18Data.THEME_COLORS) || {};
     if (meta) meta.content = colors[theme] || '#080d10';

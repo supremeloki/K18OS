@@ -1018,6 +1018,28 @@ test('muted text tokens keep WCAG AA contrast on every surface in every theme', 
     'palette colours must be declared once, in styles.css');
 });
 
+test('a palette swap is a jump, not a fade across the old palette', () => {
+  const designSystem = read('design-system.css');
+  // Colour is a transitioned property on the nav and the buttons. Swapping the
+  // palette while that transition runs paints the outgoing text colour on the
+  // incoming surface; axe measured 2.5:1 on the way into the light palette.
+  assert.match(designSystem,
+    /html\.theme-switching,html\.theme-switching \*,html\.theme-switching :before,html\.theme-switching :after\{transition:none!important\}/,
+    'the theme swap must suppress colour transitions for its duration');
+  const runtime = read('app-runtime.js');
+  assert.match(runtime, /function swapTheme\(theme\) \{[\s\S]{0,300}classList\.add\('theme-switching'\)[\s\S]{0,300}classList\.remove\('theme-switching'\)/,
+    'swapTheme must add and then remove the no-transition class');
+  assert.match(runtime, /requestAnimationFrame\(\(\) => requestAnimationFrame\(/, 'the class must survive two frames, not one');
+  // One owner for the attribute, so no screen can bypass the guard.
+  for (const file of ['app.js', 'settings.js', 'notifications.js', 'app-runtime.js']) {
+    const assignments = read(file).match(/\.dataset\.theme\s*=/g) || [];
+    const allowed = file === 'app-runtime.js' ? 1 : 0;
+    assert.equal(assignments.length, allowed, `${file} must swap the palette through K18Shell.swapTheme`);
+  }
+  assert.match(read('settings.js'), /window\.K18Shell\.swapTheme\(theme\)/, 'the settings screen must use the shared swap');
+  assert.match(read('app.js'), /swapTheme\(syncedTheme\)/, 'cloud-synced theme must use the shared swap too');
+});
+
 test('every shipped theme is offered once and owns its browser chrome colour', () => {
   const data = read('data-layer.js');
   const themes = data.match(/const THEMES = \[([^\]]+)\]/)[1].split(',').map(part => part.trim().replace(/'/g, ''));

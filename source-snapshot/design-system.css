@@ -145,6 +145,11 @@ body{font-size:15px;line-height:1.7;letter-spacing:0}
   .btn:active,.icon-btn:active{transform:none}
 }
 
+/* A palette swap is a jump, not a fade. Without this the 180ms colour transition
+   pairs the outgoing text colour with the incoming surface, which is a real
+   low-contrast frame (axe reads 3.21:1 mid-flight) rather than a resting state. */
+html.theme-switching,html.theme-switching *,html.theme-switching :before,html.theme-switching :after{transition:none!important}
+
 /* Keyboard escape hatch: the first Tab stop jumps over the sidebar to the content. */
 .skip-link{
   position:fixed;inset-block-start:-100px;inset-inline-start:12px;z-index:200;

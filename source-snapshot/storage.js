@@ -97,7 +97,7 @@
   // sign-out cleanup). The key is still validated against the registry, so a
   // literal that is not listed in this file is a programming error, not a read.
   function raw(key) {
-    if (!KEY_VALUES.has(key)) throw new Error('K18Storage: unregistered key "' + key + '"');
+    if (!KEY_VALUES.has(key)) throw new Error('K18Storage: unregistered "' + key + '"');
     try {
       const store = backend();
       return store ? store.getItem(key) : null;
@@ -110,7 +110,7 @@
   // snapshot and storage. Validated like raw(), so no unregistered literal can be
   // written by accident.
   function setRaw(key, value) {
-    if (!KEY_VALUES.has(key)) throw new Error('K18Storage: unregistered key "' + key + '"');
+    if (!KEY_VALUES.has(key)) throw new Error('K18Storage: unregistered "' + key + '"');
     try {
       const store = backend();
       if (!store) return false;
@@ -122,7 +122,7 @@
   }
 
   function removeRaw(key) {
-    if (!KEY_VALUES.has(key)) throw new Error('K18Storage: unregistered key "' + key + '"');
+    if (!KEY_VALUES.has(key)) throw new Error('K18Storage: unregistered "' + key + '"');
     try {
       const store = backend();
       if (!store) return false;

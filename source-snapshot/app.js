@@ -14,7 +14,7 @@
   if (!PlanEngine) throw new Error('K18OS Plan Engine must load before the app');
   // The shell owns workspace state; everything stateless lives in the runtime so
   // a view module can use it without this file having to export it first.
-  const { $, $$, fa, escapeHTML, jalaliDate, makeId, empty } = window.K18Shell;
+  const { $, $$, fa, escapeHTML, jalaliDate, makeId, empty, swapTheme } = window.K18Shell;
   // Pure view math and link safety live in view-logic.js with their own tests;
   // the shell keeps state and wiring, and binds the module to the calendar
   // geometry once, here, instead of duplicating the numbers at each call site.
@@ -577,7 +577,7 @@
     }
     const syncedTheme = localData[Store.KEYS.theme];
     if (syncedTheme && Data.THEMES.includes(syncedTheme)) {
-      document.documentElement.dataset.theme = syncedTheme;
+      swapTheme(syncedTheme);
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.content = Data.THEME_COLORS[syncedTheme] || '#080d10';
     }
