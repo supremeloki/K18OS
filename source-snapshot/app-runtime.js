@@ -15,6 +15,8 @@
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
   const fa = value => new Intl.NumberFormat('fa-IR').format(Number(value) || 0);
+  // One timestamp format for every record this app writes.
+  const nowISO = () => new Date().toISOString();
 
   function escapeHTML(value = '') {
     return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
@@ -51,7 +53,7 @@
   }
 
   window.K18Shell = Object.freeze({
-    $, $$, fa, escapeHTML, jalaliDate, makeId, empty, html, swapTheme,
+    $, $$, fa, escapeHTML, jalaliDate, makeId, empty, html, swapTheme, nowISO,
     faDigits: Core.faDigits,
     localISO: Core.localISO
   });

@@ -14,7 +14,7 @@
   if (!PlanEngine) throw new Error('K18OS Plan Engine must load before the app');
   // The shell owns workspace state; everything stateless lives in the runtime so
   // a view module can use it without this file having to export it first.
-  const { $, $$, fa, escapeHTML, jalaliDate, makeId, empty, swapTheme } = window.K18Shell;
+  const { $, $$, fa, escapeHTML, jalaliDate, makeId, empty, swapTheme, nowISO } = window.K18Shell;
   // Pure view math and link safety live in view-logic.js with their own tests;
   // the shell keeps state and wiring, and binds the module to the calendar
   // geometry once, here, instead of duplicating the numbers at each call site.
@@ -104,7 +104,7 @@
     schemaVersion: Data.CURRENT_SCHEMA_VERSION,
     tasks: [], projects: projectSeed.map(x => ({...x})), domains: domainsSeed.map(x => ({...x})),
     events: [], timeBlocks: [], reviews: [], domainEntries: [], notes: [], taskHistory: [], plans: [], exam: {target:'',track:'',date:'',rank:'',notes:'',subjects:[],studyLogs:[]}, teams: DEFAULT_TEAMS.map(x => ({...x})),
-    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+    createdAt: nowISO(), updatedAt: nowISO()
   };
 
   function safeClone(value) {
@@ -252,7 +252,7 @@
       title: String(task.title || 'کار حذف‌شده').slice(0,180),
       action,
       date: localISO(),
-      at: new Date().toISOString(),
+      at: nowISO(),
       changes: compactChanges
     });
     // Bound local/cloud payload growth while retaining a useful recent audit trail.
@@ -395,7 +395,7 @@
   // small record and the in-memory queue depth, not from a guess.
   function noteCloudWrite(by) {
     try {
-      Store.set('provenance', JSON.stringify({ by, at: new Date().toISOString() }));
+      Store.set('provenance', JSON.stringify({ by, at: nowISO() }));
     } catch {}
     renderSyncProvenance();
   }
@@ -630,7 +630,7 @@
       // while the merge still carries data the server does not have.
       const merged = Data.mergeWorkspaceStates(snapshot, latest.state);
       const mergedHasNewData = snapshotFingerprint(merged) !== snapshotFingerprint(latest.state);
-      if (mergedHasNewData) merged.updatedAt = new Date().toISOString();
+      if (mergedHasNewData) merged.updatedAt = nowISO();
       cloudEtag = latest.etag;
       applyCloudState(merged);
       noteCloudWrite('other');
@@ -730,7 +730,7 @@
       if (showError) toast('دادهٔ قبلی هنوز ایمن‌سازی نشده؛ ابتدا خروجی بازیابی اضطراری بگیر یا یک پشتیبان معتبر بازیابی کن.', 'error');
       return false;
     }
-    state.updatedAt = new Date().toISOString();
+    state.updatedAt = nowISO();
     localRevision++;
     try {
       state.schemaVersion = Data.CURRENT_SCHEMA_VERSION;
@@ -2264,7 +2264,7 @@
   function saveDomainEntry(domainId){
     const entry={id:makeId('domain-entry'),domainId,recordedAt:$('#domainEntryRecordedAt').value,sourceType:$('#domainEntrySourceType').value,valueType:$('#domainEntryValueType').value,
       value:$('#domainEntryValue').value.trim(),unit:$('#domainEntryUnit').value.trim(),note:$('#domainEntryNote').value.trim(),
-      evidenceUri:$('#domainEntryEvidence').value.trim(),createdAt:new Date().toISOString()};
+      evidenceUri:$('#domainEntryEvidence').value.trim(),createdAt:nowISO()};
     const candidate={...state,domainEntries:[entry,...state.domainEntries]};
     const validation=Data.validateWorkspace(candidate);
     if(!validation.valid){toast(validation.errors.filter(error=>error.includes('domainEntries')).join('؛ ')||'دادهٔ حوزه معتبر نیست.','error');return;}
@@ -2643,7 +2643,7 @@
     event.preventDefault();
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form).entries());
-    const now = new Date().toISOString();
+    const now = nowISO();
     if (!String(data.title || data.name || '').trim()) { toast('عنوان را وارد کن.', 'error'); return; }
     // The form is `novalidate` so the browser never answers in its own language:
     // every required field is checked here and reported with the app's own label.
@@ -2925,7 +2925,7 @@
       const entries = raw ? JSON.parse(raw) : [];
       if (!Array.isArray(entries)) throw new Error('Deletion tombstone store is malformed');
       const id = collection + ':' + String(record.id);
-      const tombstone = {id,collection,recordId:String(record.id),deletedAt:new Date().toISOString()};
+      const tombstone = {id,collection,recordId:String(record.id),deletedAt:nowISO()};
       const next = entries.filter(item => item?.id !== id);
       next.push(tombstone);
       if (next.length > 10000) throw new Error('Deletion tombstone safety limit reached');
@@ -2969,7 +2969,7 @@
         const beforePhase = task.phaseId;
         task.projectId = '';
         task.phaseId = '';
-        task.updatedAt = new Date().toISOString();
+        task.updatedAt = nowISO();
         recordTaskHistory('updated',task,{projectId:{from:before,to:''},phaseId:{from:beforePhase,to:''}});
       }
     }
@@ -2981,7 +2981,7 @@
           if (record.planId !== id) continue;
           record.planId = '';
           record.planPhaseId = '';
-          record.updatedAt = new Date().toISOString();
+          record.updatedAt = nowISO();
         }
       }
     }
@@ -2989,7 +2989,7 @@
       for (const task of state.tasks.filter(item => item.area === id)) {
         const before = task.area;
         task.area = '';
-        task.updatedAt = new Date().toISOString();
+        task.updatedAt = nowISO();
         recordTaskHistory('updated',task,{area:{from:before,to:''}});
       }
       selectedDomain = state.domains.find(domain => domain.id !== id && (!selectedHubCategory || domainCategoryFor(domain) === selectedHubCategory))?.id || '';
@@ -3006,7 +3006,7 @@
       id:makeId('review'), date:localISO(), dateLabel:jalaliDate(new Date()),
       wins:$('#reviewWins').value.trim(), blocks:$('#reviewBlocks').value.trim(),
       stop:$('#reviewStop').value.trim(), next:$('#reviewNext').value.trim(),
-      createdAt:new Date().toISOString()
+      createdAt:nowISO()
     };
     if (![review.wins,review.blocks,review.stop,review.next].some(Boolean)) { toast('برای ذخیره مرور، حداقل یک بخش را تکمیل کن.', 'error'); return; }
     state.reviews.unshift(review);
@@ -3103,7 +3103,7 @@
     item.date = column.dataset.weekDate;
     selectedDay = item.date;
     item.time = timeAtPointer(column, event.clientY);
-    item.updatedAt = new Date().toISOString();
+    item.updatedAt = nowISO();
     persist(); renderWeekCalendar(); renderMonthCalendar(); toast('زمان رویداد جابه‌جا شد');
   }
 
@@ -3155,7 +3155,7 @@
       toast('دادهٔ قرنطینه‌شده‌ای برای خروجی وجود ندارد.', 'info');
       return;
     }
-    const payload = {app:'K18OS_RECOVERY',version:1,exportedAt:new Date().toISOString(),snapshots};
+    const payload = {app:'K18OS_RECOVERY',version:1,exportedAt:nowISO(),snapshots};
     const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json;charset=utf-8'});
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
@@ -3369,7 +3369,7 @@
           : deliverableForm
             ? window.K18ProjectEngine.addDeliverable(project,deliverableForm.dataset.phaseId,{id:makeId('deliverable'),...values})
             : window.K18ProjectEngine.setDeliverableAcceptanceCriteria(project,criteriaForm.dataset.phaseId,criteriaForm.dataset.deliverableId,values.acceptanceCriteria);
-        Object.assign(project,next,{updatedAt:new Date().toISOString()});
+        Object.assign(project,next,{updatedAt:nowISO()});
         persist(); renderProjects(); renderHome(); toast(phaseForm?'فاز اضافه شد.':deliverableForm?'خروجی با معیار پذیرش اضافه شد.':'معیار پذیرش ثبت شد.');
       } catch(error) { toast(error.message || 'ثبت مورد انجام نشد.','error'); }
     });
@@ -3384,7 +3384,7 @@
         else if (target.matches('[data-project-deliverable]')) next = window.K18ProjectEngine.setDeliverableStatus(project,target.dataset.phaseId,target.dataset.deliverableId,target.checked?'done':'todo');
         else if (target.matches('[data-project-phase-deps]')) next = window.K18ProjectEngine.setDependencies(project,target.dataset.phaseId,[...target.selectedOptions].map(option=>option.value));
         else return;
-        Object.assign(project,next,{updatedAt:new Date().toISOString()});
+        Object.assign(project,next,{updatedAt:nowISO()});
         persist(); renderProjects(); renderHome(); toast('ساختار پروژه به‌روزرسانی شد.');
       } catch(error) { toast(error.message || 'تغییر انجام نشد.','error'); renderProjects(); }
     });
@@ -3533,7 +3533,7 @@
         task.completedAt = null;
         delete task.previousLane;
         delete task.previousStatus;
-        task.updatedAt = new Date().toISOString();
+        task.updatedAt = nowISO();
         recordTaskHistory('reopened',task,Execution.diffTask(before,task));
       } else {
         const before = safeClone(task);
@@ -3543,7 +3543,7 @@
         task.status = 'done';
         task.lane = 'done';
         task.completedAt = localISO();
-        task.updatedAt = new Date().toISOString();
+        task.updatedAt = nowISO();
         recordTaskHistory('completed',task,{...Execution.diffTask(before,task),completedAt:{from:'',to:task.completedAt}});
         if (task.repeat && task.repeat !== 'none' && task.due) {
           let nextDue = Execution.nextOccurrenceDate(task.due,task.repeat);
@@ -3565,8 +3565,8 @@
               done:false,
               due:nextDue,
               completedAt:null,
-              createdAt:new Date().toISOString(),
-              updatedAt:new Date().toISOString(),
+              createdAt:nowISO(),
+              updatedAt:nowISO(),
               previousLane:undefined,
               previousStatus:undefined
             });
@@ -3636,7 +3636,7 @@
         }
       }
       plan.phases = (plan.phases || []).filter(item => item.id !== phaseId).map((item, index) => ({ ...item, order: index }));
-      plan.updatedAt = new Date().toISOString();
+      plan.updatedAt = nowISO();
       persist(); render();
       if ($('#modal').classList.contains('open')) closeModal();
       return true;
