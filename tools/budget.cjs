@@ -1,6 +1,6 @@
 // Named byte budgets for the shipped artifact.
 //
-// vercel-build.sh already refuses a kernel over 329KB and an artifact over 787KB.
+// vercel-build.sh already refuses a kernel over 333KB and an artifact over 802KB.
 // This gate is the readable version of the same promise: every budget has a name,
 // a number and a reason, it prints the whole table on every build, and any single
 // overrun fails the release with the file responsible.
@@ -18,11 +18,11 @@ const path = require('node:path');
 const DIRECTORY = path.resolve(process.argv[2] || 'public');
 
 const BUDGETS = [
-  { name: 'kernel', files: ['kernel.js'], max: 329_000, why: 'the one deferred script a cold boot must parse; measured 328,574 B after the storage seam replaced 26 scattered localStorage calls and the 22 timestamp writes collapsed into one helper, so 426 B of headroom is left and the ceiling still has not grown' },
-  { name: 'styles', files: ['styles.css', 'design-system.css'], max: 163_000, why: 'render-blocking CSS on a phone; measured 161,494 B after the token pass and the palette-swap rule the contrast audit required, so the ceiling follows the same measured + ~1% rule as the rest' },
-  { name: 'shell', files: ['index.html'], max: 69_000, why: 'the document itself, before any asset' },
-  { name: 'fonts', files: ['fonts/*.woff2'], max: 109_500, why: 'self-hosted faces; dead latin-ext subsets removed' },
-  { name: 'artifact', files: ['**/*'], max: 787_000, why: 'everything the edge stores for this release; measured 782,761 B' }
+  { name: 'kernel', files: ['kernel.js'], max: 333_000, why: 'the one deferred script a cold boot must parse; measured 329,263 B after the splash work moved no kernel code, and the ceiling keeps the measured + ~1% rule with 3.7 KB of headroom' },
+  { name: 'styles', files: ['styles.css', 'design-system.css'], max: 173_100, why: 'render-blocking CSS on a phone; measured 171,416 B on both hosts because the builder writes LF. The signal splash replaced the old 45-rule boot screen with a 57-rule one (ring field, twelve emblem strips, rail, plate, exit hints) and it is the one new render-blocking cost in this release, so the ceiling follows the same measured + ~1% rule instead of hiding the growth' },
+  { name: 'shell', files: ['index.html'], max: 75_100, why: 'the document itself, before any asset; the deploy host measured 73,912 B and a Windows checkout 74,391 B, the same bytes with CRLF, of which 8,693 B is the new splash markup that replaced 2,769 B of the old one' },
+  { name: 'fonts', files: ['fonts/*.woff2'], max: 111_900, why: 'self-hosted faces; measured 110,784 B. Dead latin-ext subsets stay removed, and the new wordmark face is a 39-glyph subset (6,216 B -> 2,392 B) rather than the 34 KB variable original' },
+  { name: 'artifact', files: ['**/*'], max: 802_500, why: 'everything the edge stores for this release; the deploy host measured 793,924 B and a Windows checkout counts 795 B more because its text assets keep CRLF, so the measured number is printed only when the budget tool runs. Counted so a new file cannot slip into the deploy unnoticed: the splash added ~21 KB of source, dropped the 10,720 B boot-emblem raster, and the build recovered 6,025 B by finally compressing orb-loader.js' }
 ];
 
 function matches(file, pattern) {

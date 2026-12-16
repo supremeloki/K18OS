@@ -33,6 +33,7 @@ const ENGINE_SCRIPTS = [
   'workspace-search.js',
   'app-forms.js',
   'app-modal-sections.js',
+  'views.js',
   'app.js',
   'notifications.js',
   'settings.js'

@@ -19,9 +19,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-// orb-loader.js ships verbatim: its attribution header and the pinned
-// MIN_VISIBLE_MS constant are part of the splash contract.
-const SKIP = new Set(['orb-loader.js']);
+// orb-loader.js compresses with the rest: it is the script the splash must parse
+// before it can paint, and the build gate now pins the session key it writes
+// (`k18os-boot-seen`) rather than a source-level constant that mangling folds
+// away. The canonical source keeps the header and the readable constant.
+const SKIP = new Set();
 
 function formatBytes(bytes) {
   return String(bytes).padStart(8) + ' B';

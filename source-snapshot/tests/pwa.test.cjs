@@ -8,6 +8,12 @@ const html = read('index.html');
 const app = read('app.js');
 const appForms = read('app-forms.js');
 const appModalSections = read('app-modal-sections.js');
+// The home charts are their own module now: the scheduling and the SVG builds
+// that used to sit in app.js are asserted against the file that ships them.
+const views = read('views.js');
+// Chart markup and its keyboard/pointer contracts live in views.js; assertions
+// that describe what ships read both modules so a future move cannot slip by.
+const charts = app + views;
 // Assertions about dialog markup read both files: the builders moved out of the
 // shell, and the contract they describe is the markup that ships.
 const dialogs = app + appModalSections;
@@ -148,64 +154,103 @@ test('the remaining app sections share solid surfaces, a consistent palette and 
   assert.ok(designSystem.includes('font-size:17px'));
 });
 
-test('the boot screen mirrors Article Finder: emblem, maker mark, wave and three real stages', () => {
+test('the boot screen carries the signal splash: emblem, maker mark, rail and three real stages', () => {
   assert.match(html, /id="appSplash"/);
   assert.match(html, /id="bootEmblem"/, 'the emblem is the first thing the splash paints');
-  assert.match(html, /class="boot-maker-badge" src="mk18-badge\.webp"/, 'the maker badge ships beside the emblem');
-  assert.match(html, /Cooked Up By/);
+  assert.match(html, /class="b-badge" src="mk18-badge\.webp"/, 'the maker badge ships beside the emblem');
+  assert.match(html, /Cooked up by/);
   assert.match(html, /MK18\.Dev/);
-  assert.match(html, /class="boot-wordmark"/);
-  assert.equal((html.match(/class="boot-wave"/) || []).length, 1, 'the wave must exist exactly once');
-  assert.equal((html.match(/--i:\d;--h:/g) || []).length, 9, 'the wave is nine bars with the symmetric profile');
+  assert.match(html, /class="b-wordmark"/);
+  assert.equal((html.match(/class="b-rail"/g) || []).length, 1, 'the sequence rail must exist exactly once');
+  assert.equal((html.match(/class="b-slice"/g) || []).length, 12, 'the emblem assembles out of twelve strips');
+  assert.equal((html.match(/class="b-seg"/g) || []).length, 18, 'three stages, six segments each');
   assert.match(html, /id="bootSkip" aria-label="رد کردن"/, 'the splash is dismissable by pointer and keyboard');
+  assert.match(html, /aria-keyshortcuts="Escape"/, 'the exit key is announced, not guessed');
+  assert.match(html, /role="progressbar"[^>]*aria-valuemin="0"[^>]*aria-valuemax="3"/, 'the rail is a bounded progressbar');
   assert.ok(html.includes('orb-loader.js'));
   assert.match(orbLoader, /prefers-reduced-motion/);
   assert.match(orbLoader, /'بارگذاری نشان‌ها', 'آماده‌سازی فونت', 'آماده‌سازی فضای کاری'/,
     'the splash reports the three real steps, not a fake percentage');
-  assert.match(orbLoader, /image\.decode\(\)/, 'both marks must decode before they are shown');
-  assert.match(orbLoader, /document\.fonts\.ready/, 'the splash waits for the real webfont, not a timer');
+  assert.match(orbLoader, /\.decode\(\)/, 'both marks must decode before they are shown');
+  assert.match(orbLoader, /fonts\.ready/, 'the splash waits for the real webfont, not a timer');
+  assert.match(orbLoader, /buildField\(\)/, 'the ring field is drawn once, not shipped as 200 nodes');
   assert.match(orbLoader, /window\.K18Splash = \{/);
   assert.ok(app.includes('if (window.K18Splash) window.K18Splash.finish();'));
   assert.match(orbLoader, /window\.__k18osReady = true/, 'the splash marks the usable-app moment for the perf gate');
   assert.match(app, /window\.__k18osReady = true/, 'a missing splash module must still mark the app usable');
   assert.ok(sw.includes('orb-loader.js'));
   assert.ok(sw.includes('mk18-badge.webp'), 'the maker badge must be part of the offline shell');
-  assert.ok(sw.includes('boot-emblem.webp'), 'the splash emblem must be part of the offline shell');
+  assert.ok(sw.includes('icon.svg'), 'the splash emblem is the product icon and must be part of the offline shell');
+  assert.ok(sw.includes('archivo-600.woff2'), 'the splash wordmark face must be part of the offline shell');
   assert.ok(buildScript.includes('source-snapshot/orb-loader.js'), 'production build must copy the boot loader');
-  assert.ok(buildScript.includes("test -s public/index.html"));
-  assert.ok(buildScript.includes("test -s public/orb-loader.js"));
-  assert.ok(buildScript.includes("test -s public/mk18-badge.webp"), 'production build must ship the badge');
-  assert.ok(buildScript.includes("test -s public/boot-emblem.webp"), 'production build must ship the splash emblem');
+  assert.ok(buildScript.includes('test -s public/index.html'));
+  assert.ok(buildScript.includes('test -s public/orb-loader.js'));
+  assert.ok(buildScript.includes('test -s public/mk18-badge.webp'), 'production build must ship the badge');
   assert.ok(buildScript.includes('id="bootEmblem"') && buildScript.includes('id="bootSkip"'),
     'production build must assert the new splash markup is shipped');
-  assert.ok(buildScript.includes("grep -q 'MIN_VISIBLE_MS = 250' public/orb-loader.js"));
+  assert.ok(buildScript.includes('node --check public/orb-loader.js'),
+    'the compressed boot script must still parse');
+  assert.ok(buildScript.includes("grep -q 'k18os-boot-seen' public/orb-loader.js"),
+    'the shipped splash must still remember a return visit');
+  assert.ok(buildScript.includes("grep -q 'boot-screen--leaving' public/orb-loader.js"),
+    'the shipped splash must still animate its own exit');
 
   assert.match(sw, /k18os-v6-1-6-0-release-\d+/, 'shell cache must be versioned so updates purge stale assets');
   assert.match(orbLoader, /MIN_VISIBLE_MS = 250/);
   assert.match(orbLoader, /BOOT_TIMEOUT_MS = 8000/);
   assert.match(orbLoader, /SEEN_KEY = 'k18os-boot-seen'/);
-  assert.match(orbLoader, /seenBefore\(\) \? 3000 : 6000/, 'a return visit in the same session is shorter');
-  assert.match(orbLoader, /REDUCED\?\.matches \? 600/, 'reduced motion shortens the brand moment');
-  assert.match(orbLoader, /event\.key === 'Escape'\) close\(\)/,
-    'Escape dismisses the splash without stealing Enter or Space from the focused button');
+  assert.match(orbLoader, /seenBefore\(\) \? 2310 : 5060/, 'a return visit in the same session is shorter');
+  assert.match(orbLoader, /REDUCED && REDUCED\.matches \? 600/, 'reduced motion shortens the brand moment');
+  assert.match(orbLoader, /const onKey = event => \{/, 'the splash listens for a deliberate key');
+  assert.match(orbLoader, /event\.ctrlKey \|\| event\.metaKey \|\| event\.altKey/, 'browser shortcuts are left alone');
   assert.match(orbLoader, /addEventListener\('pointerdown', onClick\)/, 'a deliberate click dismisses the splash');
   assert.doesNotMatch(html, /id="thinkingOrb"/, 'the canvas orb is gone from the splash');
   assert.doesNotMatch(orbLoader, /LANES = 12|SEGS = 44|GHOSTS = 38/, 'the old canvas renderer must not linger');
   assert.match(read('styles.css'), /@font-face\{font-family:'Paladins'[^}]*url\(fonts\/paladins-latin\.woff2\)/,
     'the maker line ships its own subset face instead of borrowing Sora');
-  assert.match(read('styles.css'), /\.boot-maker-small,\.boot-maker-name\{font-family:'Paladins'/);
+  assert.match(read('styles.css'), /\.b-maker\{[^}]*font-family:'Paladins'/);
+  assert.match(read('styles.css'), /@font-face\{font-family:'Archivo'[^}]*url\(fonts\/archivo-600\.woff2\)/,
+    'the splash wordmark face is self-hosted, not fetched');
   assert.ok(buildScript.includes('test -s public/fonts/paladins-latin.woff2'), 'the build must ship the subset face');
-  assert.doesNotMatch(html, /boot-stage-row|id="bootStage"/, 'the splash prints the brand, not a technical status log');
+  assert.doesNotMatch(html, /boot-stage-row/, 'the splash prints the brand, not a technical status log');
   assert.match(read('design-system.css'), /\.topbar \.avatar img\{[^}]*border-radius:inherit/,
     'the in-app logo keeps the square tile; only the splash emblem is a circle');
   assert.match(html, /rel="preload" href="fonts\/vazirmatn-arabic\.woff2"/, 'the splash and shell share the self-hosted typefaces');
   assert.match(read('styles.css'), /\.boot-screen\{/);
-  assert.match(read('styles.css'), /@keyframes boot-wave/);
+  assert.match(read('styles.css'), /@keyframes bBeam/, 'the scanning field keeps its motion clock');
   assert.match(read('styles.css'), /@media\(prefers-reduced-motion:reduce\)\{\.boot-screen\{transition:none\}/,
     'reduced motion must not animate the splash');
+  assert.doesNotMatch(html, /boot-emblem\.webp/, 'the replaced splash asset must not linger in the document');
   const design = read('design-system.css');
   assert.match(design, /\.modal-backdrop\{z-index:100\}/, 'task dialog must stack above the mobile navigation');
   assert.match(read('styles.css'), /\.mobile-nav\{[\s\S]*?z-index:60/, 'mobile navigation keeps its own layer');
+});
+
+test('the splash wordmark face covers every label the splash sets in it', () => {
+  // The face is a 39-glyph subset, not a full Latin font. unicode-range states
+  // what it can paint, so the labels must stay inside that range: a new label
+  // with a fresh character would silently render in Sora at a different weight.
+  const styles = read('styles.css');
+  const face = styles.match(/font-family:'Archivo'[^}]*unicode-range:([^;}]+)/);
+  assert.ok(face, 'the wordmark face declares the range it can paint');
+  const ranges = face[1].split(',').map(part => {
+    const [, a, b] = part.trim().match(/^U\+([0-9A-Fa-f]+)(?:-([0-9A-Fa-f]+))?$/);
+    return [parseInt(a, 16), parseInt(b || a, 16)];
+  });
+  const covered = cp => ranges.some(([first, last]) => cp >= first && cp <= last);
+  const label = name => {
+    const match = html.match(new RegExp('class="' + name + '"[^>]*>([\\s\\S]*?)</'));
+    assert.ok(match, 'the splash must set ' + name + ' in the wordmark face');
+    return match[1].replace(/<[^>]+>/g, '');
+  };
+  // .b-kicker and .b-cooked are upper-cased by CSS; .b-wordmark is already caps.
+  const painted = [label('b-kicker'), label('b-wordmark'), label('b-cooked')].join('').toUpperCase();
+  for (const char of painted) {
+    assert.ok(covered(char.codePointAt(0)),
+      JSON.stringify(char) + ' is set in Archivo but the subset cannot paint it');
+  }
+  const bytes = fs.statSync(path.join(root, 'fonts/archivo-600.woff2')).size;
+  assert.ok(bytes < 3000, 'the wordmark face stays a subset, not a full Latin font (' + bytes + ' B)');
 });
 
 test('no later stylesheet cancels the glass button appearance', () => {
@@ -342,25 +387,25 @@ test('the home portfolio chart is a data-driven treemap, not a doughnut', () => 
   assert.match(html, /id="projectDistribution"/);
   assert.match(html, /projectTreemapLegend/);
   assert.match(html, /projectTreemapStatus/);
-  assert.match(app, /function renderProjectTreemap/);
-  assert.match(app, /K18Charts\.layoutTreemap/);
-  assert.match(app, /role="listbox"/);
-  assert.match(app, /sr-only/);
+  assert.match(charts, /function renderProjectTreemap/);
+  assert.match(charts, /K18Charts\.layoutTreemap/);
+  assert.match(charts, /role="listbox"/);
+  assert.match(charts, /sr-only/);
   assert.doesNotMatch(html, /portfolio-panel[^>]*analytics-panel--donut/,
     'the portfolio doughnut was replaced by the treemap');
-  assert.match(app, /state\.tasks\.filter/);
-  assert.match(app, /state\.projects\.filter/);
-  assert.match(app, /هنوز فعالیتی ثبت نشده/);
-  assert.match(app, /پروژه‌ای برای نمایش نیست/);
+  assert.match(charts, /state\.tasks\.filter/);
+  assert.match(charts, /state\.projects\.filter/);
+  assert.match(charts, /هنوز فعالیتی ثبت نشده/);
+  assert.match(charts, /پروژه‌ای برای نمایش نیست/);
 });
 
 test('Escape clears the treemap cursor even when a re-render dropped focus to <body>', () => {
   // The SVG keeps its own keydown handler, but a ResizeObserver rewrite detaches the
   // focused node for a task; a document-level fallback clears the cursor in that gap
   // and must yield to a modal, the search overlay or an open option list.
-  assert.match(app, /function clearTreemapActiveFromDocument\(event\)/);
-  assert.match(app, /document\.addEventListener\('keydown', clearTreemapActiveFromDocument\)/);
-  const handler = app.slice(app.indexOf('function clearTreemapActiveFromDocument'));
+  assert.match(views, /function clearTreemapActiveFromDocument\(event\)/);
+  assert.match(views, /document\.addEventListener\('keydown', clearTreemapActiveFromDocument\)/);
+  const handler = views.slice(views.indexOf('function clearTreemapActiveFromDocument'));
   const body = handler.slice(0, handler.indexOf('document.addEventListener'));
   assert.match(body, /event\.defaultPrevented/, 'the fallback must not re-handle a key the SVG already consumed');
   assert.match(body, /#modal'\)\.classList\.contains\('open'\)/, 'a modal Escape must close the dialog, not the treemap cursor');
@@ -373,8 +418,8 @@ test('the treemap cursor follows real pointer movement, never a replayed hover',
   // A re-render swaps the SVG under a resting mouse and the browser replays
   // pointerover into the new tile, which silently undid an Escape that had just
   // cleared the cursor. Only pointermove proves the hand moved.
-  const start = app.indexOf('function renderProjectTreemap');
-  const render = app.slice(start, app.indexOf('function openHomeDrill'));
+  const start = views.indexOf('function renderProjectTreemap');
+  const render = views.slice(start, views.indexOf('function renderHeatmapLegend'));
   assert.match(render, /addEventListener\('pointermove'/);
   assert.doesNotMatch(render, /addEventListener\('pointerover'/,
     'a replayed pointerover re-selects a tile the user just cleared');
@@ -494,7 +539,14 @@ test('no module outside the storage seam names a storage key or calls localStora
   assert.match(read('app.js'), /Store\.migrate\(\)/);
 });
 
-test('phase documents contain the required product, design and architecture deliverables', () => {
+test('phase documents contain the required product, design and architecture deliverables', {
+  // The deploy host only uploads the app subtree, so a build machine can be
+  // missing docs/. That is a property of the upload, not a broken document: the
+  // check is skipped with its reason instead of failing a release on ENOENT.
+  // GitHub Actions checks out the whole repository and runs this same suite, so
+  // the gate still fails on a real missing deliverable.
+  skip: fs.existsSync(path.join(root, '..', 'docs')) ? false : 'repo-only check: docs/ is not part of this deployment upload',
+}, () => {
   const phase1 = read('../docs/phase-1-product-contract.md');
   const phase2 = read('../docs/phase-2-ux-ia-design-system.md');
   const phase3 = read('../docs/phase-3-core-data-foundation.md');
@@ -821,6 +873,17 @@ test('empty states and form controls use shared, sized presentation', () => {
   const app = read('app.js');
   assert.match(design, /input\[type="checkbox"\],input\[type="radio"\]\{[^}]*inline-size:18px/);
   assert.match(design, /\.project-grid>\.empty\{grid-column:1\/-1\}/);
+  // A fixed track minimum inside a narrow column is what pushed the whole
+  // document 30px wide on a 768px tablet: the track could not shrink below
+  // 300px, so its empty state hung out of the panel. min() lets the track fall
+  // back to the container width, and the stack declares its own shrinkable
+  // column instead of an implicit max-content one.
+  assert.match(design, /\.project-grid\{grid-template-columns:repeat\(auto-fill,minmax\(min\(300px,100%\),1fr\)\)\}/,
+    'a project card track must be allowed to shrink inside a narrow column');
+  assert.match(read('styles.css'), /\.stack\{display:grid;grid-template-columns:minmax\(0,1fr\);/,
+    'the home stack must declare a shrinkable column, not an implicit max-content one');
+  assert.match(design, /@media\(min-width:901px\)\{\s*\.execution-controls\{grid-template-columns:minmax\(200px,2fr\)/,
+    'the four-column execution filter track must not apply inside the 900px breakpoint it overrides');
   assert.match(design, /\.domain-empty\{[^}]*justify-items:center/);
   assert.match(app, /domainList\.hidden = true;/, 'missing-domain state must replace the list instead of duplicating the empty message');
   assert.match(html, /id="examDateHint"/);
@@ -1078,10 +1141,10 @@ test('calendar and chart controls expose ARIA relationships screen readers can f
   assert.match(app, /setAttribute\('aria-pressed', String\(isWeek\)\)/);
   assert.match(html, /id="weekGrid" role="group"/, 'week grid must be a labelled group');
   assert.match(html, /id="heatmapLegend"[^>]*role="group"/, 'aria-label requires a valid role');
-  assert.match(app, /data-week-date="\$\{date\}" role="group"/);
+  assert.match(charts, /data-week-date="\$\{date\}" role="group"/);
   assert.doesNotMatch(app, /setAttribute\('aria-rowcount'/);
-  assert.match(app, /role="img"[^>]*aria-describedby="heatmapStatus"/, 'the heatmap is one labelled image backed by a data table');
-  assert.doesNotMatch(app, /data-heat-date="\$\{cell\.iso\}"[^>]*role="gridcell"/, 'grid cells without rows break screen-reader navigation');
+  assert.match(charts, /role="img"[^>]*aria-describedby="heatmapStatus"/, 'the heatmap is one labelled image backed by a data table');
+  assert.doesNotMatch(charts, /data-heat-date="\$\{cell\.iso\}"[^>]*role="gridcell"/, 'grid cells without rows break screen-reader navigation');
   const notifications = read('notifications.js');
   assert.match(notifications, /function renderBellCount\(unread\)/);
   assert.match(notifications, /aria-label',unread\?/, 'the bell accessible name must include its visible badge count');
@@ -1109,8 +1172,8 @@ test('the shell stays unpainted until boot completes, then reveals in one frame'
     'a tall shell must not put a scrollbar beside a splash that cannot scroll');
   assert.match(orb, /document\.body\.classList\.remove\('app-booting'\)/);
   assert.match(orb, /splash\.classList\.add\('boot-screen--leaving'\)/, 'the splash fades out on the GPU instead of popping');
-  assert.match(orb, /window\.setTimeout\(\(\) => \{[\s\S]{0,600}?splash\.remove\(\);[\s\S]{0,900}?\}, REDUCED\?\.matches \? 0 : 320\)/,
-    'removal waits for the 320ms leave transition');
+  assert.match(orb, /window\.setTimeout\(\(\) => \{[\s\S]{0,600}?splash\.remove\(\);[\s\S]{0,900}?\}, REDUCED && REDUCED\.matches \? 0 : 420\)/,
+    'removal waits for the 420ms leave transition');
   assert.match(orb, /getElementById\('bootReadyStatus'\)/, 'readiness must be announced after the splash leaves');
   assert.match(orb, /status\.setAttribute\('role', 'status'\)/, 'the readiness notice must be a live region');
   assert.match(orb, /retry\?\.focus\(\{ preventScroll: true \}\)/, 'a stalled boot must focus the retry control');
@@ -1206,7 +1269,7 @@ test('the production build collapses the deferred modules into one ordered kerne
   const sources = sourceTags.map(tag => tag.src).filter(src => src !== 'orb-loader.js');
   assert.deepEqual(sources, ['time-engine.js', 'core.js', 'execution-engine.js', 'project-engine.js', 'plan-engine.js',
     'data-layer.js', 'storage.js', 'persistence.js', 'life-domain-engine.js', 'charts.js', 'glass-fold.js', 'app-runtime.js', 'view-logic.js', 'workspace-search.js', 'app-forms.js',
-    'app-modal-sections.js', 'app.js', 'notifications.js', 'settings.js'],
+    'app-modal-sections.js', 'views.js', 'app.js', 'notifications.js', 'settings.js'],
     'the kernel must keep the document order of index.html');
   assert.equal(sourceTags[0].src, 'orb-loader.js', 'the splash orb keeps its own leading tag');
 
@@ -1245,7 +1308,7 @@ test('the production build collapses the deferred modules into one ordered kerne
       return strictSource(source) ? code.replace(/^['"]use strict['"];\r?\n/, '').trim() : code.replace(/\s+$/, '');
     };
     const strictModules = sources.filter(strictSource);
-    assert.deepEqual(strictModules, ['storage.js', 'persistence.js', 'app-runtime.js', 'view-logic.js', 'workspace-search.js', 'app-forms.js', 'app-modal-sections.js', 'app.js', 'settings.js'], 'the strict modules must be known to the test');
+    assert.deepEqual(strictModules, ['storage.js', 'persistence.js', 'app-runtime.js', 'view-logic.js', 'workspace-search.js', 'app-forms.js', 'app-modal-sections.js', 'views.js', 'app.js', 'settings.js'], 'the strict modules must be known to the test');
     assert.equal(kernel.split(bundler.STRICT_WRAPPER_PREFIX).length - 1, strictModules.length,
       'every strict module keeps exactly one directive-prologue wrapper');
     for (const source of strictModules) {
@@ -1329,7 +1392,7 @@ test('the boot path renders once and leaves the heavy charts and the cloud read 
   assert.ok(app.includes('scheduleHomeVisualizations(today);'), 'renderHome must schedule the charts');
   const renderHomeBody = app.slice(app.indexOf('function renderHome()'), app.indexOf('function renderHomePeriod'));
   assert.ok(!renderHomeBody.includes('renderHomeVisualizations('), 'renderHome must not build the charts synchronously');
-  assert.match(app, /requestIdleCallback\(run, \{ timeout: 800 \}\)/);
+  assert.match(views, /requestIdleCallback\(run, \{ timeout: 800 \}\)/);
 
   // Reading the cloud copy cannot change the first screen, so it waits for idle.
   assert.match(app, /requestIdleCallback\(syncCloudState, \{ timeout: 3000 \}\)/);
@@ -1463,7 +1526,7 @@ test('the uptime probe checks the shell, the header set and the key gate', () =>
 test('every brand tile takes its corner from one token', () => {
   const styles = read('styles.css');
   const design = read('design-system.css');
-  assert.match(styles, /\.boot-maker-badge\{[^}]*border-radius:var\(--r-3\)/, 'the maker badge must not hard-code its own radius');
+  assert.match(styles, /\.b-badge\{[^}]*border-radius:var\(--r-3\)/, 'the maker badge must not hard-code its own radius');
   assert.match(design, /\.brand-mark\{border-radius:var\(--r-3\)/, 'the sidebar mark must share the tile radius');
   assert.match(design, /\.topbar \.avatar\{[^}]*border-radius:var\(--r-3\)/, 'the header tile must share the tile radius');
 });

@@ -20,3 +20,10 @@ jobs:
             node --check "$f" || fail=1
           done
           exit $fail
+      # The deploy host only uploads the app subtree, so its build cannot see
+      # docs/. This checkout can, which makes CI the one place where the
+      # documentation deliverables and the full 293-test suite are enforced.
+      - name: install test dependencies
+        run: npm ci --no-audit --no-fund
+      - name: verification suite
+        run: npm run verify

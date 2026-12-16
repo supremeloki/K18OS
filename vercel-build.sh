@@ -60,6 +60,7 @@ cp source-snapshot/index.html \
    source-snapshot/workspace-search.js \
    source-snapshot/app-forms.js \
    source-snapshot/app-modal-sections.js \
+   source-snapshot/views.js \
    source-snapshot/app.js \
    source-snapshot/settings.js \
    source-snapshot/notifications.js \
@@ -69,7 +70,6 @@ cp source-snapshot/index.html \
    source-snapshot/icon-180.png \
    source-snapshot/icon-192.webp \
    source-snapshot/icon-512.webp \
-   source-snapshot/boot-emblem.webp \
    source-snapshot/mk18-badge.webp \
    public/
 
@@ -130,6 +130,7 @@ grep -q 'orb-loader.js' public/index.html
 grep -q 'src="kernel.js" defer></script>' public/index.html
 test "$(grep -o 'src="kernel.js"' public/index.html | wc -l | tr -d ' ')" = 1
 test ! -e public/app.js
+test ! -e public/views.js
 test ! -e public/execution-engine.js
 test ! -e public/project-engine.js
 test ! -e public/plan-engine.js
@@ -149,7 +150,7 @@ grep -q 'treemap-svg' public/design-system.css
 grep -q 'apple-touch-icon' public/index.html
 test -s public/icon-180.png
 test -s public/mk18-badge.webp
-test -s public/boot-emblem.webp
+test -s public/icon.svg
 grep -q 'mergeExternalSnapshot' public/kernel.js
 # The durable mirror must ship inside the kernel; without it a cleared
 # localStorage is still the end of the workspace.
@@ -177,10 +178,16 @@ grep -q 'planPhases' public/kernel.js
 # Keep the payload win: the optimized kernel and the whole artifact have a hard
 # ceiling, so a change that ships 60KB of extra bytes fails here instead of on
 # someone's phone.
-test "$(wc -c < public/kernel.js | tr -d ' ')" -le 329000
+test "$(wc -c < public/kernel.js | tr -d ' ')" -le 333000
 artifact_bytes=$(find public -type f -printf '%s\n' | awk '{ total += $1 } END { print total }')
-test "$artifact_bytes" -le 787000
-grep -q 'MIN_VISIBLE_MS = 250' public/orb-loader.js
+test "$artifact_bytes" -le 802500
+# The splash controller compresses with the rest of the artifact, so the gate
+# pins what survives mangling: the session key it writes, the leave class the
+# stylesheet animates, and the exit control the contract names.
+node --check public/orb-loader.js
+grep -q 'k18os-boot-seen' public/orb-loader.js
+grep -q 'boot-screen--leaving' public/orb-loader.js
+grep -q 'splashRecovery' public/orb-loader.js
 test -s public/fonts/vazirmatn-arabic.woff2
 test -s public/fonts/sora-latin.woff2
 # The maker's mark is set in Paladins and the face ships with the artifact, so the
@@ -193,12 +200,17 @@ if grep -q 'latin-ext' public/styles.css public/sw.js; then
   exit 1
 fi
 grep -q "url(fonts/paladins-latin.woff2)" public/styles.css
-grep -q "boot-maker-small,.boot-maker-name{font-family:'Paladins'" public/styles.css
-# The boot screen carries the brand, not a status log: no step caption ships.
-if grep -q 'boot-stage-row\|id="bootStage"' public/index.html; then
+grep -q "b-maker{font-family:'Paladins'" public/styles.css
+# The splash wordmark is Archivo 600, subset and self-hosted.
+grep -q "url(fonts/archivo-600.woff2)" public/styles.css
+test -s public/fonts/archivo-600.woff2
+# The boot screen carries the brand: the rail names the three real steps, and no
+# separate status log ships beside it.
+if grep -q 'boot-stage-row' public/index.html; then
   echo 'the splash must not print a technical stage caption' >&2
   exit 1
 fi
+grep -q 'class="b-rail"' public/index.html
 # In-app marks stay square; only the splash emblem is a circle.
 if grep -q 'topbar .avatar img{[^}]*border-radius:50%' public/design-system.css; then
   echo 'the header logo must keep the square tile, not a circle' >&2

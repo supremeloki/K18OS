@@ -451,10 +451,11 @@ function minifyFile(file) {
   return { file, before, after: Math.min(before, after), changed: after < before };
 }
 
-// orb-loader.js is the boot-critical splash module and it carries the upstream
-// ThinkingOrbs attribution header. The build gate also pins its literal
-// `MIN_VISIBLE_MS = 900` constant, so it ships verbatim by design.
-const SKIP = new Set(['orb-loader.js']);
+// Nothing is excluded: orb-loader.js shipped verbatim while it still carried an
+// upstream canvas renderer and its attribution header, and it is now the only
+// render-blocking script the splash waits on, so it compresses like every other
+// module in the artifact. The readable source keeps its header.
+const SKIP = new Set();
 
 function main() {
   const directory = path.resolve(process.argv[2] || 'public');

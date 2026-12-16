@@ -8,40 +8,78 @@
 </head>
 <body class="app-booting">
 <a class="skip-link" href="#mainContent">پرش به محتوای اصلی</a>
-<div class="boot-screen" id="appSplash" role="status" aria-live="polite" aria-label="در حال آماده‌سازی K18OS">
- <div class="boot-aura" aria-hidden="true"></div>
- <div class="boot-content">
-  <div class="boot-marks" id="bootMarks">
-   <div class="boot-emblem-wrap">
-    <span class="boot-ring" aria-hidden="true"></span>
-    <span class="boot-halo" aria-hidden="true"></span>
-    <div class="boot-emblem-face"><img id="bootEmblem" class="boot-emblem" src="boot-emblem.webp" width="288" height="288" alt="" aria-hidden="true" decoding="async"></div>
-   </div>
-   <span class="boot-maker" dir="ltr">
-    <img class="boot-maker-badge" src="mk18-badge.webp" width="256" height="256" alt="" aria-hidden="true" decoding="async">
-    <span class="boot-maker-copy">
-     <span class="boot-maker-small">Cooked Up By</span>
-     <span class="boot-maker-name">MK18.Dev</span>
-    </span>
-   </span>
+<div class="boot-screen" id="appSplash" role="dialog" aria-modal="true" aria-labelledby="b-title" aria-describedby="b-hint" aria-keyshortcuts="Escape" tabindex="-1" data-stage="0">
+ <p class="sr-only" id="b-hint">برای بستن: Escape، هر کلید، یا لمس صفحه.</p>
+ <svg class="b-bg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+  <defs>
+   <radialGradient id="bbGlow" cx="28%" cy="50%" r="50%"><stop offset="0" stop-color="#1a8f7e" stop-opacity=".20"/><stop offset=".55" stop-color="#0d5f56" stop-opacity=".07"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+   <linearGradient id="bbBeamG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#25d7d0" stop-opacity="0"/><stop offset=".38" stop-color="#25d7d0" stop-opacity=".11"/><stop offset=".5" stop-color="#d8faff" stop-opacity=".22"/><stop offset=".62" stop-color="#25d7d0" stop-opacity=".11"/><stop offset="1" stop-color="#25d7d0" stop-opacity="0"/></linearGradient>
+   <linearGradient id="bbCoreG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c8f3ff" stop-opacity="0"/><stop offset=".16" stop-color="#c8f3ff" stop-opacity=".30"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".55"/><stop offset=".84" stop-color="#c8f3ff" stop-opacity=".30"/><stop offset="1" stop-color="#c8f3ff" stop-opacity="0"/></linearGradient>
+   <linearGradient id="bbMaskG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset=".34" stop-color="#3a3a3a"/><stop offset=".5" stop-color="#fff"/><stop offset=".66" stop-color="#3a3a3a"/><stop offset="1" stop-color="#000"/></linearGradient>
+   <mask id="bbMask" maskUnits="userSpaceOnUse" x="-260" y="-1200" width="1960" height="3400"><rect class="bb-band" x="-40" y="-280" width="1520" height="560" fill="url(#bbMaskG)"/></mask>
+   <g id="bbGeo"></g>
+   <g id="bbRings"></g>
+  </defs>
+  <rect width="1440" height="900" fill="url(#bbGlow)"/>
+  <g class="bb-base"><use href="#bbGeo"/><use href="#bbRings"/></g>
+  <g class="bb-lit" mask="url(#bbMask)"><use href="#bbRings"/></g>
+  <g class="bb-sweep"><rect x="0" y="-150" width="1440" height="300" fill="url(#bbBeamG)"/><rect x="0" y="-1" width="1440" height="2" fill="url(#bbCoreG)"/></g>
+ </svg>
+ <div class="b-scan" aria-hidden="true"></div>
+ <div class="b-ribbons" aria-hidden="true">
+  <div class="b-ribbon b-ribbon--1">
+   <span>0x1E // EMBLEM.DECODE // FONT.CACHE // WORKSHOP.INIT // SIG.616 // RENDER.LOCK // 0x8F2A // K18OS // 0x1E // EMBLEM.DECODE // FONT.CACHE // WORKSHOP.INIT // SIG.616 // RENDER.LOCK // 0x8F2A // K18OS // </span>
+   <span>0x1E // EMBLEM.DECODE // FONT.CACHE // WORKSHOP.INIT // SIG.616 // RENDER.LOCK // 0x8F2A // K18OS // 0x1E // EMBLEM.DECODE // FONT.CACHE // WORKSHOP.INIT // SIG.616 // RENDER.LOCK // 0x8F2A // K18OS // </span>
   </div>
-  <div class="boot-title-block">
-   <p class="boot-wordmark" dir="ltr" lang="en">K18 <span>OS</span></p>
-   <p class="boot-tagline">سیستم‌عامل شخصی؛ از تصمیم تا اجرا</p>
+  <div class="b-ribbon b-ribbon--2">
+   <span>616A // LOCK 03 // SOURCE.READY // KERNEL.PARSE // EVIDENCE // 616A // LOCK 03 // SOURCE.READY // KERNEL.PARSE // EVIDENCE // 616A // LOCK 03 // SOURCE.READY // KERNEL.PARSE // EVIDENCE // </span>
+   <span>616A // LOCK 03 // SOURCE.READY // KERNEL.PARSE // EVIDENCE // 616A // LOCK 03 // SOURCE.READY // KERNEL.PARSE // EVIDENCE // 616A // LOCK 03 // SOURCE.READY // KERNEL.PARSE // EVIDENCE // </span>
   </div>
-  <div class="boot-progress-wrap">
-   <div class="boot-progress" id="bootProgress" role="progressbar" aria-label="آماده‌سازی برنامه" aria-valuetext="بارگذاری نشان‌ها">
-    <div class="boot-wave" id="bootWave" aria-hidden="true">
-     <span style="--i:0;--h:8px"></span><span style="--i:1;--h:12px"></span><span style="--i:2;--h:16px"></span><span style="--i:3;--h:20px"></span><span style="--i:4;--h:24px"></span><span style="--i:5;--h:20px"></span><span style="--i:6;--h:16px"></span><span style="--i:7;--h:12px"></span><span style="--i:8;--h:8px"></span>
+ </div>
+ <div class="b-grain" aria-hidden="true"></div>
+ <header class="b-meta" aria-hidden="true"><span><i class="b-mark"></i>K18 // BOOT</span><span>DECODE / 616</span></header>
+ <div class="b-stage">
+  <div class="b-main">
+   <div class="b-zone">
+    <svg class="b-orbit" viewBox="0 0 400 400" aria-hidden="true" focusable="false"><circle class="track" cx="200" cy="200" r="196"/><circle class="track--dash" cx="200" cy="200" r="190"/><circle class="arc" id="bArc" cx="200" cy="200" r="196" pathLength="1" transform="rotate(-90 200 200)"/><circle class="pulse" cx="200" cy="200" r="196"/></svg>
+    <span class="b-bracket b-bracket--tl" aria-hidden="true"></span><span class="b-bracket b-bracket--tr" aria-hidden="true"></span><span class="b-bracket b-bracket--bl" aria-hidden="true"></span><span class="b-bracket b-bracket--br" aria-hidden="true"></span>
+    <div class="b-emblem" id="bootEmblem">
+     <span class="b-slice" style="--i:0;--d:-1" aria-hidden="true"></span><span class="b-slice" style="--i:1;--d:1" aria-hidden="true"></span><span class="b-slice" style="--i:2;--d:-1" aria-hidden="true"></span><span class="b-slice" style="--i:3;--d:1" aria-hidden="true"></span><span class="b-slice" style="--i:4;--d:-1" aria-hidden="true"></span><span class="b-slice" style="--i:5;--d:1" aria-hidden="true"></span><span class="b-slice" style="--i:6;--d:-1" aria-hidden="true"></span><span class="b-slice" style="--i:7;--d:1" aria-hidden="true"></span><span class="b-slice" style="--i:8;--d:-1" aria-hidden="true"></span><span class="b-slice" style="--i:9;--d:1" aria-hidden="true"></span><span class="b-slice" style="--i:10;--d:-1" aria-hidden="true"></span><span class="b-slice" style="--i:11;--d:1" aria-hidden="true"></span>
+     <span class="b-emblem-full" aria-hidden="true"></span>
+     <span class="b-scanband" aria-hidden="true"></span>
+     <span class="b-raster" aria-hidden="true"></span>
     </div>
+    <span class="b-zone-tag b-zone-tag--1" aria-hidden="true">0x18 / A4</span>
+    <span class="b-zone-tag b-zone-tag--2" aria-hidden="true">SIG 02</span>
+   </div>
+   <div class="b-type">
+    <p class="b-kicker">Signal · 616</p>
+    <div class="b-plate">
+     <img class="b-badge" src="mk18-badge.webp" width="96" height="96" alt="" decoding="async">
+     <span class="b-plate-text"><span class="b-cooked">Cooked up by</span><span class="b-maker" dir="ltr" lang="en">MK18.Dev</span></span>
+    </div>
+    <div class="b-hair" aria-hidden="true"><i></i><s></s></div>
+    <p class="b-wordmark" id="b-title" dir="ltr" lang="en">K18 <em>OS</em></p>
+    <p class="b-tag">سیستم‌عامل شخصی؛ از تصمیم تا اجرا</p>
    </div>
   </div>
-  <button type="button" class="boot-skip icon-btn" id="bootSkip" aria-label="رد کردن"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-  <div class="splash-recovery" id="splashRecovery" hidden>
-   <strong>راه‌اندازی بیشتر از حد معمول طول کشیده</strong>
-   <p>می‌توانی دوباره تلاش کنی. اطلاعات محلی دست‌نخورده می‌مانند.</p>
-   <button type="button" id="splashRetry">تلاش دوباره</button>
+ </div>
+ <div class="b-bottom">
+  <div class="b-rail" id="bootProgress" role="progressbar" aria-label="آماده‌سازی برنامه" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0" aria-valuetext="بارگذاری نشان‌ها">
+   <div class="b-g" data-g="0"><div class="b-g-head" aria-hidden="true"><em>01</em><span>EMBLEM</span></div><div class="b-segs" aria-hidden="true"><i class="b-seg" style="--s:0"></i><i class="b-seg" style="--s:1"></i><i class="b-seg" style="--s:2"></i><i class="b-seg" style="--s:3"></i><i class="b-seg" style="--s:4"></i><i class="b-seg" style="--s:5"></i></div><p>بارگذاری نشان‌ها</p></div>
+   <div class="b-g" data-g="1"><div class="b-g-head" aria-hidden="true"><em>02</em><span>FONT</span></div><div class="b-segs" aria-hidden="true"><i class="b-seg" style="--s:0"></i><i class="b-seg" style="--s:1"></i><i class="b-seg" style="--s:2"></i><i class="b-seg" style="--s:3"></i><i class="b-seg" style="--s:4"></i><i class="b-seg" style="--s:5"></i></div><p>آماده‌سازی فونت</p></div>
+   <div class="b-g" data-g="2"><div class="b-g-head" aria-hidden="true"><em>03</em><span>WORKSHOP</span></div><div class="b-segs" aria-hidden="true"><i class="b-seg" style="--s:0"></i><i class="b-seg" style="--s:1"></i><i class="b-seg" style="--s:2"></i><i class="b-seg" style="--s:3"></i><i class="b-seg" style="--s:4"></i><i class="b-seg" style="--s:5"></i></div><p>آماده‌سازی فضای کاری</p></div>
   </div>
+ </div>
+ <p class="sr-only" id="bootStageText" role="status" aria-live="polite">بارگذاری نشان‌ها</p>
+ <div class="b-foot">
+  <span>MK18.DEV</span><span>BUILD 616</span>
+  <button type="button" class="b-exit" id="bootSkip" aria-label="رد کردن"><b class="b-exit-k" aria-hidden="true">ESC</b><span class="b-exit-d" aria-hidden="true">/ CLICK</span><span class="b-exit-m" aria-hidden="true">TAP / SKIP</span></button>
+ </div>
+ <div class="splash-recovery" id="splashRecovery" hidden>
+  <strong>راه‌اندازی بیشتر از حد معمول طول کشیده</strong>
+  <p>می‌توانی دوباره تلاش کنی. اطلاعات محلی دست‌نخورده می‌مانند.</p>
+  <button type="button" id="splashRetry">تلاش دوباره</button>
  </div>
 </div>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
@@ -437,6 +475,6 @@
 <div class="search-backdrop" id="searchOverlay" hidden><section class="search-dialog" role="dialog" aria-modal="true" aria-labelledby="searchTitle"><div class="search-head"><h2 id="searchTitle">جست‌وجوی K18OS</h2><button type="button" class="btn small ghost" id="searchClose">بستن</button></div><input id="searchInput" type="search" autocomplete="off" placeholder="نام کار، پروژه، رویداد، یادداشت یا حوزه..." aria-label="جست‌وجو در همه اطلاعات"><div id="searchResults" class="search-results"></div></section></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="orb-loader.js" defer></script>
-<script src="time-engine.js" defer></script><script src="core.js" defer></script><script src="execution-engine.js" defer></script><script src="project-engine.js" defer></script><script src="plan-engine.js" defer></script><script src="data-layer.js" defer></script><script src="storage.js" defer></script><script src="persistence.js" defer></script><script src="life-domain-engine.js" defer></script><script src="charts.js" defer></script><script src="glass-fold.js" defer></script><script src="app-runtime.js" defer></script><script src="view-logic.js" defer></script><script src="workspace-search.js" defer></script><script src="app-forms.js" defer></script><script src="app-modal-sections.js" defer></script><script src="app.js" defer></script><script src="notifications.js" defer></script><script src="settings.js" defer></script>
+<script src="time-engine.js" defer></script><script src="core.js" defer></script><script src="execution-engine.js" defer></script><script src="project-engine.js" defer></script><script src="plan-engine.js" defer></script><script src="data-layer.js" defer></script><script src="storage.js" defer></script><script src="persistence.js" defer></script><script src="life-domain-engine.js" defer></script><script src="charts.js" defer></script><script src="glass-fold.js" defer></script><script src="app-runtime.js" defer></script><script src="view-logic.js" defer></script><script src="workspace-search.js" defer></script><script src="app-forms.js" defer></script><script src="app-modal-sections.js" defer></script><script src="views.js" defer></script><script src="app.js" defer></script><script src="notifications.js" defer></script><script src="settings.js" defer></script>
 <noscript><div class="noscript-note">برای استفاده از K18OS، اجرای JavaScript را در مرورگر فعال کن.</div></noscript>
 </body></html>

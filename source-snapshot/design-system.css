@@ -669,7 +669,7 @@ small,.eyebrow,.stat-label,.stat-note,.pill,.tag,.task-tag,.task-status,.task-me
 .stats,.dashboard-grid,.project-grid,.domain-grid,.settings-grid,.exam-columns,
 .home-period-grid,.form-section-grid,.notification-pref-list{gap:var(--sp-4)}
 .toolbar{gap:var(--sp-2);margin-bottom:var(--sp-4)}
-.project-grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.project-grid{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
 .toolbar .filters,.filters{gap:var(--sp-1)}
 .task-list,.milestone-progress-list,.study-log-list,.exam-subject-list,
 .domain-review-history,.domain-entry-history,.project-phase-list{gap:var(--sp-2)}
@@ -688,7 +688,16 @@ small,.eyebrow,.stat-label,.stat-note,.pill,.tag,.task-tag,.task-status,.task-me
 .filter{min-height:var(--ctl-compact);padding:var(--sp-1) var(--sp-3);border-radius:var(--r-1)}
 .field input,.field textarea,.field select,.select-trigger,.exam-fields input,
 .study-log-form input,.exam-note-panel textarea{min-height:var(--ctl-default);border-radius:var(--r-2);padding:10px var(--sp-3)}
-.execution-controls{grid-template-columns:minmax(200px,2fr) repeat(3,minmax(140px,1fr));gap:var(--sp-3);padding:var(--sp-3)}
+.execution-controls{gap:var(--sp-3);padding:var(--sp-3)}
+/* The four-column track minimums (200 + 3 x 140 + gaps) cannot shrink below
+   680px, which is wider than the execution panel at 761-900px. The responsive
+   override at @media(max-width:900px) is earlier in this file, so a bare
+   declaration here silently undid it and the filters hung 163px out of the
+   page at 768. The wide layout is now wide-only, which does not depend on
+   source order. */
+@media(min-width:901px){
+  .execution-controls{grid-template-columns:minmax(200px,2fr) repeat(3,minmax(140px,1fr))}
+}
 .execution-controls label{gap:var(--sp-1)}
 .execution-controls input,.execution-controls select,.execution-controls .select-trigger{height:var(--ctl-default);min-height:var(--ctl-default);border-radius:var(--r-2)}
 .time-picker{min-height:var(--ctl-default);border-radius:var(--r-2);padding:var(--sp-1) var(--sp-2)}

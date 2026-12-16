@@ -15,19 +15,22 @@
 | ۴ | `project-engine.js` | فازها، تحویل‌شدنی‌ها، پیشرفت | `window.K18Projects` |
 | ۵ | `plan-engine.js` | مسترپلن، فاز، پیوند کار به فاز | `window.K18Plans` |
 | ۶ | `data-layer.js` | نرمال‌سازی، merge، tombstone، backup، اعتبارسنجی | `window.K18Data` |
-| ۷ | `persistence.js` | آینهٔ IndexedDB زیر `localStorage` (نوشتن، بازیابی، پاک‌سازی) | `window.K18Persistence` |
-| ۸ | `life-domain-engine.js` | حوزه‌های زندگی و رتبه‌بندی | `window.K18Domains` |
-| ۹ | `charts.js` | ریاضی نمودار: treemap، sankey، heatmap | `window.K18Charts` |
-| ۱۰ | `glass-fold.js` | بک‌دراپ شیشه‌ای (canvas) | `window.K18Glass` |
-| ۱۱ | `app-runtime.js` | کمکی‌های خالص مشترک: `$`، `$$`، `escapeHTML`، `jalaliDate`، `makeId`، `empty`، قالب `html` | `window.K18Shell` |
-| ۱۲ | `view-logic.js` | ریاضی نما: جای رویداد، ارتفاع نقشه، ETag، فیلتر لینک | `window.K18View` |
-| ۱۳ | `workspace-search.js` | جست‌وجوی فضای کار: یکسان‌سازی حروف/ارقام فارسی و فهرست فیلدهای هر نوع | `window.K18Search` |
-| ۱۴ | `app-forms.js` | کنترل‌های فرم: کمبوباکس سفارشی و ارتقای `<select>` بومی | `window.K18UI.forms` |
-| ۱۵ | `app.js` | پوسته: وضعیت، persist، همگام‌سازی ابری، رندر نماها، مودال، حذف، چسباندن نتیجهٔ جست‌وجو | `window.K18OS` |
-| ۱۶ | `notifications.js` | مرکز اعلان و یادآوری | `window.K18NotificationsUI` |
-| ۱۷ | `settings.js` | پوسته، کلید ابری، ترجیحات محلی | `window.K18SettingsUI` |
+| ۷ | `storage.js` | یک در برای همهٔ کلیدهای محلی: خواندن، نوشتن، پاک‌کردن | `window.K18Storage` |
+| ۸ | `persistence.js` | آینهٔ IndexedDB زیر `localStorage` (نوشتن، بازیابی، پاک‌سازی) | `window.K18Persistence` |
+| ۹ | `life-domain-engine.js` | حوزه‌های زندگی و رتبه‌بندی | `window.K18Domains` |
+| ۱۰ | `charts.js` | ریاضی نمودار: treemap، sankey، heatmap | `window.K18Charts` |
+| ۱۱ | `glass-fold.js` | بک‌دراپ شیشه‌ای (canvas) | `window.K18Glass` |
+| ۱۲ | `app-runtime.js` | کمکی‌های خالص مشترک: `$`، `$$`، `escapeHTML`، `jalaliDate`، `makeId`، `empty`، قالب `html` | `window.K18Shell` |
+| ۱۳ | `view-logic.js` | ریاضی نما: جای رویداد، ارتفاع نقشه، ETag، فیلتر لینک | `window.K18View` |
+| ۱۴ | `workspace-search.js` | جست‌وجوی فضای کار: یکسان‌سازی حروف/ارقام فارسی و فهرست فیلدهای هر نوع | `window.K18Search` |
+| ۱۵ | `app-forms.js` | کنترل‌های فرم: کمبوباکس سفارشی و ارتقای `<select>` بومی | `window.K18UI.forms` |
+| ۱۶ | `app-modal-sections.js` | رشتهٔ HTML هر بخش مودال + ناحیهٔ حذف | `window.K18ModalSections` |
+| ۱۷ | `views.js` | رندر نماهای خانه: treemap، heatmap، matrix، sankey + state چارت (cursor، hidden areaها، modelها) | `window.K18Views` |
+| ۱۸ | `app.js` | پوسته: وضعیت، persist، همگام‌سازی ابری، رندر نما، مودال، حذف، چسباندن نتیجهٔ جست‌وجو | `window.K18OS` |
+| ۱۹ | `notifications.js` | مرکز اعلان و یادآوری | `window.K18NotificationsUI` |
+| ۲۰ | `settings.js` | پوسته، کلید ابری، ترجیحات محلی | `window.K18SettingsUI` |
 
-قاعده: ماژول‌های ۱ تا ۱۳ هیچ‌گاه DOM را نمی‌شناسند. `app-runtime.js` هیچ‌گاه وضعیت را نمی‌شناسد و فقط کمکی خالص می‌دهد؛ تنها پوسته (۱۵) مالک `state` است و بقیه فقط ورودی می‌گیرند و خروجی می‌دهند. مرز `app-forms.js` این است که هیچ تابعی در آن `state` را نمی‌خواند؛ همان چیزی که آن را مستقل و قابل تست کرده است. مرز `workspace-search.js` هم همین است: فضای کار و یک تابع برچسب تاریخ می‌گیرد و فهرست نتیجه می‌دهد، پس درخواست جست‌وجو بدون DOM آزموده می‌شود.
+قاعده: ماژول‌های ۱ تا ۱۴ هیچ‌گاه DOM را نمی‌شناسند. `app-runtime.js` هیچ‌گاه وضعیت را نمی‌شناسد و فقط کمکی خالص می‌دهد؛ تنها پوسته (۱۸) مالک `state` فضای کار است و بقیه فقط ورودی می‌گیرند و خروجی می‌دهند. `views.js` (۱۷) مالک `state` چارت است، نه `state` فضای کار: همان جابه‌جایی‌ای که محور ۱۷ را از ۴۹.۹٪ به ۴۱.۳٪ رساند. مرز `app-forms.js` این است که هیچ تابعی در آن `state` را نمی‌خواند؛ همان چیزی که آن را مستقل و قابل تست کرده است. مرز `workspace-search.js` هم همین است: فضای کار و یک تابع برچسب تاریخ می‌گیرد و فهرست نتیجه می‌دهد، پس درخواست جست‌وجو بدون DOM آزموده می‌شود.
 
 ## جدول‌های تصمیم (پس از شکستن سه تابع بزرگ)
 
