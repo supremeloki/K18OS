@@ -22,7 +22,9 @@ This is a real web PWA, not an APK or a standalone HTML file. After successful H
 
 The Vercel native build pipeline is the active build-time verification path for Git-triggered deployments. `vercel.json` keeps dependency installation separate from the build and runs `bash vercel-build.sh` as the build command.
 
-The build script runs the canonical source checks (`npm run check`) and automated tests (`npm test`) in `source-snapshot`, validates the API entry point, copies the verified PWA files into `public/`, and checks the resulting deployment artifact. A deployment reaches **READY** only after this build command succeeds. The verified build currently reports **280 tests passed, 0 failed**.
+The build script runs the canonical source checks (`npm run check`) and automated tests (`npm test`) in `source-snapshot`, validates the API entry point, copies the verified PWA files into `public/`, and checks the resulting deployment artifact. A deployment reaches **READY** only after this build command succeeds. The verified build currently reports **294 tests passed, 0 failed**.
+
+The toolchain needs **Node >= 22.19.0**, pinned once in `.nvmrc`. That is not cosmetic: `jsdom` reaches `undici@8`, which binds `zlib.createZstdDecompress` while the module loads, so an older runtime fails every jsdom test on import. The CI workflow reads its version from `.nvmrc` and a test fails if any workflow pins a second version.
 
 GitHub Actions remains a separate workflow; its status is not represented as successful by a green Vercel deployment. A Vercel Preview marked READY proves that this commit passed the Vercel build pipeline, but it is not a Production release and does not by itself prove that GitHub branch-protection checks are configured. Verify the exact commit and preview before any separately approved Production promotion.
 

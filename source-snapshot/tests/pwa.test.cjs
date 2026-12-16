@@ -1197,6 +1197,38 @@ test('keyboard users can skip the sidebar and the CI job is bounded and cached',
   assert.doesNotMatch(workflow, /npm install --prefix \/tmp\/k18os-browser[^\n]*\n[^\n]*install --with-deps/, 'system deps must be installed separately from the cached browsers');
 });
 
+test('every workflow runs the Node version the project declares', () => {
+  // The defect this replaces: a second workflow (`ci.yml`) pinned Node 20 after
+  // jsdom began depending on undici@8, which binds zlib.createZstdDecompress as
+  // the module loads. Every jsdom test file died on import with "Cannot read
+  // properties of undefined (reading 'bind')", so one commit was green in the
+  // deploy workflow and red in the duplicate one. One workflow, one Node floor.
+  const floor = (rootPackage.engines?.node || '').match(/\d+\.\d+\.\d+/)?.[0];
+  assert.ok(floor, 'package.json must declare an engines.node floor, not a range without numbers');
+
+  const parts = (v) => v.split('.').map(Number);
+  const atLeast = (v, min) => {
+    const a = parts(v); const b = parts(min);
+    for (let i = 0; i < 3; i += 1) { if (a[i] !== b[i]) return a[i] > b[i]; }
+    return true;
+  };
+  const nvmrc = read('../.nvmrc').trim();
+  assert.match(nvmrc, /^\d+\.\d+\.\d+$/, '.nvmrc must pin an exact version, not a floating tag');
+  assert.ok(atLeast(nvmrc, floor), `.nvmrc (${nvmrc}) must satisfy engines.node (${floor})`);
+
+  const dir = path.join(root, '..', '.github', 'workflows');
+  const workflows = fs.readdirSync(dir).filter((f) => /\.ya?ml$/.test(f));
+  assert.ok(workflows.length > 0, 'the repository must ship at least one workflow');
+  for (const file of workflows) {
+    const yml = fs.readFileSync(path.join(dir, file), 'utf8');
+    const pinned = yml.match(/^\s*node-version:\s*\S+$/m);
+    assert.equal(pinned, null, `${file} must not pin a second Node version; use node-version-file: .nvmrc`);
+    if (/\bnpm (ci|install|run|test)\b/.test(yml)) {
+      assert.match(yml, /node-version-file:\s*\.nvmrc/, `${file} runs npm and must take Node from .nvmrc`);
+    }
+  }
+});
+
 test('the production build minifies shipped JavaScript and CSS without rewriting source semantics', () => {
   const vm = require('node:vm');
   const { minifyJS, minifyCSS } = require('../../tools/minify.cjs');
