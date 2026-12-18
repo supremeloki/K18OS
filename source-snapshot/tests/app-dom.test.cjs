@@ -308,3 +308,44 @@ test('calendar mode switches the visible calendar and its pressed state', async 
     app.teardown();
   }
 });
+
+// The domain dialog is built by app-modal-sections.js, which reads the shell
+// through the accessors views-app.js hands it at init. Opening it with no hub
+// context (the plain domains page) is the path that regressed when the view
+// layer moved: the builder got its hub list before init had run, so the generic
+// form threw instead of rendering its fields.
+test('the domain dialog opens both from the plain domains page and from a hub', async () => {
+  const app = boot();
+  try {
+    await app.flush();
+    const { window, document } = app;
+
+    window.K18OS.navigate('domains');
+    await app.flush();
+    document.querySelector('#newDomain').click();
+    await app.flush();
+    assert.ok(document.querySelector('#formFields [name="name"]'),
+      'the generic domain form must render its name field');
+    assert.ok(document.querySelector('#formFields [data-select-trigger="category"]'),
+      'the plain domains page lets a domain pick its hub category');
+    assert.deepEqual(app.errors, [], 'opening the generic domain form must not raise: ' + app.errors.join(' | '));
+
+    document.querySelector('#cancelModal').click();
+    await app.flush();
+    window.K18OS.navigate('hub');
+    await app.flush();
+    const finance = document.querySelector('[data-hub-category="finance"]');
+    assert.ok(finance, 'the hub page must list its categories');
+    finance.click();
+    await app.flush();
+    document.querySelector('#newDomain').click();
+    await app.flush();
+    const category = document.querySelector('#formFields input[name="category"]');
+    assert.equal(category?.value, 'finance', 'a domain created in a hub carries that hub');
+    assert.equal(document.querySelector('#formFields [data-select-trigger="category"]'), null,
+      'the hub category is locked, not a free picker');
+    assert.deepEqual(app.errors, [], 'opening the hub-scoped form must not raise: ' + app.errors.join(' | '));
+  } finally {
+    app.teardown();
+  }
+});

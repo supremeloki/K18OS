@@ -24,7 +24,15 @@ const COVERAGE_FLOORS = {
   // The UI layer is what only the browser can prove, so only the UI layer is
   // gated here; the engines are gated by the unit suite where their numbers are
   // meaningful. Each floor is the measured baseline minus a small margin.
-  'app.js': 40,
+  //
+  // The workspace UI moved out of app.js into views-app.js, so the two floors
+  // are read together: app.js keeps the shell (state, persistence, boot, the
+  // bindings) and views-app.js carries the renders and dialogs. Measured on the
+  // 6.1.6.0 journey: app.js 36.0% (644/1789) and views-app.js 61.1% (747/1222)
+  // against app.js alone at 40%+ before the split — the executed UI lines went
+  // up, they did not move under the carpet.
+  'app.js': 33,
+  'views-app.js': 58,
   'app-forms.js': 55,
   'app-runtime.js': 65,
   'charts.js': 68,
@@ -339,10 +347,13 @@ async function auditAppCoverage(browser) {
     assert.deepEqual(diagnostics.requestFailures, [], 'the coverage journey must not fail a request: ' + diagnostics.requestFailures.join(' | '));
     assert.deepEqual(skips, [], 'every coverage step must be able to run: ' + skips.join(' | '));
     const short = [];
+    const table = [];
     for (const [name, floor] of Object.entries(COVERAGE_FLOORS)) {
       assert.ok(modules[name], 'the report is missing ' + name);
+      table.push(name + ' ' + modules[name].percent + '% (' + modules[name].covered + '/' + modules[name].measurable + ') floor ' + floor + '%');
       if (modules[name].percent < floor) short.push(name + ' ' + modules[name].percent + '% < ' + floor + '%');
     }
+    console.log('coverage: ' + table.join(' | '));
     assert.deepEqual(short, [], 'module coverage fell under its floor: ' + short.join(', '));
     return { modules };
   } finally {

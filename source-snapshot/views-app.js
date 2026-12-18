@@ -47,6 +47,18 @@
     host = next;
     ({ persist, toast, navigate, taskHistoryMarkup, taskHistoryFor, renderWeeklyAgenda, safeClone,
       HUB_CATEGORIES, LEGACY_DOMAIN_CATEGORIES, DEFAULT_TEAMS } = next);
+    // The dialog bodies read these through the module, not a capture: init is the
+    // first moment the shell values exist, so the wiring happens here.
+    ModalSections.init({
+      getState: () => host.state,
+      getPlanPhasePlanId: () => host.planPhasePlanId,
+      getSelectedDay: () => host.selectedDay,
+      getEventDraftTime: () => host.eventDraftTime,
+      getSelectedHubCategory: () => selectedHubCategory,
+      domainCategoryFor,
+      HUB_CATEGORIES,
+      taskHistoryMarkup
+    });
     selectedDomain = next.state.domains[0]?.id || 'career';
     modalReturnFocus = null;
     modalFocusTimer = 0;
@@ -1142,19 +1154,9 @@
   }
 
   // The dialog bodies are static markup; they live in app-modal-sections.js and
-  // read the live workspace through the getters this call hands them.
+  // read the live workspace through the getters this module hands them at init.
   const ModalSections = window.K18ModalSections;
   if (!ModalSections) throw new Error('K18OS modal sections must load before the app');
-  ModalSections.init({
-    getState: () => host.state,
-    getPlanPhasePlanId: () => host.planPhasePlanId,
-    getSelectedDay: () => host.selectedDay,
-    getEventDraftTime: () => host.eventDraftTime,
-    getSelectedHubCategory: () => selectedHubCategory,
-    domainCategoryFor,
-    HUB_CATEGORIES,
-    taskHistoryMarkup
-  });
   const { MODAL_SECTIONS, modalDangerZone } = ModalSections;
 
   function openModal(type, id = null, template = null, context = null) {
