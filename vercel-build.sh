@@ -61,6 +61,7 @@ cp source-snapshot/index.html \
    source-snapshot/app-forms.js \
    source-snapshot/app-modal-sections.js \
    source-snapshot/views.js \
+   source-snapshot/views-app.js \
    source-snapshot/app.js \
    source-snapshot/settings.js \
    source-snapshot/notifications.js \
@@ -131,6 +132,7 @@ grep -q 'src="kernel.js" defer></script>' public/index.html
 test "$(grep -o 'src="kernel.js"' public/index.html | wc -l | tr -d ' ')" = 1
 test ! -e public/app.js
 test ! -e public/views.js
+test ! -e public/views-app.js
 test ! -e public/execution-engine.js
 test ! -e public/project-engine.js
 test ! -e public/plan-engine.js
@@ -141,6 +143,9 @@ test ! -e public/life-domain-engine.js
 grep -q "\./kernel\.js" public/sw.js
 # The one storage seam must be inside the kernel, not left as a stray file.
 grep -q 'K18Storage' public/kernel.js
+# The workspace view layer must ship inside the kernel too: a build that drops
+# views-app.js boots a shell with no renders.
+grep -q 'K18AppViews' public/kernel.js
 # The animated glass backdrop must be part of the kernel, and the mobile bar must
 # ship its travelling lens, otherwise the released look silently regresses.
 grep -q 'glass-fold-canvas' public/kernel.js

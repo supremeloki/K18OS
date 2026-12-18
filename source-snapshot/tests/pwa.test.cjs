@@ -11,9 +11,14 @@ const appModalSections = read('app-modal-sections.js');
 // The home charts are their own module now: the scheduling and the SVG builds
 // that used to sit in app.js are asserted against the file that ships them.
 const views = read('views.js');
+// The workspace view layer (renders, cards, dialogs, form controls and the
+// filters that drive them) is views-app.js; assertions that describe that
+// markup read the shell and the module it was moved into.
+const viewsApp = read('views-app.js');
+const appViews = app + viewsApp;
 // Chart markup and its keyboard/pointer contracts live in views.js; assertions
 // that describe what ships read both modules so a future move cannot slip by.
-const charts = app + views;
+const charts = app + views + viewsApp;
 // Assertions about dialog markup read both files: the builders moved out of the
 // shell, and the contract they describe is the markup that ships.
 const dialogs = app + appModalSections;
@@ -59,10 +64,10 @@ test('the central hub is a ten-category directory with no project names', () => 
 
 test('hub categories filter user-created domains without seeding sample records', () => {
   assert.match(app, /const HUB_CATEGORIES = \[/);
-  assert.match(app, /function domainCategoryFor/);
-  assert.match(app, /selectedHubCategory/);
-  assert.match(app, /data-hub-category/);
-  assert.match(app, /data-domain-all/);
+  assert.match(appViews, /function domainCategoryFor/);
+  assert.match(appViews, /selectedHubCategory/);
+  assert.match(appViews, /data-hub-category/);
+  assert.match(appViews, /data-domain-all/);
   assert.match(html, /id="domainContext"/);
   assert.match(appModalSections, /object\.category \|\| (?:deps\.)?domainCategoryFor\(object\)/, 'domain dialog keeps a hub category picker');
   assert.ok(dialogs.includes('name="category" value="${escapeHTML(hub.id)}"'), 'a domain created inside a hub carries that hub, locked');
@@ -79,42 +84,42 @@ test('project, task, domain, event and research records support safe external li
   assert.ok(viewLogic.includes("parsed.protocol === 'https:' || parsed.protocol === 'http:'"));
   assert.ok(viewLogic.includes('rel="noopener noreferrer"'));
   assert.match(app, /const safeExternalHref = View\.safeExternalHref/);
-  for (const key of ['repositoryUrl','demoUrl','url']) assert.ok(app.includes(key));
-  assert.match(app, /resourceType/);
-  assert.match(app, /authors/);
+  for (const key of ['repositoryUrl','demoUrl','url']) assert.ok(appViews.includes(key));
+  assert.match(appViews, /resourceType/);
+  assert.match(appViews, /authors/);
   assert.match(html, /مقاله‌ها، منابع و یادداشت‌ها/);
 });
 
 test('weekly planner covers all 24 hours and renders a seven-day detail agenda', () => {
-  assert.match(app, /const WEEK_START_HOUR = 0/);
-  assert.match(app, /const WEEK_END_HOUR = 24/);
+  assert.match(appViews, /const WEEK_START_HOUR = 0/);
+  assert.match(appViews, /const WEEK_END_HOUR = 24/);
   assert.ok(app.includes('const eventOccursOn = Core.eventOccursOn;'));
   assert.match(core, /function eventOccursOn/);
   assert.ok(core.includes("event.repeat !== 'weekly'"));
   assert.match(core, /repeatUntil/);
-  assert.match(app, /function renderWeeklyAgenda/);
+  assert.match(appViews, /function renderWeeklyAgenda/);
   assert.match(html, /id="weekAgenda"/);
   assert.match(html, /id="weekHours"/);
   assert.ok(dialogs.includes("['weekly','هر هفته']"));
-  assert.ok(app.includes('eventOccursOn(event, date)'));
+  assert.ok(appViews.includes('eventOccursOn(event, date)'));
 });
 
 
 test('weekly calendar uses one consistent 24-hour geometry for its grid and event positions', () => {
-  assert.ok(app.includes('const SLOT_HEIGHT = 44;'));
+  assert.ok(appViews.includes('const SLOT_HEIGHT = 44;'));
   assert.ok(designSystem.includes('--week-hour:44px;'));
   assert.ok(designSystem.includes('--week-hours:24;'));
   assert.ok(designSystem.includes('height:calc(var(--week-hour)*var(--week-hours))'));
-  assert.ok(app.includes('WEEK_START_HOUR = 0'));
-  assert.ok(app.includes('WEEK_END_HOUR = 24'));
+  assert.ok(appViews.includes('WEEK_START_HOUR = 0'));
+  assert.ok(appViews.includes('WEEK_END_HOUR = 24'));
 });
 
 test('weekly calendar supports keyboard entry and external-link errors are attached to their fields', () => {
-  assert.match(app, /function handleCalendarKeyDown/);
-  assert.ok(app.includes('tabindex="0"'));
-  assert.match(app, /addEventListener\('keydown', handleCalendarKeyDown\)/);
-  assert.match(app, /aria-describedby/);
-  assert.match(app, /field-error/);
+  assert.match(appViews, /function handleCalendarKeyDown/);
+  assert.ok(appViews.includes('tabindex="0"'));
+  assert.match(appViews, /addEventListener\('keydown', handleCalendarKeyDown\)/);
+  assert.match(appViews, /aria-describedby/);
+  assert.match(appViews, /field-error/);
   assert.match(designSystem, /\.field-error/);
 });
 
@@ -443,9 +448,9 @@ test('V4.6 domain create, edit and delete actions are wired', () => {
 });
 
 test('Hub entry scopes every creation action to the same hub', () => {
-  assert.match(app, /function openHubScopedForm/);
-  assert.match(app, /hubCategory: selectedHubCategory \|\| undefined/);
-  assert.match(app, /domainsInHub/);
+  assert.match(appViews, /function openHubScopedForm/);
+  assert.match(appViews, /hubCategory: hub\.id/);
+  assert.match(appViews, /domainsInHub/);
   assert.match(html, /id="hubNewProject"/);
   assert.match(html, /id="hubNewTask"/);
   assert.match(html, /id="domainsTitle"/);
@@ -511,10 +516,9 @@ test('cloud sync recognizes every non-default workspace data family as user data
 });
 
 test('app uses the data layer for Home calculations, versioned settings and guarded recovery', () => {
-  const app = read('app.js');
   const settings = read('settings.js');
   const notifications = read('notifications.js');
-  assert.ok(app.includes('Data.calculateHomeMetrics'));
+  assert.ok(appViews.includes('Data.calculateHomeMetrics'));
   assert.ok(app.includes('K18OS_LOCAL_PERSIST_FAILED'));
   assert.ok(settings.includes('createSettingsStore'));
   assert.ok(notifications.includes('Data.normalizeSettings'));
@@ -601,45 +605,45 @@ test('Phase 5 dashboard exposes date ranges, source drill-downs and formula boun
   assert.ok(html.includes('id="homeCompletionTrend"'));
   assert.ok(html.includes('id="homeMilestoneProgress"'));
   assert.ok(html.includes('id="homeTimeAllocation"'));
-  assert.ok(app.includes('function openHomeDrill'));
-  assert.ok(app.includes('Data.calculateHomeMetrics(state, today, {start:rangeStart,end:today})'));
-  assert.ok(app.includes('metrics.timeAllocation === null'));
+  assert.ok(appViews.includes('function openHomeDrill'));
+  assert.ok(appViews.includes('Data.calculateHomeMetrics(state, today, {start:rangeStart,end:today})'));
+  assert.ok(appViews.includes('metrics.timeAllocation === null'));
 });
 
 test('Phase 6 execution UI exposes task metadata, filters, capacity guards and task history',()=>{
   for(const id of ['taskSearch','taskStatusFilter','taskSort','taskDueFilter','taskDateFilter']) assert.ok(html.includes('id="'+id+'"'));
   for(const field of ['projectId','status','repeat','repeatUntil','tags']) assert.ok(dialogs.includes("field(") && dialogs.includes("'"+field+"'"));
-  assert.ok(app.includes('Execution.canMoveToLane'));
-  assert.ok(app.includes('recordTaskHistory'));
-  assert.ok(app.includes('Execution.filterTasks'));
-  assert.ok(app.includes('Execution.nextOccurrenceDate'));
+  assert.ok(appViews.includes('Execution.canMoveToLane'));
+  assert.ok(appViews.includes('recordTaskHistory'));
+  assert.ok(appViews.includes('Execution.filterTasks'));
+  assert.ok(appViews.includes('Execution.nextOccurrenceDate'));
 });
 
 
 test('Phase 5 Home period analytics uses real persisted history and explicit milestone data', () => {
   const data = read('data-layer.js');
-  assert.match(app, /Data\.calculateHomeMetrics\(state, today, \{start:rangeStart,end:today\}\)/);
-  assert.match(app, /function renderHomePeriod\(metrics\)/);
-  assert.match(app, /data-home-range/);
+  assert.match(appViews, /Data\.calculateHomeMetrics\(state, today, \{start:rangeStart,end:today\}\)/);
+  assert.match(appViews, /function renderHomePeriod\(metrics\)/);
+  assert.match(appViews, /data-home-range/);
   assert.match(html, /id="homePeriodCreated"/);
   assert.match(html, /id="homePeriodCompleted"/);
   assert.match(html, /id="homeMilestoneProgress"/);
   assert.match(data, /timeAllocation:null/);
-  assert.match(app, /data-home-drill="completion-date"/);
+  assert.match(appViews, /data-home-drill="completion-date"/);
 });
 
 test('Phase 6 execution workflows are integrated and history is durable', () => {
   assert.match(html, /execution-engine\.js/);
-  assert.match(app, /Execution\.filterTasks\(/);
-  assert.match(app, /Execution\.canMoveToLane\(/);
-  assert.match(app, /Execution\.nextOccurrenceDate\(/);
-  assert.match(app, /recordTaskHistory\('created'/);
-  assert.match(app, /recordTaskHistory\('completed'/);
-  assert.match(app, /recordTaskHistory\('reopened'/);
-  assert.match(app, /recordTaskHistory\('deleted'/);
+  assert.match(appViews, /Execution\.filterTasks\(/);
+  assert.match(appViews, /Execution\.canMoveToLane\(/);
+  assert.match(appViews, /Execution\.nextOccurrenceDate\(/);
+  assert.match(appViews, /recordTaskHistory\('created'/);
+  assert.match(appViews, /recordTaskHistory\('completed'/);
+  assert.match(appViews, /recordTaskHistory\('reopened'/);
+  assert.match(appViews, /recordTaskHistory\('deleted'/);
   assert.match(read('app-modal-sections.js'), /taskHistoryMarkup\(id\)/);
-  assert.match(app, /taskDateFilter/);
-  assert.match(app, /taskSort/);
+  assert.match(appViews, /taskDateFilter/);
+  assert.match(appViews, /taskSort/);
   assert.match(html, /id="taskSearch"/);
   assert.match(html, /id="taskStatusFilter"/);
   assert.match(html, /id="taskDueFilter"/);
@@ -648,11 +652,11 @@ test('Phase 6 execution workflows are integrated and history is durable', () => 
 
 
 test('phase 8–10 engines are shipped and wired before the app modules',()=>{assert.match(html,/time-engine\.js/);assert.match(html,/life-domain-engine\.js/);assert.ok(html.indexOf('time-engine.js')<html.indexOf('app.js'));assert.ok(html.indexOf('life-domain-engine.js')<html.indexOf('app.js'));assert.match(buildScript,/public\/time-engine\.js/);assert.match(buildScript,/public\/life-domain-engine\.js/);});
-test('twelve-domain registry and review UI plus settings controls are present',()=>{assert.match(app,/window\.K18LifeDomains/);assert.match(app,/data-domain-template/);assert.match(app,/saveDomainReview/);assert.match(html,/id="timeZoneSelect"/);assert.match(html,/id="notificationsEnabled"/);assert.match(html,/id="weeklyReviewDay"/);assert.match(html,/id="settingsDiagnostics"/);});
+test('twelve-domain registry and review UI plus settings controls are present',()=>{assert.match(appViews,/window\.K18LifeDomains/);assert.match(appViews,/data-domain-template/);assert.match(appViews,/saveDomainReview/);assert.match(html,/id="timeZoneSelect"/);assert.match(html,/id="notificationsEnabled"/);assert.match(html,/id="weeklyReviewDay"/);assert.match(html,/id="settingsDiagnostics"/);});
 
 test('Phase 8 TimeBlock is included in the versioned offline shell',()=>{const dataLayer=read('data-layer.js');assert.match(sw,/k18os-v6-1-6-0-release-\d+/);assert.match(sw,/\.\/time-engine\.js/);assert.match(sw,/\.\/life-domain-engine\.js/);assert.match(html,/id="calendarAddTimeBlock"/);assert.match(html,/id="timeAllocationSummary"/);assert.match(app,/Time\.normalizeTimeBlock/);assert.match(dataLayer,/CURRENT_SCHEMA_VERSION = 9/);});
 
-test('Phase 9 domain review saves are upserts by domain, cadence and date',()=>{const dataLayer=read('data-layer.js');assert.match(app,/state\.reviews\.find\(item=>item\.domainId===review\.domainId&&item\.period===review\.period&&item\.date===review\.date\)/);assert.match(dataLayer,/duplicate domain review for the same domain, period and date/);});
+test('Phase 9 domain review saves are upserts by domain, cadence and date',()=>{const dataLayer=read('data-layer.js');assert.match(appViews,/state\.reviews\.find\(item=>item\.domainId===review\.domainId&&item\.period===review\.period&&item\.date===review\.date\)/);assert.match(dataLayer,/duplicate domain review for the same domain, period and date/);});
 
 test('Phase 9 DomainEntry is versioned, offline-safe and separates objective from qualitative evidence',()=>{
   const dataLayer=read('data-layer.js');
@@ -662,9 +666,9 @@ test('Phase 9 DomainEntry is versioned, offline-safe and separates objective fro
   assert.match(dataLayer,/CURRENT_SCHEMA_VERSION = 9/);
   assert.match(dataLayer,/DOMAIN_ENTRY_SOURCES/);
   assert.match(dataLayer,/domainEntries/);
-  assert.match(app,/saveDomainEntry/);
-  assert.match(app,/domainEntrySourceType/);
-  assert.match(app,/getLatestDomainEntry/);
+  assert.match(appViews,/saveDomainEntry/);
+  assert.match(appViews,/domainEntrySourceType/);
+  assert.match(appViews,/getLatestDomainEntry/);
   assert.match(lifeDomains,/getDomainEntryHistory/);
   assert.match(api,/schemaVersion \|\| 0\) >= 8/);
   assert.match(sw,/k18os-v6-1-6-0-release-\d+/);
@@ -870,7 +874,7 @@ test('release metadata stays aligned across the shell, build script and test sui
 
 test('empty states and form controls use shared, sized presentation', () => {
   const design = read('design-system.css');
-  const app = read('app.js');
+  const app = appViews;
   assert.match(design, /input\[type="checkbox"\],input\[type="radio"\]\{[^}]*inline-size:18px/);
   assert.match(design, /\.project-grid>\.empty\{grid-column:1\/-1\}/);
   // A fixed track minimum inside a narrow column is what pushed the whole
@@ -892,9 +896,9 @@ test('empty states and form controls use shared, sized presentation', () => {
 });
 
 test('the modal never steals focus after the user starts typing', () => {
-  assert.match(app, /let modalFocusTimer = 0;/, 'the deferred focus needs a cancellable timer');
-  assert.match(app, /clearTimeout\(modalFocusTimer\)/);
-  assert.match(app, /formFields\.contains\(active\)/, 'default focus must not override an active form control');
+  assert.match(appViews, /let modalFocusTimer = 0;/, 'the deferred focus needs a cancellable timer');
+  assert.match(appViews, /clearTimeout\(modalFocusTimer\)/);
+  assert.match(appViews, /formFields\.contains\(active\)/, 'default focus must not override an active form control');
   assert.doesNotMatch(app, /setTimeout\(\(\) => \$\('#formFields input:not\(\[type=radio\]\)/,
     'the unguarded 40ms focus jump merged typed text into the title field');
 });
@@ -910,22 +914,22 @@ test('the entity dialog uses one themed option picker instead of native selects'
     'the picker must submit through a named hidden input so FormData keeps working');
   assert.match(appForms, /function commitSelectOption/, 'choosing an option needs a single commit path');
   assert.match(appForms, /function positionSelectMenu/, 'the popup must stay attached to its trigger');
-  assert.match(app, /syncFormDependencies\(name\)/, 'dependent fields must react to a committed option');
+  assert.match(appViews, /syncFormDependencies\(name\)/, 'dependent fields must react to a committed option');
 });
 
 test('dependent fields react to each other without losing valid values', () => {
   for (const fn of ['refreshProjectOptions', 'refreshPhaseOptions', 'refreshRepeatFields', 'refreshLaneField']) {
-    assert.match(app, new RegExp('function ' + fn + '\\('), fn + ' must exist');
+    assert.match(appViews, new RegExp('function ' + fn + '\\('), fn + ' must exist');
   }
-  assert.match(app, /refreshProjectOptions\(\{ dropMismatch: true \}\)/,
+  assert.match(appViews, /refreshProjectOptions\(\{ dropMismatch: true \}\)/,
     'changing the life area must clear a project from another area');
-  assert.match(app, /!projects\.some\(project => project\.id === keepId\)/,
+  assert.match(appViews, /!projects\.some\(project => project\.id === keepId\)/,
     'the current project must be kept while it is still valid');
-  assert.match(app, /setFieldDisabled\('repeatUntil', !recurring\)/,
+  assert.match(appViews, /setFieldDisabled\('repeatUntil', !recurring\)/,
     'the repeat end date is only editable for recurring items');
-  assert.match(app, /setFieldDisabled\('lane', done\)/,
+  assert.match(appViews, /setFieldDisabled\('lane', done\)/,
     'a finished task belongs to the done lane and must not pick another');
-  assert.match(app, /\$\('#formFields \.select-field\.is-open'\)\) return;/,
+  assert.match(appViews, /\$\('#formFields \.select-field\.is-open'\)\) return;/,
     'Escape closes the open option list before it closes the dialog');
   assert.match(html, /id="closeModal" aria-label="/, 'the dialog close control needs an accessible name');
 });
@@ -1012,7 +1016,7 @@ test('user-supplied text inside generated markup always goes through an escaping
   const offenders = [];
   // The form layer moved to its own file, so the audit walks both sources: a
   // guard that skips a module is a guard that stops protecting it.
-  const markup = app + '\n' + appForms;
+  const markup = app + '\n' + viewsApp + '\n' + appForms;
   while (sink.exec(markup)) {
     sinks++;
     const exprs = [];
@@ -1138,7 +1142,7 @@ test('every shipped theme is offered once and owns its browser chrome colour', (
 test('calendar and chart controls expose ARIA relationships screen readers can follow', () => {
   assert.doesNotMatch(html, /calendar-mode-switch" role="tablist"/, 'a tablist without tabpanels is not navigable');
   assert.match(html, /id="showWeekView"[^>]*aria-pressed="true"/, 'calendar view switch must expose pressed state');
-  assert.match(app, /setAttribute\('aria-pressed', String\(isWeek\)\)/);
+  assert.match(appViews, /setAttribute\('aria-pressed', String\(isWeek\)\)/);
   assert.match(html, /id="weekGrid" role="group"/, 'week grid must be a labelled group');
   assert.match(html, /id="heatmapLegend"[^>]*role="group"/, 'aria-label requires a valid role');
   assert.match(charts, /data-week-date="\$\{date\}" role="group"/);
@@ -1301,7 +1305,7 @@ test('the production build collapses the deferred modules into one ordered kerne
   const sources = sourceTags.map(tag => tag.src).filter(src => src !== 'orb-loader.js');
   assert.deepEqual(sources, ['time-engine.js', 'core.js', 'execution-engine.js', 'project-engine.js', 'plan-engine.js',
     'data-layer.js', 'storage.js', 'persistence.js', 'life-domain-engine.js', 'charts.js', 'glass-fold.js', 'app-runtime.js', 'view-logic.js', 'workspace-search.js', 'app-forms.js',
-    'app-modal-sections.js', 'views.js', 'app.js', 'notifications.js', 'settings.js'],
+    'app-modal-sections.js', 'views.js', 'views-app.js', 'app.js', 'notifications.js', 'settings.js'],
     'the kernel must keep the document order of index.html');
   assert.equal(sourceTags[0].src, 'orb-loader.js', 'the splash orb keeps its own leading tag');
 
@@ -1340,7 +1344,7 @@ test('the production build collapses the deferred modules into one ordered kerne
       return strictSource(source) ? code.replace(/^['"]use strict['"];\r?\n/, '').trim() : code.replace(/\s+$/, '');
     };
     const strictModules = sources.filter(strictSource);
-    assert.deepEqual(strictModules, ['storage.js', 'persistence.js', 'app-runtime.js', 'view-logic.js', 'workspace-search.js', 'app-forms.js', 'app-modal-sections.js', 'views.js', 'app.js', 'settings.js'], 'the strict modules must be known to the test');
+    assert.deepEqual(strictModules, ['storage.js', 'persistence.js', 'app-runtime.js', 'view-logic.js', 'workspace-search.js', 'app-forms.js', 'app-modal-sections.js', 'views.js', 'views-app.js', 'app.js', 'settings.js'], 'the strict modules must be known to the test');
     assert.equal(kernel.split(bundler.STRICT_WRAPPER_PREFIX).length - 1, strictModules.length,
       'every strict module keeps exactly one directive-prologue wrapper');
     for (const source of strictModules) {
@@ -1421,8 +1425,8 @@ test('the boot path renders once and leaves the heavy charts and the cloud read 
   assert.ok(!/bind\(\);\s*\n\s*render\(\);/.test(app), 'boot must not render the first view twice');
 
   // The three home SVGs are scheduled, never built inline in renderHome.
-  assert.ok(app.includes('scheduleHomeVisualizations(today);'), 'renderHome must schedule the charts');
-  const renderHomeBody = app.slice(app.indexOf('function renderHome()'), app.indexOf('function renderHomePeriod'));
+  assert.ok(appViews.includes('scheduleHomeVisualizations(today);'), 'renderHome must schedule the charts');
+  const renderHomeBody = appViews.slice(appViews.indexOf('function renderHome()'), appViews.indexOf('function renderHomePeriod'));
   assert.ok(!renderHomeBody.includes('renderHomeVisualizations('), 'renderHome must not build the charts synchronously');
   assert.match(views, /requestIdleCallback\(run, \{ timeout: 800 \}\)/);
 

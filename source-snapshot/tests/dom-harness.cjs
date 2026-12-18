@@ -34,6 +34,7 @@ const ENGINE_SCRIPTS = [
   'app-forms.js',
   'app-modal-sections.js',
   'views.js',
+  'views-app.js',
   'app.js',
   'notifications.js',
   'settings.js'
