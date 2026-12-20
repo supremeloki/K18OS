@@ -165,7 +165,7 @@ grep -q 'mergeExternalSnapshot' public/kernel.js
 # localStorage is still the end of the workspace.
 grep -q 'K18Persistence' public/kernel.js
 grep -q 'createIndexedDbAdapter' public/kernel.js
-grep -q 'font-size:16px' public/design-system.css
+grep -Eq 'font-size:(16px|var\(--fs-16\))' public/design-system.css
 grep -q 'mobile-nav-lens{position:absolute' public/design-system.css
 grep -q -- 'width:var(--lens-w,58px)' public/design-system.css
 grep -q 'mobile-nav-lens__band{' public/design-system.css
@@ -221,7 +221,7 @@ if grep -q 'boot-stage-row' public/index.html; then
 fi
 grep -q 'class="b-rail"' public/index.html
 # In-app marks stay square; only the splash emblem is a circle.
-if grep -q 'topbar .avatar img{[^}]*border-radius:50%' public/design-system.css; then
+if grep -Eq 'topbar \.avatar img\{[^}]*border-radius:(50%|var\(--r-circle\))' public/design-system.css; then
   echo 'the header logo must keep the square tile, not a circle' >&2
   exit 1
 fi
