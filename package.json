@@ -12,7 +12,8 @@
   "scripts": {
     "build": "node tools/build.cjs",
     "lint": "eslint source-snapshot/*.js source-snapshot/tests/*.cjs tests/*.cjs tools/*.cjs api/state.js",
-    "verify": "npm run lint && node --check api/state.js && (cd source-snapshot && npm run verify)",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sw.json",
+    "verify": "npm run lint && npm run typecheck && node --check api/state.js && (cd source-snapshot && npm run verify)",
     "perf": "node tests/perf-budget.cjs",
     "deploy:verify": "node tools/verify-deploy.cjs"
   },
@@ -27,6 +28,7 @@
     "c8": "^12.0.0",
     "eslint": "^9.39.5",
     "jsdom": "^31.0.1",
-    "terser": "5.51.4"
+    "terser": "5.51.4",
+    "typescript": "^5.9.3"
   }
 }

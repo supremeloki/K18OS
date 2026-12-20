@@ -9,6 +9,10 @@ test -s source-snapshot/sw.js
   cd source-snapshot
   npm run verify
 )
+# JavaScript type checking: tsc reads the JSDoc annotations and the ambient
+# globals declaration (types/k18os-globals.d.ts). The service worker is checked
+# with the WebWorker lib in its own project.
+npm run typecheck
 
 # Audit the exact installed production dependency tree before packaging. The JSON
 # form matters: `npm audit` exits non-zero both for a real advisory and for an

@@ -22,7 +22,7 @@ This is a real web PWA, not an APK or a standalone HTML file. After successful H
 
 The Vercel native build pipeline is the active build-time verification path for Git-triggered deployments. `vercel.json` keeps dependency installation separate from the build and runs `bash vercel-build.sh` as the build command.
 
-The build script runs the canonical source checks (`npm run check`) and automated tests (`npm test`) in `source-snapshot`, validates the API entry point, copies the verified PWA files into `public/`, and checks the resulting deployment artifact. A deployment reaches **READY** only after this build command succeeds. The verified build currently reports **294 tests passed, 0 failed**.
+The build script runs the canonical source checks (`npm run check`) and automated tests (`npm test`) in `source-snapshot`, type-checks every application module with `tsc --checkJs` (`npm run typecheck`), validates the API entry point, copies the verified PWA files into `public/`, and checks the resulting deployment artifact. A deployment reaches **READY** only after this build command succeeds. The verified build currently reports **308 tests passed, 0 failed**.
 
 The toolchain needs **Node >= 22.19.0**, pinned once in `.nvmrc`. That is not cosmetic: `jsdom` reaches `undici@8`, which binds `zlib.createZstdDecompress` while the module loads, so an older runtime fails every jsdom test on import. The CI workflow reads its version from `.nvmrc` and a test fails if any workflow pins a second version.
 
@@ -54,7 +54,7 @@ Without the variable the endpoint answers `503` instead of exposing the workspac
 
 ## Verify locally
 ```bash
-npm run verify          # source checks + 280 Node tests + artifact build
+npm run verify          # lint + typecheck + source checks + 308 Node tests
 node tests/csp-server.cjs &   # serves public/ with the vercel.json header set
 K18OS_BASE_URL=http://127.0.0.1:4175 node tests/browser-acceptance.cjs
 ```

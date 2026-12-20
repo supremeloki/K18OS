@@ -2,7 +2,7 @@
   const api=factory(root&&root.K18Data);
   if(typeof module==='object'&&module.exports)module.exports=api;
   if(root)root.K18LifeDomains=api;
-})(typeof globalThis!=='undefined'?globalThis:this,function(Data){
+})(/** @type {any} */ (typeof globalThis!=='undefined'?globalThis:this),function(Data){
   'use strict';
   const REGISTRY=Data?.DOMAIN_REGISTRY||[];
   const VALID_PERIODS=['weekly','monthly'];

@@ -95,4 +95,4 @@
   }
   const api={PHASE_STATUSES,PROJECT_PRIORITIES,normalizeProject,normalizePhase,validateProject,calculateProgress,getBottlenecks,addPhase,addDeliverable,setDeliverableAcceptanceCriteria,setPhaseStatus,setDeliverableStatus,setDependencies};
   if(typeof module==='object'&&module.exports)module.exports=api;root.K18ProjectEngine=api;
-})(typeof globalThis!=='undefined'?globalThis:this);
+})(/** @type {any} */ (typeof globalThis!=='undefined'?globalThis:this));

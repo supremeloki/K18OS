@@ -20,6 +20,7 @@
   const skip = document.getElementById('bootSkip');
   const recovery = document.getElementById('splashRecovery');
   const retry = document.getElementById('splashRetry');
+  /** @type {HTMLElement | null} */
   const shell = document.querySelector('.app');
   const SEEN_KEY = 'k18os-boot-seen';
   const STAGES = ['بارگذاری نشان‌ها', 'آماده‌سازی فونت', 'آماده‌سازی فضای کاری'];
@@ -120,8 +121,8 @@
     if (rings && !rings.childElementCount) {
       [[620, 418], [790, 530], [980, 656], [1190, 796], [1420, 950]].forEach(([rx, ry], i) => {
         const el = document.createElementNS(NS, 'ellipse');
-        el.setAttribute('cx', 720);
-        el.setAttribute('cy', 450);
+        el.setAttribute('cx', '720');
+        el.setAttribute('cy', '450');
         el.setAttribute('rx', String(rx));
         el.setAttribute('ry', String(Math.min(ry, 900)));
         el.setAttribute('stroke-width', i % 2 ? '.65' : '1');
@@ -203,7 +204,7 @@
     img.onerror = () => resolve(true);
     img.src = 'icon.svg';
   });
-  const badge = splash.querySelector('.b-badge');
+  const badge = /** @type {HTMLImageElement | null} */ (splash.querySelector('.b-badge'));
   const badgeReady = badge && badge.decode ? badge.decode().catch(() => undefined) : Promise.resolve();
   Promise.all([emblemReady, badgeReady]).then(() => setDone(Math.max(done, 1)));
 
@@ -214,6 +215,7 @@
   fontsReady.then(() => setDone(Math.max(done, 2)));
 
   // Stage three is the first painted frame of the assembled emblem, not a timer.
+  /** @type {Promise<void>} */
   const painted = new Promise(resolve => {
     let settled = false;
     const settle = () => {

@@ -3,7 +3,7 @@
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.K18Core = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(/** @type {any} */ (typeof globalThis !== 'undefined' ? globalThis : this), function () {
   'use strict';
 
   const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';

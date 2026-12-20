@@ -1089,7 +1089,7 @@ async function auditInstallability(page) {
     });
     await desktop.waitForFunction(() => JSON.parse(localStorage.getItem('k18os.notification-preferences.v1') || '{}').channels?.browser === true);
     await desktop.locator('#testNotification').click();
-    await desktop.waitForFunction(() => document.querySelector('#notificationEngineStatus').textContent.includes('موفقیت'));
+    await desktop.waitForFunction(() => document.querySelector('#notificationEngineStatus').textContent.includes('اعلان آزمایشی فرستاده شد'));
 
     const phase10Settings = await desktop.evaluate(() => ({
       settings: JSON.parse(localStorage.getItem('k18os.settings.v1') || '{}'),
@@ -1107,7 +1107,7 @@ async function auditInstallability(page) {
     assert.equal(phase10Settings.preferences.categories.critical, false);
     assert.equal(phase10Settings.preferences.priorities.reminders, 80);
     const diagnosticsText = await desktop.locator('#settingsDiagnostics').innerText();
-    assert.ok(diagnosticsText.includes('حافظهٔ محلی'), 'diagnostics must report local storage capability in Persian');
+    assert.ok(diagnosticsText.includes('ذخیره‌سازی محلی'), 'diagnostics must report local storage capability in Persian');
     assert.ok(diagnosticsText.includes('شبکه'), 'diagnostics must report network state in Persian');
     assert.ok(diagnosticsText.includes('اعلان مرورگر'), 'diagnostics must report browser permission state in Persian');
     assert.ok(diagnosticsText.includes('Secure context'), 'diagnostics must report secure-context requirements');

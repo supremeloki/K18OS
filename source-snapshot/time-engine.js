@@ -2,7 +2,7 @@
   const api=factory();
   if(typeof module==='object'&&module.exports) module.exports=api;
   if(root) root.K18Time=api;
-})(typeof globalThis!=='undefined'?globalThis:this,function(){
+})(/** @type {any} */ (typeof globalThis!=='undefined'?globalThis:this),function(){
   'use strict';
   const DATE_RE=/^(\d{4})-(\d{2})-(\d{2})$/;
   const TIME_RE=/^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -33,7 +33,7 @@
       const instant=new Date(wall-offset),p=getZonedParts(instant,timeZone);
       if(sameWallTime(p,target)&&!candidates.some(x=>x.getTime()===instant.getTime()))candidates.push(instant);
     }
-    return candidates.sort((a,b)=>a-b);
+    return candidates.sort((a,b)=>a.getTime()-b.getTime());
   }
   function resolveZonedDateTime(dateISO,time,timeZone=systemTimeZone()){
     const instants=zonedDateTimeToInstants(dateISO,time,timeZone);
@@ -88,7 +88,7 @@
     if(!id||!title)throw new TypeError('TimeBlock requires a stable id and title');
     const interval=eventInterval(input);
     if(interval.status!=='exact')throw new TypeError('TimeBlock interval requires valid absolute start/end instants and an IANA timezone');
-    const minutes=(interval.end-interval.start)/60000;
+    const minutes=(interval.end.getTime()-interval.start.getTime())/60000;
     if(minutes<=0||minutes>1440)throw new RangeError('TimeBlock duration must be between 1 minute and 24 hours');
     const category=String(input.category||'other');
     if(!TIME_BLOCK_CATEGORIES.includes(category))throw new TypeError('TimeBlock category is invalid');
@@ -112,10 +112,10 @@
     return [...totals.values()].sort((a,b)=>b.minutes-a.minutes||a.category.localeCompare(b.category));
   }
   function findConflicts(events,viewerTimeZone=systemTimeZone()){
-    const sorted=(Array.isArray(events)?events:[]).map(event=>({event,interval:eventInterval(event,viewerTimeZone)})).filter(x=>x.interval.start&&x.interval.end).sort((a,b)=>a.interval.start-b.interval.start);
+    const sorted=(Array.isArray(events)?events:[]).map(event=>({event,interval:eventInterval(event,viewerTimeZone)})).filter(x=>x.interval.start&&x.interval.end).sort((a,b)=>a.interval.start.getTime()-b.interval.start.getTime());
     const conflicts=[];
     for(let i=0;i<sorted.length;i++)for(let j=i+1;j<sorted.length&&sorted[j].interval.start<sorted[i].interval.end;j++){
-      if(sorted[j].interval.end>sorted[i].interval.start)conflicts.push({firstId:sorted[i].event.id,secondId:sorted[j].event.id,startsAt:sorted[j].interval.start.toISOString(),endsAt:new Date(Math.min(sorted[i].interval.end,sorted[j].interval.end)).toISOString(),ambiguous:sorted[i].interval.status==='ambiguous'||sorted[j].interval.status==='ambiguous'});
+      if(sorted[j].interval.end>sorted[i].interval.start)conflicts.push({firstId:sorted[i].event.id,secondId:sorted[j].event.id,startsAt:sorted[j].interval.start.toISOString(),endsAt:new Date(Math.min(sorted[i].interval.end.getTime(),sorted[j].interval.end.getTime())).toISOString(),ambiguous:sorted[i].interval.status==='ambiguous'||sorted[j].interval.status==='ambiguous'});
     }
     return conflicts;
   }

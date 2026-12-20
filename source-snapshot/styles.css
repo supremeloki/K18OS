@@ -43,7 +43,7 @@
    first one read like the real palette while only being a fallback. The two
    layers are merged here in their original cascade order, so every resolved
    value is checked to be identical to the shipped themes. */
-:root{color-scheme:dark;--bg:#080d10;--surface:#10191d;--surface2:#142126;--surface3:#1b2b31;--line:#263b42;--text:#e8f4f5;--muted:#91a8ad;--dim:#89969e;--accent:#25d7d0;--accent2:#12b9b4;--accent-soft:#123638;--accent-glow:#25d7d044;--blue:#86bfe8;--orange:#e7b477;--red:#e58b8b;--purple:#b7a1e6;--radius:18px;--shadow:0 18px 60px #0005}
+:root{color-scheme:dark;--bg:#080d10;--surface:#10191d;--surface2:#142126;--surface3:#1b2b31;--line:#263b42;--text:#e8f4f5;--muted:#91a8ad;--dim:#89969e;--accent:#25d7d0;--accent2:#12b9b4;--accent-soft:#123638;--accent-glow:#25d7d044;--blue:#86bfe8;--orange:#e7b477;--red:#e58b8b;--purple:#b7a1e6;--shadow:0 18px 60px #0005}
 :root[data-theme="turquoise"]{color-scheme:dark;--bg:#080d10;--surface:#10191d;--surface2:#142126;--surface3:#1b2b31;--line:#263b42;--text:#e8f4f5;--muted:#91a8ad;--dim:#89969e;--accent:#80c9c2;--accent2:#72b8b1;--accent-soft:#1d3938;--accent-glow:#80c9c21c}
 :root[data-theme="midnight"]{color-scheme:dark;--bg:#090e16;--surface:#111b29;--surface2:#172437;--surface3:#20324a;--line:#2b405b;--text:#edf4ff;--muted:#9aaec8;--dim:#8b9bb3;--accent:#91b7eb;--accent2:#7ca8df;--accent-soft:#233650;--accent-glow:#91b7eb1c}
 :root[data-theme="lime"]{color-scheme:dark;--bg:#0b100d;--surface:#141d17;--surface2:#1b281f;--surface3:#26372b;--line:#354b3a;--text:#eff8ef;--muted:#a2b5a4;--dim:#8fa192;--accent:#b4cb87;--accent2:#9cb976;--accent-soft:#303a27;--accent-glow:#b4cb871c}
@@ -218,8 +218,8 @@ button:disabled{opacity:.55;cursor:not-allowed}
 
 /* K18OS V4.2 — RTL SVG visual analytics */
 :root{
- --chart-1:var(--accent);--chart-2:var(--blue);--chart-3:var(--orange);
- --chart-4:var(--purple);--chart-5:var(--accent2);--chart-6:var(--red);
+ --chart-1:var(--accent);
+ --chart-6:var(--red);
  --destructive:var(--red);--motion:220ms;--motion-ease:cubic-bezier(.2,.7,.2,1)
 }
 .brand-mark{overflow:hidden;padding:0;border:1px solid var(--line);background:var(--surface2)}
@@ -485,7 +485,7 @@ body.app-booting{overflow:hidden}
   text-transform:uppercase; direction:ltr; pointer-events:none;
 }
 .b-meta span{display:flex; align-items:center; gap:8px}
-.b-mark{width:13px; height:13px; flex:none; border-radius:3px; position:relative; border:1px solid rgba(37,215,208,.32); background:rgba(37,215,208,.05)}
+.b-mark{width:13px; height:13px; flex:none; border-radius:var(--r-3px); position:relative; border:1px solid rgba(37,215,208,.32); background:rgba(37,215,208,.05)}
 .b-mark::after{content:""; position:absolute; inset:3px; background:rgba(200,255,251,.6); clip-path:polygon(50% 0, 100% 50%, 50% 100%, 0 50%)}
 
 .b-stage{position:relative; z-index:3; flex:1; display:flex; flex-direction:column; justify-content:center; padding:80px clamp(20px,4vw,48px) 140px}
@@ -521,12 +521,12 @@ body.app-booting{overflow:hidden}
 }
 @keyframes bTitle{0%{opacity:0; transform:translateY(12px)}100%{opacity:1; transform:none}}
 .b-wordmark em{font-style:normal; color:var(--cy); letter-spacing:-.028em; text-shadow:0 0 32px rgba(37,215,208,.35)}
-.b-tag{margin:14px 0 0; font-family:var(--fa); font-size:14px; line-height:1.9; color:rgba(217,247,241,.72)}
+.b-tag{margin:14px 0 0; font-family:var(--fa); font-size:var(--fs-14); line-height:1.9; color:rgba(217,247,241,.72)}
 
 /* ---------- the emblem ---------- */
 .b-zone{position:relative; order:2; justify-self:center; flex:none; width:clamp(248px,35vh,372px); aspect-ratio:1}
 .b-zone::before{
-  content:""; position:absolute; inset:-26%; border-radius:50%; pointer-events:none;
+  content:""; position:absolute; inset:-26%; border-radius:var(--r-circle); pointer-events:none;
   background:radial-gradient(closest-side, rgba(37,215,208,.11), rgba(20,120,106,.05) 62%, transparent 72%);
 }
 .b-orbit{position:absolute; inset:-8.5%; width:117%; height:117%; overflow:visible; pointer-events:none}
@@ -543,7 +543,7 @@ body.app-booting{overflow:hidden}
 @keyframes bPulse{0%{opacity:.45; transform:scale(1)}62%{opacity:0; transform:scale(1.14)}100%{opacity:0; transform:scale(1.14)}}
 .b-emblem{
   --emblem:url("icon.svg");
-  position:absolute; inset:0; border-radius:50%; overflow:hidden; isolation:isolate;
+  position:absolute; inset:0; border-radius:var(--r-circle); overflow:hidden; isolation:isolate;
   background:radial-gradient(circle at 50% 44%, #0a1e1c 0%, #04100f 64%, #030a09 100%);
   box-shadow:0 0 90px rgba(37,215,208,.10), inset 0 0 0 1px rgba(37,215,208,.16);
 }
@@ -571,8 +571,8 @@ body.app-booting{overflow:hidden}
 @keyframes bBuild{0%{opacity:0; transform:translateX(calc(var(--d) * 30px)) scaleX(.955)}58%{opacity:1}100%{opacity:1; transform:none}}
 @keyframes bFlash{0%{opacity:.58}100%{opacity:0}}
 .b-raster{position:absolute; inset:0; z-index:2; pointer-events:none; opacity:.55; background:repeating-linear-gradient(to bottom, rgba(3,12,11,.42) 0 1px, rgba(255,255,255,.014) 1px 2px, transparent 2px 3px)}
-.b-emblem::before{content:""; position:absolute; inset:0; z-index:3; border-radius:50%; pointer-events:none; background:radial-gradient(circle at 50% 46%, rgba(3,14,13,0) 46%, rgba(3,12,11,.16) 80%, rgba(3,10,9,.46) 100%)}
-.b-emblem::after{content:""; position:absolute; inset:0; z-index:4; border-radius:50%; pointer-events:none; box-shadow:inset 0 0 50px 16px rgba(4,16,14,.55), inset 0 0 0 1px rgba(37,215,208,.07)}
+.b-emblem::before{content:""; position:absolute; inset:0; z-index:3; border-radius:var(--r-circle); pointer-events:none; background:radial-gradient(circle at 50% 46%, rgba(3,14,13,0) 46%, rgba(3,12,11,.16) 80%, rgba(3,10,9,.46) 100%)}
+.b-emblem::after{content:""; position:absolute; inset:0; z-index:4; border-radius:var(--r-circle); pointer-events:none; box-shadow:inset 0 0 50px 16px rgba(4,16,14,.55), inset 0 0 0 1px rgba(37,215,208,.07)}
 .b-scanband{
   position:absolute; z-index:3; left:-12%; right:-12%; top:0; height:76px;
   background:linear-gradient(to bottom, transparent, rgba(37,215,208,.18) 24%, rgba(216,250,255,.42) 50%, rgba(37,215,208,.16) 76%, transparent);
@@ -599,8 +599,8 @@ body.app-booting{overflow:hidden}
 .b-g-head{display:flex; align-items:center; justify-content:flex-end; gap:8px; font:400 9.5px/1 var(--mono); letter-spacing:.14em; color:rgba(217,247,241,.62); direction:ltr}
 .b-g-head em{font-style:normal; color:rgba(37,215,208,.78)}
 .b-segs{display:flex; gap:3px}
-.b-seg{flex:1; height:2.5px; background:rgba(217,247,241,.10); border-radius:.5px; transition:background .3s ease, box-shadow .3s ease; transition-delay:calc(var(--s) * 45ms)}
-.b-g p{margin:0; font-family:var(--fa); font-size:11px; line-height:1.6; color:rgba(217,247,241,.62); transition:color .3s}
+.b-seg{flex:1; height:2.5px; background:rgba(217,247,241,.10); border-radius:var(--r-hair); transition:background .3s ease, box-shadow .3s ease; transition-delay:calc(var(--s) * 45ms)}
+.b-g p{margin:0; font-family:var(--fa); font-size:var(--fs-caption); line-height:1.6; color:rgba(217,247,241,.62); transition:color .3s}
 #appSplash[data-stage="1"] .b-g:nth-child(1) .b-seg,
 #appSplash[data-stage="2"] .b-g:nth-child(-n+2) .b-seg,
 #appSplash[data-stage="3"] .b-g .b-seg{background:var(--cy); box-shadow:0 0 8px rgba(37,215,208,.45)}
@@ -626,7 +626,7 @@ body.app-booting{overflow:hidden}
 }
 .b-exit:hover{color:rgba(200,255,251,.95)}
 .b-exit-m{display:none}
-.b-exit b{display:inline-flex; align-items:center; height:15px; padding:0 5px; border:1px solid rgba(37,215,208,.34); border-radius:3px; font:600 7px/1 var(--mono); letter-spacing:.1em; color:rgba(200,255,251,.85)}
+.b-exit b{display:inline-flex; align-items:center; height:15px; padding:0 5px; border:1px solid rgba(37,215,208,.34); border-radius:var(--r-3px); font:600 7px/1 var(--mono); letter-spacing:.1em; color:rgba(200,255,251,.85)}
 
 @media (max-width:980px){
   .b-main{grid-template-columns:1fr; gap:clamp(22px,4vh,38px); justify-items:center}
@@ -643,14 +643,14 @@ body.app-booting{overflow:hidden}
   .b-meta{display:none}
   .b-wordmark{font-size:clamp(34px,8.8vw,42px); letter-spacing:-.03em}
   .b-maker{font-size:clamp(19px,5.4vw,23px)}
-  .b-tag{font-size:12.5px}
+  .b-tag{font-size:var(--fs-12-5)}
   .b-bottom{bottom:70px}
-  .b-g p{font-size:10px}
-  .b-g-head{font-size:9px; letter-spacing:.12em}
+  .b-g p{font-size:var(--fs-10)}
+  .b-g-head{font-size:var(--fs-9); letter-spacing:.12em}
   .b-foot{justify-content:center; bottom:24px}
   .b-foot>span:not(.b-exit){display:none}
   .b-exit b.b-exit-k,.b-exit .b-exit-d{display:none}
-  .b-exit-m{display:inline; font-size:9px; color:rgba(37,215,208,.72); letter-spacing:.2em}
+  .b-exit-m{display:inline; font-size:var(--fs-9); color:rgba(37,215,208,.72); letter-spacing:.2em}
 }
 @media (max-height:520px) and (orientation:landscape){
   .b-stage{padding-top:44px; padding-bottom:64px}

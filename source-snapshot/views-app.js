@@ -374,7 +374,7 @@
     $('#examTarget').value=exam.target||''; $('#examTrack').value=exam.track||'';
     $('#examDate').value=exam.date||''; $('#examRank').value=exam.rank||'';
     $('#examNotes').value=exam.notes||'';
-    const remaining=exam.date?Math.ceil((new Date(`${exam.date}T12:00:00`)-new Date(`${localISO()}T12:00:00`))/86400000):null;
+    const remaining=exam.date?Math.ceil((new Date(`${exam.date}T12:00:00`).getTime()-new Date(`${localISO()}T12:00:00`).getTime())/86400000):null;
     const countdown=$('#examCountdown');
     countdown.classList.toggle('is-unset',remaining===null);
     countdown.textContent=remaining===null?'تعیین نشده':fa(Math.max(0,remaining));
@@ -1078,27 +1078,29 @@
 
   function bindFormControls() {
     document.addEventListener('click', event => {
-      const trigger = event.target.closest('[data-select-trigger]');
+      const target = /** @type {Element} */ (event.target);
+      const trigger = target.closest('[data-select-trigger]');
       if (trigger) {
         const fieldEl = trigger.closest('.select-field');
         if (fieldEl.classList.contains('is-open')) closeSelect(fieldEl, true);
         else openSelect(fieldEl);
         return;
       }
-      const option = event.target.closest('.select-field .select-menu [role="option"]');
+      const option = target.closest('.select-field .select-menu [role="option"]');
       if (option) {
         commitSelectOption(option);
         return;
       }
-      if (!event.target.closest('.select-field')) closeAllSelects();
+      if (!target.closest('.select-field')) closeAllSelects();
     });
 
     document.addEventListener('keydown', event => {
-      const fieldEl = event.target.closest?.('.select-field');
+      const target = /** @type {Element} */ (event.target);
+      const fieldEl = target.closest?.('.select-field');
       if (!fieldEl) return;
       const trigger = fieldEl.querySelector('.select-trigger');
       const open = fieldEl.classList.contains('is-open');
-      if (event.target === trigger) {
+      if (target === trigger) {
         if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) {
           event.preventDefault();
           if (open) moveSelectFocus(fieldEl, event.key === 'ArrowUp' ? -1 : 1);
@@ -1128,14 +1130,15 @@
     });
 
     document.addEventListener('change', event => {
-      const name = event.target?.getAttribute?.('name');
-      if (event.target?.type === 'hidden' && selectField(name)) syncFormDependencies(name);
+      const target = /** @type {HTMLInputElement} */ (event.target);
+      const name = target?.getAttribute?.('name');
+      if (target?.type === 'hidden' && selectField(name)) syncFormDependencies(name);
     }, true);
 
     // A native date picker shows the browser's own format; the Persian equivalent under
     // the field is the only place the user can confirm which Jalali day they picked.
     document.addEventListener('input', event => {
-      const target = event.target;
+      const target = /** @type {HTMLInputElement} */ (event.target);
       if (target?.type !== 'date' || !target.name) return;
       const hint = $('#formFields [data-date-hint="' + target.name + '"]');
       if (!hint) return;

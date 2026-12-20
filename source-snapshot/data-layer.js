@@ -8,7 +8,7 @@
   // The UMD factory is the module scope: its budget is the file-level max-lines
   // ratchet, so a per-function ceiling would only restate it.
   // eslint-disable-next-line max-lines-per-function
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (Core, ProjectEngine, PlanEngine) {
+})(/** @type {any} */ (typeof globalThis !== 'undefined' ? globalThis : this), function (Core, ProjectEngine, PlanEngine) {
   'use strict';
   if (!Core || typeof Core.normaliseState !== 'function') throw new Error('K18OS Core must load before Data Layer');
 

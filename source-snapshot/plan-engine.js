@@ -9,7 +9,7 @@
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.K18Plans = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(/** @type {any} */ (typeof globalThis !== 'undefined' ? globalThis : this), function () {
   'use strict';
 
   const PLAN_STATUSES = ['active', 'paused', 'done', 'archived'];

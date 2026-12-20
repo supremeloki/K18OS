@@ -1,4 +1,8 @@
 'use strict';
+// The canonical file is a classic script; the type checker reads it with the
+// WebWorker lib. This alias is the ServiceWorkerGlobalScope the runtime sees.
+/** @type {ServiceWorkerGlobalScope} */
+const sw = /** @type {any} */ (self);
 const CACHE_NAME = 'k18os-v6-1-6-0-release-2';
 const APP_SHELL = [
   './', './index.html', './styles.css', './design-system.css', './orb-loader.js', './time-engine.js', './core.js', './execution-engine.js', './project-engine.js', './plan-engine.js', './data-layer.js', './storage.js', './life-domain-engine.js', './charts.js', './glass-fold.js', './app.js', './notifications.js', './settings.js',
@@ -7,6 +11,7 @@ const APP_SHELL = [
 ];
 const NAVIGATION_TIMEOUT_MS = 4000;
 
+/** @param {Promise<any>} promise @param {number} ms */
 function withTimeout(promise, ms) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('K18OS_NETWORK_TIMEOUT')), ms);
@@ -14,6 +19,7 @@ function withTimeout(promise, ms) {
   });
 }
 
+/** @param {Request} req */
 async function cacheFirst(req) {
   const cache = await caches.open(CACHE_NAME);
   const cached = await cache.match(req);
@@ -25,6 +31,7 @@ async function cacheFirst(req) {
   return cached || network;
 }
 
+/** @param {Request} req */
 async function networkFirstNavigation(req) {
   const cache = await caches.open(CACHE_NAME);
   const shell = (await cache.match('./index.html')) || (await cache.match('./'));
@@ -40,16 +47,16 @@ async function networkFirstNavigation(req) {
   }
 }
 
-self.addEventListener('install', event => {
+sw.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
 });
-self.addEventListener('message', event => {
-  if (event.data?.type === 'K18OS_SKIP_WAITING') self.skipWaiting();
+sw.addEventListener('message', event => {
+  if (event.data?.type === 'K18OS_SKIP_WAITING') sw.skipWaiting();
 });
-self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)))).then(() => self.clients.claim()));
+sw.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)))).then(() => sw.clients.claim()));
 });
-self.addEventListener('fetch', event => {
+sw.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
@@ -61,10 +68,10 @@ self.addEventListener('fetch', event => {
   }
   event.respondWith(cacheFirst(req));
 });
-self.addEventListener('notificationclick', event => {
+sw.addEventListener('notificationclick', event => {
   event.notification.close();
-  event.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(list => {
+  event.waitUntil(sw.clients.matchAll({type:'window',includeUncontrolled:true}).then(list => {
     for (const client of list) if ('focus' in client) return client.focus();
-    return self.clients.openWindow('./index.html');
+    return sw.clients.openWindow('./index.html');
   }));
 });

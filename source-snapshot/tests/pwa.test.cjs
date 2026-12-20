@@ -156,7 +156,8 @@ test('the remaining app sections share solid surfaces, a consistent palette and 
   assert.match(designSystem, /@media\(prefers-reduced-motion:reduce\)/);
   assert.match(designSystem, /@media\(prefers-reduced-transparency:reduce\)/);
   assert.ok(designSystem.includes('min-height:44px'));
-  assert.ok(designSystem.includes('font-size:17px'));
+  assert.ok(designSystem.includes('font-size:var(--fs-section)') && designSystem.includes('--fs-section:17px'),
+    'the section step is a token from the type ramp, not a raw 17px literal');
 });
 
 test('the boot screen carries the signal splash: emblem, maker mark, rail and three real stages', () => {
@@ -367,7 +368,7 @@ test('iOS install parity: home-screen icon, standalone flags and 16px mobile fie
   assert.match(html, /apple-mobile-web-app-capable" content="yes"/);
   assert.match(html, /apple-mobile-web-app-status-bar-style"/);
   assert.ok(fs.existsSync(path.join(root, 'icon-180.png')), 'icon-180.png must exist');
-  assert.match(designSystem, /input:not\(\[type=checkbox\]\)[\s\S]{0,160}font-size:16px/, 'phone text fields must reach 16px or iOS zooms the page');
+  assert.match(designSystem, /input:not\(\[type=checkbox\]\)[\s\S]{0,160}font-size:(?:16px|var\(--fs-16\))/, 'phone text fields must reach 16px or iOS zooms the page');
   for (const id of ['reviewWins', 'reviewBlocks', 'reviewStop', 'reviewNext', 'examNotes', 'checkinSummary']) {
     assert.match(html, new RegExp(`id="${id}"[^>]*aria-label=`), `${id} must have an accessible name, not a placeholder alone`);
   }
@@ -752,7 +753,7 @@ test('deployment applies baseline browser security headers without an unsafe bla
 test('PWA update uses a distinct cache namespace and retires the old cache only on activation', () => {
   assert.match(sw, /k18os-v6-1-6-0-release-\d+/);
   assert.match(sw, /keys\.filter\(key => key !== CACHE_NAME\)/);
-  assert.match(sw, /self\.clients\.claim\(\)/);
+  assert.match(sw, /(?:self|sw)\.clients\.claim\(\)/);
 });
 
 test('the glass backdrop and the mobile lens ship in the offline shell', () => {
@@ -791,7 +792,7 @@ test('the mobile bar is a themed capsule with a travelling glass lens', () => {
   assert.match(designSystem, /\.mobile-nav\{[\s\S]{0,700}background:linear-gradient\(180deg,var\(--nav-shell-top\)/, 'the capsule is built from the theme surfaces');
   assert.match(designSystem, /--nav-shell-top:color-mix\(in srgb,var\(--surface2\)/, 'the capsule follows the active theme, not a fixed black');
   assert.match(designSystem, /:root\[data-theme="light"\]\{[\s\S]{0,600}--nav-ink-active:#071416/, 'light theme flips the ink instead of faking a dark bar');
-  assert.match(designSystem, /\.mobile-nav\{[\s\S]{0,700}border-radius:999px!important/, 'the capsule has no corner');
+  assert.match(designSystem, /\.mobile-nav\{[\s\S]{0,700}border-radius:var\(--r-pill\)!important/, 'the capsule has no corner');
   assert.match(designSystem, /\.mobile-nav-lens\{[\s\S]{0,220}width:var\(--lens-w,58px\)/, 'the glass is a full-height cell-wide capsule');
   assert.match(designSystem, /\.mobile-nav-lens\{[\s\S]{0,900}inset 0 0 0 1px var\(--nav-lens-edge\)/, 'the glass carries a 1px rim');
   assert.match(designSystem, /\.mobile-nav-lens__band\{/, 'the top band is its own painted layer');
@@ -847,7 +848,7 @@ test('navigation is network-first while static shell assets stay stale-while-rev
   assert.match(sw, /cache\.match\('\.\/index\.html'\)/);
   assert.match(sw, /cacheFirst/);
   assert.match(sw, /stale-while-revalidate/i);
-  assert.ok(sw.indexOf("NAVIGATION_TIMEOUT_MS") < sw.indexOf("self.addEventListener('fetch'"), 'timeout constant must exist before the fetch handler');
+  assert.ok(sw.indexOf("NAVIGATION_TIMEOUT_MS") < sw.indexOf("sw.addEventListener('fetch'"), 'timeout constant must exist before the fetch handler');
   assert.doesNotMatch(sw, /caches\.match\(req\)\.then\(hit => hit \|\| fetch/, 'navigation must not be cache-first');
   for (const font of ['sora-latin.woff2', 'vazirmatn-arabic.woff2', 'vazirmatn-latin.woff2', 'paladins-latin.woff2']) {
     assert.ok(sw.includes('./fonts/' + font), 'offline shell must precache ' + font + ' so text keeps its real typeface offline');

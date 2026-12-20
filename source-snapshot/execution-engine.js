@@ -3,7 +3,7 @@
   const api = factory(core);
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.K18Execution = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (Core) {
+})(/** @type {any} */ (typeof globalThis !== 'undefined' ? globalThis : this), function (Core) {
   'use strict';
   if (!Core || typeof Core.normaliseTask !== 'function') throw new Error('K18OS Core must load before Execution Engine');
 

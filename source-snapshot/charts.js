@@ -6,7 +6,7 @@
   // The UMD factory is the module scope: its budget is the file-level max-lines
   // ratchet, so a per-function ceiling would only restate it.
   // eslint-disable-next-line max-lines-per-function
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (Core) {
+})(/** @type {any} */ (typeof globalThis !== 'undefined' ? globalThis : this), function (Core) {
   'use strict';
 
   const TASK_STATES = [

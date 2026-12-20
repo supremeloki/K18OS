@@ -322,8 +322,8 @@
       value: root.querySelector('.select-value'),
       menu: root.querySelector('.select-menu')
     };
-    select._uiSelect = state;
-    root._uiSelect = state;
+    /** @type {any} */ (select)._uiSelect = state;
+    /** @type {any} */ (root)._uiSelect = state;
 
     // Programmatic `select.value = x` must refresh the button, otherwise views
     // that restore a filter would show the old label over the new value.
@@ -339,12 +339,12 @@
     const observer = new MutationObserver(() => syncNativeSelect(select));
     observer.observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'label', 'selected', 'value'] });
     root.addEventListener('click', event => {
-      if (event.target.closest('[role="option"]')) return;
+      if (/** @type {Element} */ (event.target).closest('[role="option"]')) return;
       if (state.root.classList.contains('is-open')) closeNativeSelect(state, true);
       else openNativeSelect(state);
     });
     state.menu.addEventListener('click', event => {
-      const node = event.target.closest('[role="option"]');
+      const node = /** @type {Element} */ (event.target).closest('[role="option"]');
       if (!node) return;
       // Several selects sit inside a <label>. The label forwards a click on any
       // descendant to the labelled control, so picking an option would bounce a
@@ -353,37 +353,41 @@
       commitNativeSelect(state, node);
     });
     state.menu.addEventListener('keydown', event => {
-      const nodes = [...state.menu.querySelectorAll('[role="option"]:not([aria-disabled="true"])')];
-      const index = nodes.indexOf(document.activeElement);
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.preventDefault();
-        const step = event.key === 'ArrowDown' ? 1 : -1;
+      const key = /** @type {KeyboardEvent} */ (event);
+      const nodes = /** @type {HTMLElement[]} */ ([...state.menu.querySelectorAll('[role="option"]:not([aria-disabled="true"])')]);
+      const index = nodes.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+      if (key.key === 'ArrowDown' || key.key === 'ArrowUp') {
+        key.preventDefault();
+        const step = key.key === 'ArrowDown' ? 1 : -1;
         const next = index === -1 ? (step > 0 ? 0 : nodes.length - 1) : (index + step + nodes.length) % nodes.length;
         nodes[next]?.focus();
-      } else if (event.key === 'Home' || event.key === 'End') {
-        event.preventDefault();
-        nodes[event.key === 'Home' ? 0 : nodes.length - 1]?.focus();
-      } else if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        if (document.activeElement.matches?.('[role="option"]')) commitNativeSelect(state, document.activeElement);
-      } else if (event.key === 'Escape') {
-        event.preventDefault();
+      } else if (key.key === 'Home' || key.key === 'End') {
+        key.preventDefault();
+        nodes[key.key === 'Home' ? 0 : nodes.length - 1]?.focus();
+      } else if (key.key === 'Enter' || key.key === ' ') {
+        key.preventDefault();
+        const active = /** @type {HTMLElement} */ (document.activeElement);
+        if (active.matches?.('[role="option"]')) commitNativeSelect(state, active);
+      } else if (key.key === 'Escape') {
+        key.preventDefault();
         closeNativeSelect(state, true);
-      } else if (event.key === 'Tab') {
+      } else if (key.key === 'Tab') {
         closeNativeSelect(state);
       }
     });
     state.trigger.addEventListener('keydown', event => {
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        openNativeSelect(state, event.key === 'ArrowUp' ? 'last' : 'selected');
-      } else if (event.key === 'Escape') {
+      const key = /** @type {KeyboardEvent} */ (event);
+      if (key.key === 'ArrowDown' || key.key === 'ArrowUp' || key.key === 'Enter' || key.key === ' ') {
+        key.preventDefault();
+        openNativeSelect(state, key.key === 'ArrowUp' ? 'last' : 'selected');
+      } else if (key.key === 'Escape') {
         closeNativeSelect(state, true);
       }
     });
     syncNativeSelect(select);
   }
 
+  /** @param {Document | Element} [scope] */
   function upgradeNativeSelects(scope = document) {
     for (const select of scope.querySelectorAll('select')) upgradeNativeSelect(select);
   }
@@ -392,9 +396,10 @@
     upgradeNativeSelects(document);
     const observer = new MutationObserver(records => {
       for (const record of records) {
-        for (const node of record.addedNodes) {
-          if (node.nodeType !== 1) continue;
-          if (node.tagName === 'SELECT') upgradeNativeSelect(node);
+        for (const raw of record.addedNodes) {
+          if (raw.nodeType !== 1) continue;
+          const node = /** @type {Element} */ (raw);
+          if (node.tagName === 'SELECT') upgradeNativeSelect(/** @type {HTMLSelectElement} */ (node));
           else if (node.querySelectorAll) upgradeNativeSelects(node);
         }
       }

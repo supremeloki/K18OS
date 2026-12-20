@@ -543,7 +543,7 @@
     const syncedTheme = localData[Store.KEYS.theme];
     if (syncedTheme && Data.THEMES.includes(syncedTheme)) {
       swapTheme(syncedTheme);
-      const meta = document.querySelector('meta[name="theme-color"]');
+      const meta = /** @type {HTMLMetaElement | null} */ (document.querySelector('meta[name="theme-color"]'));
       if (meta) meta.content = Data.THEME_COLORS[syncedTheme] || '#080d10';
     }
     state = Data.normalizeWorkspace(incoming, defaultState);
@@ -1264,7 +1264,7 @@
     if (!target) return;
     selectedDay = target;
     renderMonthCalendar();
-    document.querySelector(`#calGrid [data-day="${target}"]`)?.focus();
+    /** @type {HTMLElement | null} */ (document.querySelector(`#calGrid [data-day="${target}"]`))?.focus();
   }
 
   function handleCalendarClick(event) {
@@ -1549,16 +1549,17 @@
   // Events that bubble from a rendered field to the document.
   function bindFormDelegation() {
     document.addEventListener('submit', event => {
-      const phaseForm = event.target.closest('[data-add-project-phase]');
-      const deliverableForm = event.target.closest('[data-add-project-deliverable]');
-      const criteriaForm = event.target.closest('[data-set-deliverable-criteria]');
+      const submitter = /** @type {HTMLFormElement} */ (event.target);
+      const phaseForm = /** @type {HTMLElement | null} */ (submitter.closest('[data-add-project-phase]'));
+      const deliverableForm = /** @type {HTMLElement | null} */ (submitter.closest('[data-add-project-deliverable]'));
+      const criteriaForm = /** @type {HTMLElement | null} */ (submitter.closest('[data-set-deliverable-criteria]'));
       if (!phaseForm && !deliverableForm && !criteriaForm) return;
       event.preventDefault();
-      const form = phaseForm || deliverableForm || criteriaForm;
+      const form = /** @type {HTMLElement} */ (phaseForm || deliverableForm || criteriaForm);
       const project = state.projects.find(item => item.id === form.dataset.projectId);
       if (!project) { toast('پروژه پیدا نشد.', 'error'); return; }
       try {
-        const values = Object.fromEntries(new FormData(event.target).entries());
+        const values = Object.fromEntries(new FormData(submitter).entries());
         const next = phaseForm
           ? window.K18ProjectEngine.addPhase(project,{id:makeId('phase'),...values})
           : deliverableForm
@@ -1569,7 +1570,7 @@
       } catch(error) { toast(error.message || 'ثبت مورد انجام نشد.','error'); }
     });
     document.addEventListener('change', event => {
-      const target = event.target;
+      const target = /** @type {HTMLInputElement} */ (event.target);
       const projectId = target.dataset.projectId;
       const project = projectId ? state.projects.find(item=>item.id===projectId) : null;
       if (!project) return;
@@ -1577,7 +1578,7 @@
         let next = null;
         if (target.matches('[data-project-phase-status]')) next = window.K18ProjectEngine.setPhaseStatus(project,target.dataset.phaseId,target.value);
         else if (target.matches('[data-project-deliverable]')) next = window.K18ProjectEngine.setDeliverableStatus(project,target.dataset.phaseId,target.dataset.deliverableId,target.checked?'done':'todo');
-        else if (target.matches('[data-project-phase-deps]')) next = window.K18ProjectEngine.setDependencies(project,target.dataset.phaseId,[...target.selectedOptions].map(option=>option.value));
+        else if (target.matches('[data-project-phase-deps]')) next = window.K18ProjectEngine.setDependencies(project,target.dataset.phaseId,[.../** @type {HTMLSelectElement} */ (/** @type {unknown} */ (target)).selectedOptions].map(option=>option.value));
         else return;
         Object.assign(project,next,{updatedAt:nowISO()});
         persist(); renderProjects(); renderHome(); toast('ساختار پروژه به‌روزرسانی شد.');
@@ -1677,7 +1678,7 @@
       if (Execution.reorderWithinLane(state.tasks, taskId, direction)) {
         persist(false);
         render();
-        const restored = document.querySelector(`[data-task-move="${direction}"][data-task-id="${CSS.escape(taskId)}"]`);
+        const restored = /** @type {HTMLElement | null} */ (document.querySelector(`[data-task-move="${direction}"][data-task-id="${CSS.escape(taskId)}"]`));
         restored?.focus({ preventScroll: true });
       }
       return true;
@@ -2017,7 +2018,7 @@
   // `toggle` does not bubble, so listen in the capture phase to remember which
   // project sections are open before the next render replaces the DOM.
   document.addEventListener('toggle', event => {
-    const details = event.target instanceof Element ? event.target.closest('[data-project-details]') : null;
+    const details = /** @type {HTMLDetailsElement | null} */ (event.target instanceof Element ? event.target.closest('[data-project-details]') : null);
     if (!details) return;
     if (details.open) openProjectPhases.add(details.dataset.projectDetails);
     else openProjectPhases.delete(details.dataset.projectDetails);
