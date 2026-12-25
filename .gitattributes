@@ -1,0 +1,15 @@
+# The README contract reads headings line by line; keep its text LF on every platform.
+README.md text eol=lf
+README.fa.md text eol=lf
+VERSION text eol=lf
+palette/*.py text eol=lf
+palette/*.json text eol=lf
+palette/tools/*.py text eol=lf
+tests/test_readme.py text eol=lf
+docs/brand/*.svg text eol=lf
+
+# Palette photos and display faces are binary.
+docs/brand/*.jpg binary
+docs/brand/*.png binary
+docs/brand/*.webp binary
+palette/fonts/** binary

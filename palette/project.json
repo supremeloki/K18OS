@@ -1,0 +1,25 @@
+{
+  "name": "K18OS",
+  "wordmark": {
+    "lead": "K18",
+    "accent": "OS"
+  },
+  "emblem": {
+    "mode": "monogram"
+  },
+  "voice": {
+    "subtitle_fa": "کار، پروژه، مطالعه و زندگی",
+    "tagline_fa": "سیستم‌عامل شخصی",
+    "motto_fa": "آفلاین اول",
+    "banner_en": "Personal OS · tasks · projects · study · life",
+    "definition_en": "A local-first, Persian RTL personal operating system for tasks, projects, plans, Jalali calendar, study and daily reviews, with optional key-protected cloud sync.",
+    "definition_fa": "یک سیستم‌عامل شخصی محلی‌اول و فارسیِ راست‌به‌چپ برای کارها، پروژه‌ها، مسترپلن، تقویم جلالی، مطالعه و مرور روزانه، با همگام‌سازی ابری اختیاری و کلیدمحافظت‌شده.",
+    "maker": {
+      "lead": "Cooked Up By",
+      "name": "MK18.Dev"
+    }
+  },
+  "home": "https://github.com/supremeloki/K18OS",
+  "live": "https://k18os.vercel.app",
+  "live_label": "Live"
+}
